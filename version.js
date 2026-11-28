@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "14.156 - Société sans contact, smartphone lié";
+  scope.APP_VERSION = "14.157 - ASP saisis à la main";
 })();
