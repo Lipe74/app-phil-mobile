@@ -9987,8 +9987,8 @@ window.pclEditProspect = function (id) {
 
 window.pclSaveProspect = async function (afterAction) {
   var pPrenom = pcNormName(document.getElementById('pcl-prenom').value.trim()), pFam = pcNormName(document.getElementById('pcl-nom').value.trim());
-  var nom = (pPrenom + ' ' + pFam).trim();
-  if (!nom) { alert('Merci de renseigner au moins le nom du prospect.'); return; }
+  var nom = (pPrenom + ' ' + pFam).trim() || document.getElementById('pcl-societe').value.trim();   // société sans contact connu : le nom de société sert de titre
+  if (!nom) { alert('Merci de renseigner au moins le nom du prospect (ou le nom de la société).'); return; }
   var existing = pclEditId ? (window._pclData || []).find(function (x) { return x.docId === pclEditId; }) : null;
   var now = new Date().toISOString();
   var data = {
@@ -14942,7 +14942,8 @@ var CRMFACT_CTX = {
       if (mob && meta.numeroClient) c.push({ id: 'num-mobile', label: 'N° client mobile', v: meta.numeroClient });
       if (net && opi) c.push({ id: 'op-internet', label: 'Opérateur internet', v: opi });
       if (net && meta.numeroClient) c.push({ id: 'num-internet', label: 'N° client internet', v: meta.numeroClient });
-      if (mob && meta.smartphone) c.push({ id: 'smartphone', label: 'Smartphone dans l\'abonnement (client lié)', v: '1' });
+      if (mob && meta.smartphone) c.push({ id: 'smartphone', label: 'Smartphone dans l\'abonnement (client lié)' + (meta.smartphoneInfo ? ' : ' + meta.smartphoneInfo : ''), v: '1' });
+      if (meta.smartphone && meta.finOffre) c.push({ id: 'date-fin-contrat', label: 'Fin de l\'offre conjointe', v: meta.finOffre });
       if (meta.easySwitch) c.push({ id: 'easyswitch', label: 'N° EasySwitch', v: meta.easySwitch });
       var haveG = crmParseGsms((document.getElementById('pcl-gsms') || {}).value || ''), newG = (meta.gsms || []).filter(function (g) { return haveG.indexOf(g) < 0; });
       if (newG.length) c.push({ id: 'gsms', label: 'Lignes (GSM / fixe)', v: newG.map(function (g) { return pcTelFmt(g); }).join(', ') });
@@ -15007,7 +15008,7 @@ Règles :
 - "typeClient" = "Société" si le destinataire est une société (SRL, SA, SPRL, ASBL, etc.), "Indépendant" si c'est une personne physique avec un numéro de TVA, sinon "Particulier".
 - "societe" = nom de la société destinataire (SRL, SA, SPRL, ASBL...) uniquement si le destinataire est une vraie société ; si c'est une personne physique, "".
 - "service" = "Mobile" si la facture concerne des abonnements GSM/mobile, "Internet" si internet, TV ou téléphone fixe, "Mobile + Internet" si les deux, "Énergie" pour électricité/gaz, sinon "".
-- "smartphone" = true UNIQUEMENT si la facture montre un smartphone/appareil acheté ou payé à tempérament avec l'abonnement (lignes « appareil », « smartphone », « paiement de l'appareil », « solde appareil »), sinon false.
+- "smartphone" = true UNIQUEMENT si la facture montre un smartphone/appareil acheté ou payé avec l'abonnement : lignes « appareil », « paiement de l'appareil », « solde appareil », ou note « offre conjointe » pour un appareil (souvent en bas de facture). Une option ou assurance (« Smartphone Omnium », garantie, assurance) n'est PAS un appareil : dans ce cas false.
 - "adresse" = rue et numéro (avec boîte) du CLIENT destinataire, sans code postal ni ville. "cp" = code postal du client (4 chiffres). "ville" = ville du client. Ne prends jamais l'adresse du fournisseur.
 - "tva" = numéro de TVA du CLIENT uniquement (souvent après "Votre n° de TVA"), au format BE0123456789. Ignore la TVA du fournisseur.
 - "email" = adresse e-mail du client (ex: "Nom d'utilisateur"), jamais celle du fournisseur.
@@ -15016,6 +15017,7 @@ Règles :
 - "montantTvac" = montant total TVA comprise à payer, nombre avec point décimal.
 - "easySwitch" = l'Easy Switch id (nombre d'environ 14 chiffres, repéré par le libellé « Easy Switch id », en général en première page à côté du numéro de client). Chaîne vide si absent. Ne le confonds jamais avec le numéro de client ou le numéro de facture.
 - "gsms" (clé supplémentaire autorisée, à ajouter à l'objet JSON) = tableau des numéros de téléphone des lignes : GSM listés comme « Mobile - 04xx xx xx xx » dans le bloc « Numéros mobiles » (ou dans le détail des lignes mobiles) ET numéros de téléphone fixe (« Fixe - 04 xxx xx xx », 0xx xxx xx xx), un par ligne, recopiés chiffre pour chiffre, sans doublon. N'y mets JAMAIS un identifiant Internet ou TV (longs numéros de 9 chiffres ou plus qui ne sont pas des numéros de téléphone), ni le numéro de client, de facture, d'Easy Switch ou d'IBAN. [] si aucun numéro mobile n'apparaît.
+- "smartphoneInfo" (clé supplémentaire autorisée) = si "smartphone" est true, le nom de l'appareil ou la ligne de la facture qui le prouve (ex. « iPhone 16 Plus 256GB White, offre conjointe »), sinon "". "finOffre" (clé supplémentaire autorisée) = date de fin de l'offre conjointe de l'appareil, au format AAAA-MM-JJ (ex. phrase « expirera le 07/07/2027 »), sinon "".
 - N'ajoute AUCUN champ en dehors de ce schéma.`;
 }
 async function crmFactExtract(file) {
@@ -15070,6 +15072,8 @@ function crmFactCleanMeta(d, file) {
     typeClient: typ,
     service: ['Mobile', 'Internet', 'Mobile + Internet', 'Énergie'].indexOf(d.service) >= 0 ? d.service : '',
     smartphone: d.smartphone === true,
+    smartphoneInfo: d.smartphone === true ? String(d.smartphoneInfo || '').trim().slice(0, 120) : '',
+    finOffre: /^\d{4}-\d{2}-\d{2}$/.test(d.finOffre || '') ? d.finOffre : '',
     easySwitch: String(d.easySwitch || '').replace(/\D/g, '').slice(0, 20),
     gsms: crmParseGsms((Array.isArray(d.gsms) ? d.gsms : []).join(',')),
     lu: { typeClient: typ, societe: String(d.societe || '').trim(), adresse: String(d.adresse || '').trim(), cp: String(d.cp || '').trim(), ville: String(d.ville || '').trim(), tva: pcNormTva(d.tva || ''), email: String(d.email || '').trim() }
