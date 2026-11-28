@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "14.147 - Référents Orange";
+  scope.APP_VERSION = "14.148 - Référents dans les fiches clients";
 })();
