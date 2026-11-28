@@ -8983,7 +8983,16 @@ function crmRenderCard(item, col) {
   if (Array.isArray(item.factures) && item.factures.length) h += '<div style="font-size:12px;color:#555;">📄 ' + item.factures.length + ' facture(s)</div>';
   if (item.numOrange) h += '<div style="font-size:12px;color:#f97316;font-weight:700;">N° Orange: ' + crmEsc(item.numOrange) + '</div>';
   if (item.numEneco) h += '<div style="font-size:12px;color:#22c55e;font-weight:700;">N° Eneco: ' + crmEsc(item.numEneco) + '</div>';
-  if (col === 'clients') crmContrats(item).forEach(function (c) { h += '<div style="font-size:12px;color:#555;">📝 ' + crmEsc(crmContratLine(c)) + crmCtrPills(c) + '</div>'; });
+  if (col === 'clients') {
+    var _qs = document.getElementById('crm-cl-search'), _qd = _qs ? String(_qs.value || '').replace(/\D/g, '') : '';
+    crmContrats(item).forEach(function (c) {
+      h += '<div style="font-size:12px;color:#555;">📝 ' + crmEsc(crmContratLine(c)) + crmCtrPills(c) + '</div>';
+      if ((c.gsms || []).length) h += '<div style="font-size:12px;color:#555;margin-left:18px;">📞 ' + c.gsms.map(function (g) {
+        var hit = _qd.length >= 4 && String(g).replace(/\D/g, '').indexOf(_qd.replace(/^0/, '')) >= 0;
+        return hit ? '<b style="background:#fef08a;border-radius:4px;padding:0 3px;">' + crmEsc(pcTelFmt(g)) + '</b>' : crmEsc(pcTelFmt(g));
+      }).join(' · ') + '</div>';
+    });
+  }
   if (col === 'clients') h += pmOffresHtml(item, 'clients', item._id);
   if (item.orange) h += '<div style="font-size:12px;color:#f97316;">Produits Orange: ' + crmEsc(item.orange) + '</div>';
   if (item.eneco) h += '<div style="font-size:12px;color:#22c55e;">Produits Eneco: ' + crmEsc(item.eneco) + '</div>';
@@ -11116,7 +11125,16 @@ async function refAfterClientSave(docId, data) {
 }
 
 // ----- Page « Référents Orange » -----
-window.refOpen = async function () { await refLoad(true); await refLoadClients(); refRenderPage(); };
+async function refLoadProspects() {
+  if (Array.isArray(window._pclData) && window._pclData.length) return;
+  try {
+    if (!(await refDbReady()) || !refMe()) return;
+    var sn = await window.getDocs(window.query(window.collection(window.db, 'prospectsClients'), window.where('consultantId', '==', refMe())));
+    var l = []; sn.forEach(function (d) { l.push(Object.assign({ docId: d.id }, d.data())); });
+    if (!(Array.isArray(window._pclData) && window._pclData.length)) window._pclData = l;
+  } catch (e) { console.log('Prospects illisibles (référents):', e.message); }
+}
+window.refOpen = async function () { _ref.cl = null; await refLoad(true); await Promise.all([refLoadClients(), refLoadProspects()]); refRenderPage(); };
 function refStats(r) {
   var list = window._pclData; if (!Array.isArray(list)) return null;
   var key = refNameKey(r), tds = refTelsOf(r).map(refDigits);
@@ -11430,6 +11448,7 @@ window.slApply = async function () {
   document.getElementById('sl-apply').style.display = 'none';
   try { if (typeof crmLoadClients === 'function') crmLoadClients(); } catch (e) {}
   try { if (window.PM_SR) window.PM_SR.data = null; } catch (e) {}
+  try { _ref.cl = _sl.cl.slice(); _ref.clAt = Date.now(); await refLoadProspects(); } catch (e) {}
   refRenderPage();
 };
 // ===== FIN RÉFÉRENTS ORANGE =====
