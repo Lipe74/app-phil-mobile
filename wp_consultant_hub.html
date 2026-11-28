@@ -1472,6 +1472,10 @@ STATUT: independant
                     <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Fin de contrat</div>
                     <input type="date" id="pcl-date-fin-contrat" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;">
                   </div>
+                  <div style="grid-column:span 2;">
+                    <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Lignes (GSM / fixe)</div>
+                    <input id="pcl-gsms" autocomplete="nope" name="x-pcl-gsms" placeholder="0497 74 56 16, 0471 01 40 21…" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;">
+                  </div>
                   <div id="pcl-factures-row" style="grid-column:span 2;">
                     <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Factures (PDF) : mobile et/ou internet</div>
                     <div id="pcl-factures-box"></div>
@@ -1579,6 +1583,19 @@ OPERATEUR: Proximus
           </div>
 
           <!-- Modale : logger un contact (Prospects Clients) -->
+          <div id="modal-smartlist" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:4000;align-items:center;justify-content:center;">
+            <div style="background:#fff;border-radius:16px;padding:20px;max-width:760px;width:94%;max-height:90vh;overflow-y:auto;">
+              <h3 style="color:#f97316;margin:0 0 6px;font-size:15px;">📥 Importer ma liste Smart</h3>
+              <div style="font-size:11px;color:#6b7280;margin-bottom:10px;">Liste « Produits » du site Smart (colonnes Référence du produit, Contract, Godfather number) : PDF (Cmd+P puis « Enregistrer au format PDF ») ou captures d'écran. Rien n'est enregistré avant « Appliquer ».</div>
+              <label style="display:inline-block;background:#fff7ed;border:1px dashed #f97316;color:#c2410c;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;">📎 Choisir un PDF ou des captures<input type="file" id="sl-file" multiple accept="application/pdf,image/*" onchange="slPick(this)" style="display:none;"></label>
+              <div id="sl-status" style="margin-top:8px;"></div>
+              <div id="sl-review"></div>
+              <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+                <button type="button" onclick="slClose()" style="background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:8px 14px;cursor:pointer;">Fermer</button>
+                <button type="button" id="sl-apply" onclick="slApply()" style="display:none;background:#f97316;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;">Appliquer</button>
+              </div>
+            </div>
+          </div>
           <div id="modal-referent" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:4000;align-items:center;justify-content:center;">
             <div style="background:#fff;border-radius:16px;padding:22px;max-width:420px;width:90%;max-height:85vh;overflow-y:auto;">
               <h3 id="ref-m-title" style="color:#f97316;margin:0 0 6px;font-size:15px;">⭐ Nouveau référent Orange</h3>
@@ -1643,7 +1660,8 @@ OPERATEUR: Proximus
           <div id="panel-referents" class="script-panel" style="display:none;border:1px solid #f97316;border-radius:12px;padding:20px;background:#fff;overflow-y:auto;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:8px;">
               <h2 style="color:#f97316;margin:0;font-size:16px;">⭐ Référents Orange</h2>
-              <button type="button" onclick="refNew()" style="background:#f97316;color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">➕ Ajouter un référent</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" onclick="slOpen()" style="background:#fff;color:#f97316;border:1px solid #f97316;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">📥 Importer ma liste Smart</button>
+              <button type="button" onclick="refNew()" style="background:#f97316;color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">➕ Ajouter un référent</button></div>
             </div>
             <div style="font-size:12px;color:#6b7280;margin-bottom:12px;">Clients Orange (pas forcément à toi) qui te réfèrent. Ils sont proposés quand tu crées un prospect client ou une fiche client. Tu es seul à voir cette liste.</div>
             <input id="ref-page-q" oninput="refRenderPage()" placeholder="🔍 Rechercher un nom ou un numéro" autocomplete="off" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;margin-bottom:12px;">
@@ -3702,7 +3720,7 @@ function pmSrRender() {
   if (terms.length || PM_SR.f !== 'all') {
     res.menus = pmSrMenus().filter(function (m) { const h = pmSrNorm(m.label); return terms.every(function (t) { return h.indexOf(t) !== -1; }); });
     res.clients = (d.clients || []).filter(function (r) { return pmSrMatch(r, terms, ['nom', 'prenom', 'societe', 'tel', 'email', 'tva', 'ville', 'numOrange', 'numEneco', 'numSmart', '_ctrNums']); });
-    res.pcl = (d.pcl || []).filter(function (r) { return pmSrMatch(r, terms, ['nom', 'prenom', 'nomFamille', 'societe', 'tel', 'email', 'tva', 'ville']); });
+    res.pcl = (d.pcl || []).filter(function (r) { return pmSrMatch(r, terms, ['nom', 'prenom', 'nomFamille', 'societe', 'tel', 'email', 'tva', 'ville', 'gsms']); });
     res.pco = (d.pco || []).filter(function (r) { return pmSrMatch(r, terms, ['nom', 'prenom', 'nomFamille', 'tel', 'email', 'tva']); });
     res.contrats = (d.ctr || []).filter(function (r) { return pmSrMatch(r, terms, ['nom', 'societe', 'tel', 'email', 'tva', 'contratSmart', 'contratPartenaire', 'clientOrange', 'contratEneco', 'fournisseur', 'etatContrat']); });
     res.docs = (window._pmHubDocs || []).filter(function (x) { return x.url; }).filter(function (x) { const h = pmSrNorm([x.titre, x.categorie, x.fileName, x.motsCles].join(' ')); return terms.every(function (t) { return h.indexOf(t) !== -1; }); });
@@ -9900,7 +9918,7 @@ function pmProspectNames(p) {
   return (p.prenom || p.nomFamille) ? { prenom: p.prenom || '', nom: p.nomFamille || '' } : pmSplitName(p.nom);
 }
 function pclResetForm() {
-  ['pcl-prenom', 'pcl-nom', 'pcl-tel', 'pcl-email', 'pcl-commentaire', 'pcl-societe', 'pcl-tva', 'pcl-ville', 'pcl-adresse', 'pcl-ref-prenom', 'pcl-ref-nom', 'pcl-ref-tel', 'pcl-titulaire', 'pcl-num-mobile', 'pcl-num-internet', 'pcl-easyswitch', 'pcl-date-fin-contrat'].forEach(function (id) {
+  ['pcl-prenom', 'pcl-nom', 'pcl-tel', 'pcl-email', 'pcl-commentaire', 'pcl-societe', 'pcl-tva', 'pcl-ville', 'pcl-adresse', 'pcl-ref-prenom', 'pcl-ref-nom', 'pcl-ref-tel', 'pcl-titulaire', 'pcl-num-mobile', 'pcl-num-internet', 'pcl-easyswitch', 'pcl-gsms', 'pcl-date-fin-contrat'].forEach(function (id) {
     var el = document.getElementById(id); if (el) el.value = '';
   });
   pclSetSources(['Télécom']);
@@ -9943,6 +9961,7 @@ window.pclEditProspect = function (id) {
   document.getElementById('pcl-op-internet').value = p.opInternet || '';
   document.getElementById('pcl-num-internet').value = p.numInternet || '';
   document.getElementById('pcl-easyswitch').value = p.easySwitch || '';
+  document.getElementById('pcl-gsms').value = (p.gsms || []).map(function (g) { return pcTelFmt(g); }).join(', ');
   document.getElementById('pcl-date-fin-contrat').value = p.dateFinContrat || '';
   document.getElementById('pcl-smartphone').checked = p.smartphone === true;
   document.getElementById('pcl-smartphone-ok').checked = p.smartphone === true && p.smartphoneOk === true;
@@ -9980,6 +9999,7 @@ window.pclSaveProspect = async function (afterAction) {
     opInternet: document.getElementById('pcl-op-internet').value,
     numInternet: document.getElementById('pcl-num-internet').value.trim(),
     easySwitch: document.getElementById('pcl-easyswitch').value.trim(),
+    gsms: crmParseGsms(document.getElementById('pcl-gsms').value),
     dateFinContrat: document.getElementById('pcl-date-fin-contrat').value,
     sources: pclGetSources(),
     source: pclGetSources().join(' + '),
@@ -10626,7 +10646,7 @@ function pclRenderList(list) {
   var term = (document.getElementById('pcl-search').value || '').toLowerCase();
   var statutFilter = document.getElementById('pcl-filter-statut').value;
   var filtered = list.filter(function (p) {
-    var txt = ((p.nom || '') + (p.tel || '') + pcTelSearch(p.tel) + (p.email || '') + (p.ville || '') + (p.adresse || '') + (p.societe || '')).toLowerCase();
+    var txt = ((p.nom || '') + (p.tel || '') + pcTelSearch(p.tel) + (p.email || '') + (p.ville || '') + (p.adresse || '') + (p.societe || '') + (p.gsms || []).map(pcTelSearch).join(' ')).toLowerCase();
     return (!term || txt.indexOf(term) >= 0) && pcVisible(p, statutFilter);
   });
   // Ordre alphabétique (prénom) ; le filtre « Rdv » garde les rdv les plus proches d'abord
@@ -10711,6 +10731,7 @@ async function pclMigrateOne(docId) {
       societe: p.societe || '', tva: p.tva || '', reference: pcNormTel(p.referenceTel || ''), referencePrenom: p.referencePrenom || '', referenceNom: p.referenceNom || '', titulaire: p.titulaire || '', factures: Array.isArray(p.factures) ? p.factures : [],
       etat: 'actif', sourceProspectId: docId, createdAt: new Date().toISOString()
     };
+    if ((p.gsms || []).length) clientData.contrats = pcLinesWithGsms([], p.gsms);
     var fxp = pcFixAdresse(clientData);
     if (fxp) { clientData.adresse = fxp.adresse; clientData.cp = fxp.cp; clientData.ville = fxp.ville; }
     if (p.tel) {
@@ -11108,6 +11129,275 @@ window.refDelete = async function (id) {
   if (!r || !confirm('Supprimer le référent « ' + (r.prenom + ' ' + r.nom).trim() + ' » ?\n(Les fiches prospects qui le mentionnent ne changent pas.)')) return;
   try { await window.deleteDoc(window.doc(window.db, 'referentsOrange', id)); _ref.list = _ref.list.filter(function (x) { return x.id !== id; }); refRenderPage(); }
   catch (e) { alert('Suppression impossible : ' + e.message); }
+};
+// ===== IMPORT LISTE SMART (Build 14.152) =====
+// Liste « Produits » du site Smart (PDF ou captures) : GSM, n° de contrat partenaire, n° du parrain.
+// Regroupé par contrat (un contrat = un client) -> fiche client -> référent. Rien n'est enregistré avant « Appliquer ».
+var _sl = { rows: [], groups: [], cl: [], ctr: [], files: [], godf: [], godfSel: {}, inclCancel: false, dl: {}, busy: false };
+function slPrompt() {
+  return "Tu lis un tableau du site Smart Services Network (liste « Produits »), en capture d'écran ou en PDF. Réponds UNIQUEMENT par un objet JSON {\"rows\":[...]} sans texte autour. "
+    + "Une entrée par ligne du tableau, avec ces clés : \"product\" (colonne « Product number », chiffres), \"gsm\" (colonne « Référence du produit » : le numéro de téléphone tel qu'écrit ; si c'est « *** Private *** », mets \"private\"), "
+    + "\"status\" (colonne « Statut produit », tel quel), \"contract\" (colonne « Contract », chiffres), \"produit\" (colonne « Produit »), \"godfather\" (colonne « Godfather number », chiffres). "
+    + "Recopie les chiffres exactement, ne complète rien et n'invente rien : chaîne vide si une valeur est illisible ou absente.";
+}
+function slNormRows(d, src) {
+  return (Array.isArray(d && d.rows) ? d.rows : []).map(function (r) {
+    var gr = String(r.gsm || ''), priv = /private|\*/i.test(gr);
+    var ct = String(r.contract || '').replace(/\D/g, ''), gf = String(r.godfather || '').replace(/\D/g, '');
+    return { product: String(r.product || '').replace(/\D/g, ''), gsm: priv ? '' : (gr.replace(/\D/g, '') ? pcNormTel(gr) : ''), priv: priv, status: String(r.status || '').trim(),
+      contract: ct ? ctrSmartNorm(ct) : '', produit: String(r.produit || '').trim(), godf: gf ? pcNormTel(gf) : '', src: src };
+  }).filter(function (r) { return r.contract || r.gsm || r.product; });
+}
+async function slLoadData() {
+  await refDbReady(); await refLoad(true);
+  var me = refMe(), q = function (coll) {
+    return window.getDocs(window.query(window.collection(window.db, coll), window.where('consultantId', '==', me))).then(function (sn) { var l = []; sn.forEach(function (d) { l.push(Object.assign({ _id: d.id }, d.data())); }); return l; });
+  };
+  _sl.cl = await q('clients');
+  try { _sl.ctr = await q('contrats'); } catch (e) { _sl.ctr = []; }
+}
+function slName(c) { return ((c.prenom || '') + ' ' + (c.nom || '')).trim() || c.societe || c.nom || '?'; }
+function slRefByTel(tel) {
+  var d = refDigits(tel); if (!d) return null;
+  return _ref.list.find(function (r) { return refTelsOf(r).some(function (t) { return refDigits(t) === d; }); }) || null;
+}
+function slGsmsOf(f) { var out = []; crmContrats(f).forEach(function (l) { (l.gsms || []).forEach(function (g) { if (out.indexOf(g) < 0) out.push(g); }); }); return out; }
+function slBuildGroups() {
+  var map = {}, order = [], priv = 0;
+  _sl.rows.forEach(function (r) {
+    if (!r.contract) return;
+    var g = map[r.contract]; if (!g) { g = map[r.contract] = { contract: r.contract, gsms: [], priv: 0, cancelled: 0, godfC: {}, nRows: 0 }; order.push(r.contract); }
+    g.nRows++;
+    if (/annul/i.test(r.status) && !_sl.inclCancel) { g.cancelled++; return; }
+    if (r.priv) { g.priv++; priv++; return; }
+    if (r.gsm && g.gsms.indexOf(r.gsm) < 0) g.gsms.push(r.gsm);
+    if (r.godf) g.godfC[r.godf] = (g.godfC[r.godf] || 0) + 1;
+  });
+  var groups = order.map(function (k) {
+    var g = map[k], best = '', n = 0;
+    Object.keys(g.godfC).forEach(function (t) { if (g.godfC[t] > n) { n = g.godfC[t]; best = t; } });
+    g.godf = best; g.skip = !g.gsms.length ? (g.priv ? 'privé' : (g.cancelled ? 'annulé' : 'vide')) : '';
+    g.fiche = null; g.how = ''; g.ctrDoc = null;
+    if (!g.skip) slMatch(g);
+    return g;
+  });
+  _sl.groups = groups;
+}
+// Retrouve la fiche client d'un contrat : n° déjà sur une ligne de contrat, GSM déjà noté, « Mes Contrats », téléphone principal
+function slMatch(g) {
+  var cn = g.contract, cl = _sl.cl, i, j;
+  for (i = 0; i < cl.length; i++) {
+    var lines = crmContrats(cl[i]);
+    for (j = 0; j < lines.length; j++) { var n = crmLineNums(lines[j]); if (ctrNumsMatch([cn], ctrNumSet(n.file, n.partner))) { g.fiche = cl[i]; g.how = 'n° de contrat déjà sur la fiche'; return; } }
+  }
+  var ctr = _sl.ctr.find(function (x) { return ctrNumsMatch([cn], ctrNumSet(x.contratSmart, x.contratPartenaire)); });
+  if (ctr) {
+    g.ctrDoc = ctr;
+    var probe = Object.assign({}, ctr, { docId: ctr._id });
+    var f = cl.find(function (c) { return c.sourceContractId === ctr._id || (c.contrats || []).some(function (l) { return l.contractId === ctr._id; }); }) || cl.find(function (c) { return crmMatchContract(c, probe); });
+    if (f) { g.fiche = f; g.how = 'via « Mes Contrats » (' + (ctr.nom || '?') + ')'; return; }
+  }
+  for (i = 0; i < cl.length; i++) {
+    var have = slGsmsOf(cl[i]);
+    if (g.gsms.some(function (x) { return have.indexOf(x) >= 0; })) { g.fiche = cl[i]; g.how = 'GSM déjà sur la fiche'; return; }
+  }
+  for (i = 0; i < cl.length; i++) {
+    var t = cl[i].tel ? pcNormTel(cl[i].tel) : '';
+    if (t && g.gsms.indexOf(t) >= 0) { g.fiche = cl[i]; g.how = 'téléphone principal de la fiche'; return; }
+  }
+  if (ctr) g.how = 'contrat trouvé dans « Mes Contrats » (' + (ctr.nom || '?') + '), mais pas de fiche client';
+}
+// Lignes de contrat d'une fiche après import d'un groupe (rien d'existant n'est écrasé)
+function slLinesFor(f, g) {
+  var orig = Array.isArray(f.contrats) ? f.contrats : crmLegacyLines(f);
+  var base = orig.map(function (x) { return Object.assign({}, x, { gsms: (x.gsms || []).slice() }); });
+  var idx = base.findIndex(function (l) { var n = crmLineNums(l); return ctrNumsMatch([g.contract], ctrNumSet(n.file, n.partner)); });
+  if (idx < 0 && g.ctrDoc) idx = base.findIndex(function (l) { return l.contractId === g.ctrDoc._id; });
+  if (idx < 0) {
+    var nl;
+    try { nl = g.ctrDoc ? ctrLineFromContract(Object.assign({ docId: g.ctrDoc._id }, g.ctrDoc), g.ctrDoc._id) : null; } catch (e) { nl = null; }
+    nl = nl || { fournisseur: 'Orange', date: '', smart: '', produits: [] };
+    if (!ctrSmartNorm(nl.partner)) nl.partner = g.contract;
+    nl.gsms = g.gsms.slice();
+    base = pcAbsorbGsmOnly(base, nl);
+    base = crmMergeContrats(base, [nl], false);
+    idx = base.findIndex(function (l) { return ctrSmartNorm(l.partner) === g.contract || (g.ctrDoc && l.contractId === g.ctrDoc._id); });
+  }
+  if (idx >= 0) {
+    var L = base[idx];
+    if (!ctrSmartNorm(L.partner) && ctrSmartNorm(L.smart) !== g.contract) L.partner = g.contract;
+    var have = (L.gsms || []).slice(); g.gsms.forEach(function (x) { if (have.indexOf(x) < 0) have.push(x); }); L.gsms = have;
+  }
+  return JSON.stringify(base) === JSON.stringify(orig) ? null : base;
+}
+window.slOpen = async function () {
+  _sl.rows = []; _sl.groups = []; _sl.files = []; _sl.godfSel = {}; _sl.inclCancel = false;
+  document.getElementById('modal-smartlist').style.display = 'flex';
+  document.getElementById('sl-status').innerHTML = '<div style="font-size:12px;color:#6b7280;">Chargement de tes fiches…</div>';
+  document.getElementById('sl-review').innerHTML = ''; document.getElementById('sl-apply').style.display = 'none';
+  try { await slLoadData(); document.getElementById('sl-status').innerHTML = '<div style="font-size:12px;color:#166534;">✅ ' + _sl.cl.length + ' fiche(s) client et ' + _sl.ctr.length + ' contrat(s) chargés. Choisis ton PDF ou tes captures.</div>'; }
+  catch (e) { document.getElementById('sl-status').innerHTML = '<div style="font-size:12px;color:#dc2626;">❌ Chargement impossible : ' + pcEsc(e.message || e) + '</div>'; }
+};
+window.slClose = function () { document.getElementById('modal-smartlist').style.display = 'none'; };
+window.slPick = async function (inp) {
+  var files = Array.prototype.slice.call(inp.files || []); inp.value = '';
+  if (!files.length || _sl.busy) return;
+  _sl.busy = true;
+  var st = document.getElementById('sl-status');
+  for (var i = 0; i < files.length; i++) {
+    var f = files[i], info = { name: f.name, ok: false, n: 0 };
+    st.innerHTML = '<div style="font-size:12px;color:#c2410c;">🤖 Lecture ' + (i + 1) + '/' + files.length + ' : ' + pcEsc(f.name) + '…</div>' + slFilesHtml();
+    try {
+      if (!window.geminiImportModel) throw new Error("Le service de lecture n'est pas encore prêt, réessaie dans un instant.");
+      var mime = /\.pdf$/i.test(f.name) ? 'application/pdf' : (f.type || 'image/png');
+      var b64 = await ctrFileToBase64(f);
+      var res = await window.geminiImportModel.generateContent([{ inlineData: { mimeType: mime, data: b64 } }, { text: slPrompt() }]);
+      var raw = res.response.text(), mm = raw.match(/\{[\s\S]*\}/), d = JSON.parse(mm ? mm[0] : raw);
+      var rows = slNormRows(d, f.name);
+      if (!rows.length) throw new Error('aucune ligne reconnue.');
+      var seen = {}; _sl.rows.forEach(function (r) { seen[r.contract + '|' + r.gsm + '|' + r.product] = 1; });
+      var added = 0; rows.forEach(function (r) { var k = r.contract + '|' + r.gsm + '|' + r.product; if (!seen[k]) { seen[k] = 1; _sl.rows.push(r); added++; } });
+      info.ok = true; info.n = rows.length; info.dup = rows.length - added;
+    } catch (e) { console.error(e); info.err = e.message || String(e); }
+    _sl.files.push(info);
+  }
+  _sl.busy = false;
+  st.innerHTML = slFilesHtml();
+  slRender();
+};
+function slFilesHtml() {
+  return _sl.files.map(function (f) {
+    return '<div style="font-size:12px;margin:2px 0;color:' + (f.ok ? '#166534' : '#dc2626') + ';">' + (f.ok ? '✅ ' + pcEsc(f.name) + ' : ' + f.n + ' ligne(s) lue(s)' + (f.dup ? ' (dont ' + f.dup + ' déjà lues)' : '') : '❌ ' + pcEsc(f.name) + ' : ' + pcEsc(f.err || '')) + '</div>';
+  }).join('');
+}
+window.slToggleCancel = function (v) { _sl.inclCancel = !!v; slRender(); };
+window.slChoose = function (gi, val) {
+  var c = _sl.dl[val], g = _sl.groups[gi]; if (!g) return;
+  if (!c) return;
+  g.fiche = c; g.how = 'choix manuel'; slRender(true, gi);
+};
+window.slGodfChg = function (i) {
+  var sel = document.getElementById('sl-gsel-' + i), box = document.getElementById('sl-gnew-' + i);
+  _sl.godfSel[_sl.godf[i]] = sel.value;
+  if (box) box.style.display = sel.value === 'new' ? 'flex' : 'none';
+};
+function slPeopleByTel(tel) { var d = refDigits(tel); return _sl.cl.find(function (c) { return c.tel && refDigits(pcNormTel(c.tel)) === d; }) || null; }
+function slRender(keep, focusGi) {
+  var rv = document.getElementById('sl-review'), btn = document.getElementById('sl-apply');
+  var keepChecked = {};
+  if (keep) _sl.groups.forEach(function (g, i) { var e = document.getElementById('sl-chk-' + i); if (e) keepChecked[i] = !!e.checked; });
+  var prevGroups = _sl.groups.map(function (g) { return g.fiche; });
+  slBuildGroups();
+  if (keep) _sl.groups.forEach(function (g, i) { if (prevGroups[i] && !g.fiche) { g.fiche = prevGroups[i]; g.how = 'choix manuel'; } });
+  var gs = _sl.groups, act = gs.filter(function (g) { return !g.skip; });
+  var priv = _sl.rows.filter(function (r) { return r.priv; }).length, canc = _sl.rows.filter(function (r) { return /annul/i.test(r.status); }).length;
+  var found = act.filter(function (g) { return g.fiche; }).length;
+  // parrains à identifier
+  var godf = [], seenG = {};
+  act.forEach(function (g) { if (g.godf && !seenG[g.godf]) { seenG[g.godf] = 1; godf.push(g.godf); } });
+  _sl.godf = godf;
+  var h = '<div style="background:#f9fafb;border-radius:8px;padding:8px 10px;font-size:12px;margin:8px 0;">'
+    + '<b>' + _sl.rows.length + '</b> ligne(s) lue(s) · <b>' + act.length + '</b> contrat(s) à traiter · <b style="color:#166534;">' + found + '</b> reconnu(s) · <b style="color:#b45309;">' + (act.length - found) + '</b> non reconnu(s)'
+    + '<br><span style="color:#6b7280;">' + priv + ' ligne(s) privées ignorée(s) (consultants) · ' + (_sl.inclCancel ? 'annulés inclus' : canc + ' ligne(s) annulée(s) ignorée(s)') + '</span>'
+    + '<br><label style="font-size:12px;cursor:pointer;"><input type="checkbox" ' + (_sl.inclCancel ? 'checked ' : '') + 'onchange="slToggleCancel(this.checked)"> Inclure les contrats annulés</label></div>';
+  // parrains
+  if (godf.length) {
+    h += '<div style="font-size:12px;font-weight:700;margin:10px 0 4px;">Parrains (colonne Godfather number)</div>';
+    godf.forEach(function (t, i) {
+      var R = slRefByTel(t), line;
+      if (R) { line = '<span style="color:#166534;">⭐ ' + pcEsc(slName(R)) + '</span> (référent connu)'; }
+      else {
+        var cli = slPeopleByTel(t), sel = _sl.godfSel[t] || 'new';
+        line = '<span style="color:#b45309;">numéro inconnu : à rattacher</span><div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">'
+          + '<select id="sl-gsel-' + i + '" onchange="slGodfChg(' + i + ')" style="padding:6px;border:1px solid #ddd;border-radius:7px;font-size:12px;"><option value="new"' + (sel === 'new' ? ' selected' : '') + '>➕ Nouveau référent</option>'
+          + _ref.list.map(function (r) { return '<option value="' + pcEsc(r.id) + '"' + (sel === r.id ? ' selected' : '') + '>Ajouter à : ' + pcEsc(slName(r)) + '</option>'; }).join('') + '</select>'
+          + '<span id="sl-gnew-' + i + '" style="display:' + (sel === 'new' ? 'flex' : 'none') + ';gap:6px;"><input id="sl-gp-' + i + '" placeholder="Prénom" autocomplete="nope" value="' + pcEsc(cli ? (cli.prenom || '') : '') + '" style="width:110px;padding:6px;border:1px solid #ddd;border-radius:7px;font-size:12px;">'
+          + '<input id="sl-gn-' + i + '" placeholder="Nom" autocomplete="nope" value="' + pcEsc(cli ? (cli.nom || '') : '') + '" style="width:110px;padding:6px;border:1px solid #ddd;border-radius:7px;font-size:12px;"></span></div>';
+      }
+      h += '<div style="border:1px solid #e5e7eb;border-radius:8px;padding:7px 9px;margin-bottom:6px;font-size:12px;"><b>📞 ' + pcEsc(pcTelFmt(t)) + '</b> · ' + line + '</div>';
+    });
+  }
+  // contrats
+  _sl.dl = {};
+  var opts = _sl.cl.slice().sort(function (a, b) { return slName(a).localeCompare(slName(b)); }).map(function (c, k) {
+    var lab = slName(c) + (c.tel ? ' · ' + pcTelFmt(c.tel) : '') + ' · #' + (k + 1); _sl.dl[lab] = c; return '<option value="' + pcEsc(lab) + '">';
+  }).join('');
+  h += '<datalist id="sl-dl">' + opts + '</datalist><div style="font-size:12px;font-weight:700;margin:10px 0 4px;">Contrats</div>';
+  act.forEach(function (g) {
+    var gi = gs.indexOf(g), f = g.fiche, R = g.godf ? slRefByTel(g.godf) : null, notes = [];
+    var newG = f ? g.gsms.filter(function (x) { return slGsmsOf(f).indexOf(x) < 0; }) : g.gsms;
+    if (f && refHasRef(f)) notes.push('a déjà un référent (' + pcEsc([f.referencePrenom, f.referenceNom].filter(Boolean).join(' ') || pcTelFmt(f.reference)) + ') : non modifié');
+    else if (f) notes.push('référent : ' + (R ? pcEsc(slName(R)) : (g.godf ? pcEsc(pcTelFmt(g.godf)) + ' (à rattacher)' : 'aucun parrain lu')));
+    if (f) notes.push(newG.length + ' nouveau(x) numéro(s) à ajouter');
+    var chk = keep && keepChecked[gi] !== undefined ? keepChecked[gi] : !!f;
+    h += '<div style="border:1px solid ' + (f ? '#bbf7d0' : '#fde68a') + ';border-radius:10px;padding:8px 10px;margin-bottom:7px;font-size:12px;">'
+      + '<label style="display:flex;gap:8px;align-items:flex-start;"><input type="checkbox" id="sl-chk-' + gi + '" onchange="slCount()" ' + (chk && f ? 'checked ' : '') + (f ? '' : 'disabled ') + 'style="margin-top:2px;">'
+      + '<div style="flex:1;min-width:0;"><b>Contrat ' + pcEsc(g.contract) + '</b> · ' + g.gsms.length + ' ligne(s) : <span style="color:#4b5563;">' + pcEsc(g.gsms.map(function (x) { return pcTelFmt(x); }).join(', ')) + '</span>'
+      + '<br>' + (f ? '→ <b>' + pcEsc(slName(f)) + '</b> <span style="color:#6b7280;">(' + pcEsc(g.how) + ')</span>' : '<span style="color:#b45309;">Client non reconnu' + (g.how ? ' : ' + pcEsc(g.how) : '') + '</span>')
+      + (notes.length ? '<br><span style="color:#6b7280;">' + notes.join(' · ') + '</span>' : '') + '</div></label>'
+      + (f ? '' : '<input list="sl-dl" placeholder="🔍 Choisir la fiche client…" autocomplete="nope" onchange="slChoose(' + gi + ',this.value)" style="margin-top:6px;width:100%;padding:6px;border:1px solid #ddd;border-radius:7px;font-size:12px;box-sizing:border-box;">')
+      + '</div>';
+  });
+  var skipped = gs.filter(function (g) { return g.skip; });
+  if (skipped.length) h += '<div style="font-size:11px;color:#9ca3af;margin-top:6px;">Ignorés : ' + skipped.map(function (g) { return pcEsc(g.contract) + ' (' + g.skip + ')'; }).join(', ') + '</div>';
+  h += '<details style="margin-top:10px;"><summary style="font-size:12px;cursor:pointer;color:#6b7280;">Voir les ' + _sl.rows.length + ' ligne(s) lues (pour comparer avec le site)</summary><div style="max-height:220px;overflow:auto;"><table style="font-size:11px;border-collapse:collapse;width:100%;"><tr style="background:#f3f4f6;text-align:left;"><th>Contrat</th><th>GSM</th><th>Statut</th><th>Parrain</th></tr>'
+    + _sl.rows.map(function (r) { return '<tr><td>' + pcEsc(r.contract) + '</td><td>' + (r.priv ? '<i>privé</i>' : pcEsc(pcTelFmt(r.gsm))) + '</td><td>' + pcEsc(r.status) + '</td><td>' + pcEsc(r.godf ? pcTelFmt(r.godf) : '') + '</td></tr>'; }).join('') + '</table></div></details>';
+  rv.innerHTML = h;
+  btn.style.display = act.length ? 'inline-block' : 'none';
+  slCount();
+}
+window.slCount = function () {
+  var n = 0; _sl.groups.forEach(function (g, i) { var e = document.getElementById('sl-chk-' + i); if (e && e.checked) n++; });
+  var b = document.getElementById('sl-apply'); if (b) { b.textContent = 'Appliquer (' + n + ')'; b.disabled = !n; b.style.opacity = n ? '1' : '.5'; }
+};
+window.slApply = async function () {
+  var chosen = []; _sl.groups.forEach(function (g, i) { var e = document.getElementById('sl-chk-' + i); if (e && e.checked && g.fiche) chosen.push(g); });
+  if (!chosen.length) return;
+  var btn = document.getElementById('sl-apply'); btn.disabled = true;
+  var now = new Date().toISOString(), made = 0, tAdd = 0, fAdd = 0, refAdd = 0, byTel = {};
+  try {
+    // 1. parrains : référent connu, ajout du numéro à un référent, ou nouveau référent
+    var needed = {}; chosen.forEach(function (g) { if (g.godf) needed[g.godf] = 1; });
+    var tels = Object.keys(needed);
+    for (var k = 0; k < tels.length; k++) {
+      var t = tels[k], R = slRefByTel(t);
+      if (!R) {
+        var gi = _sl.godf.indexOf(t), sel = document.getElementById('sl-gsel-' + gi), v = sel ? sel.value : 'new';
+        if (v === 'new') {
+          var pr = pcNormName((document.getElementById('sl-gp-' + gi) || {}).value || ''), nm = pcNormName((document.getElementById('sl-gn-' + gi) || {}).value || '');
+          if (!pr && !nm) { alert('Indique le prénom ou le nom du parrain ' + pcTelFmt(t) + ', ou rattache ce numéro à un référent existant.'); btn.disabled = false; return; }
+          var data = { consultantId: refMe(), prenom: pr, nom: nm, tels: [t], numOrange: '', dateCreation: now, dateMaj: now };
+          var rf = await window.addDoc(window.collection(window.db, 'referentsOrange'), data);
+          R = Object.assign({ id: rf.id }, data); _ref.list.push(R); made++;
+        } else {
+          R = _ref.list.find(function (x) { return x.id === v; });
+          if (!R) { alert('Référent introuvable.'); btn.disabled = false; return; }
+          var nt = refTelsOf(R).concat([t]);
+          if (nt.length > REF_MAX_TELS) { alert('« ' + slName(R) + ' » a déjà ' + REF_MAX_TELS + ' numéros : retire-en un avant d\'ajouter ' + pcTelFmt(t) + '.'); btn.disabled = false; return; }
+          await window.updateDoc(window.doc(window.db, 'referentsOrange', R.id), { tels: nt, dateMaj: now });
+          R.tels = nt; refAdd++;
+        }
+      }
+      byTel[t] = R;
+    }
+    // 2. fiches clients
+    for (var i = 0; i < chosen.length; i++) {
+      var g = chosen[i], f = g.fiche, upd = {}, R2 = g.godf ? byTel[g.godf] : null;
+      if (R2 && !refHasRef(f)) { upd.referencePrenom = R2.prenom || ''; upd.referenceNom = R2.nom || ''; upd.reference = g.godf; fAdd++; }
+      var before = slGsmsOf(f).length, nl = slLinesFor(f, g);
+      if (nl) { upd.contrats = nl; }
+      if (!Object.keys(upd).length) continue;
+      upd.updatedAt = now;
+      await window.updateDoc(window.doc(window.db, 'clients', f._id), upd);
+      Object.assign(f, upd);
+      tAdd += Math.max(0, slGsmsOf(f).length - before);
+    }
+  } catch (e) { console.error(e); alert('Enregistrement interrompu : ' + (e.message || e)); btn.disabled = false; return; }
+  document.getElementById('sl-review').innerHTML = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px;font-size:13px;">✅ <b>Import terminé</b><br>' + fAdd + ' fiche(s) client : référent ajouté<br>' + tAdd + ' numéro(s) de ligne ajouté(s)<br>' + made + ' référent(s) créé(s) · ' + refAdd + ' numéro(s) ajouté(s) à un référent existant</div>';
+  document.getElementById('sl-apply').style.display = 'none';
+  try { if (typeof crmLoadClients === 'function') crmLoadClients(); } catch (e) {}
+  try { if (window.PM_SR) window.PM_SR.data = null; } catch (e) {}
+  refRenderPage();
 };
 // ===== FIN RÉFÉRENTS ORANGE =====
 
@@ -11898,6 +12188,7 @@ window.pcConvertLink = async function (kind, docId) {
     });
     if (kind === 'cl') {
       if (pcIsEmpty(c.reference) && p.referenceTel) upd.reference = pcNormTel(p.referenceTel);
+      if ((p.gsms || []).length) { var bl = Array.isArray(c.contrats) ? c.contrats : crmLegacyLines(c), nl = pcLinesWithGsms(bl, p.gsms); if (JSON.stringify(nl) !== JSON.stringify(bl)) upd.contrats = nl; }
       if (Array.isArray(p.factures) && p.factures.length) {
         var have = (Array.isArray(c.factures) ? c.factures : []).slice(), seen = {};
         have.forEach(function (f) { seen[f.path || JSON.stringify(f)] = 1; });
@@ -11982,6 +12273,7 @@ window.pcConvertSave = async function (kind, docId) {
       coll = 'clients';
       data = { consultantId: uid, prenom: prenom, nom: nom, tel: tel, email: g('email'), ville: g('ville'), adresse: g('ville'), cp: '',
         societe: g('societe'), tva: pcNormTva(g('tva')), reference: pcNormTel(p.referenceTel || ''), referencePrenom: p.referencePrenom || '', referenceNom: p.referenceNom || '', titulaire: p.titulaire || '', type: p.type || '', factures: Array.isArray(p.factures) ? p.factures : [], etat: 'actif', sourceProspectId: docId, createdAt: now };
+      if ((p.gsms || []).length) data.contrats = pcLinesWithGsms([], p.gsms);
       var fxc = pcFixAdresse(data);
       if (fxc) { data.adresse = fxc.adresse; data.cp = fxc.cp; data.ville = fxc.ville; }
     } else {
@@ -13226,7 +13518,7 @@ Règles :
 - "id" dans "produits" doit être une des valeurs EXACTES de cette liste, choisie selon ce que décrit le contrat :
 ` + catalog + `
 - Ignore tout produit du contrat qui ne correspond à aucun id de cette liste plutôt que d'inventer un id.
-- "gsms" = numéros de GSM des lignes mobiles du contrat : un numéro par ligne mobile (par exemple un par formulaire « Orange Mobile Large »), qu'il soit porté depuis un autre opérateur ou attribué par Orange, recopié chiffre pour chiffre. Le numéro de contact du client n'y figure que s'il apparaît aussi comme numéro d'une ligne mobile. N'y mets JAMAIS le numéro du vendeur ou du partenaire (en-tête du type « DELTA835 Prénom Nom »), le numéro du parrain, un numéro de client, de contrat, d'EAN, d'IBAN, de carte d'identité ou de code SMS. Pas de doublons. [] si aucun numéro de ligne n'apparaît.
+- "gsms" = numéros de téléphone des lignes du contrat, GSM ou fixe : un numéro par ligne (par exemple un par formulaire « Orange Mobile Large »), qu'il soit porté depuis un autre opérateur ou attribué par Orange, recopié chiffre pour chiffre. Le numéro de contact du client n'y figure que s'il apparaît aussi comme numéro d'une ligne mobile. N'y mets JAMAIS le numéro du vendeur ou du partenaire (en-tête du type « DELTA835 Prénom Nom »), le numéro du parrain, un numéro de client, de contrat, d'EAN, d'IBAN, de carte d'identité ou de code SMS. Pas de doublons. [] si aucun numéro de ligne n'apparaît.
 - "quantite" = nombre de lignes/unités identiques de ce produit (1 si non précisé).
 - "portabilite" = true si le contrat mentionne un transfert de numéro depuis un autre opérateur.
 - "convergence" = true si le contrat mentionne une offre convergente (fixe + mobile groupés).
@@ -13516,7 +13808,7 @@ function crmContratRowHtml(c) {
     + '<div class="crm-ctr-g"><div><div class="crm-l">Date de signature</div><input class="crm-ctr-d' + (miss ? ' crm-miss' : '') + '" type="date" value="' + crmEsc(c.date || '') + '" onchange="crmCtrDateChk(this)" oninput="crmCtrDateChk(this)"></div>'
     + '<div><div class="crm-l">N° contrat partenaire (liste Smart)</div><input class="crm-ctr-n' + (missP ? ' crm-miss' : '') + '" inputmode="numeric" placeholder="0000311168" value="' + crmEsc(nums.partner) + '" title="' + (moved ? 'Ancien numéro proposé comme n° partenaire : enregistre pour confirmer' : '') + '" style="' + (moved ? 'background:#fffbeb;border-color:#f59e0b;' : '') + '" oninput="crmCtrPartChk(this)" onblur="this.value=ctrSmartNorm(this.value);crmCtrPartChk(this)"></div>'
     + '<div style="grid-column:span 2;"><div class="crm-l">N° du fichier PDF</div><input class="crm-ctr-s" inputmode="numeric" placeholder="0000144695" value="' + crmEsc(nums.file) + '" onblur="this.value=ctrSmartNorm(this.value)"></div>'
-    + '<div style="grid-column:span 2;"><div class="crm-l">Lignes (GSM) de ce contrat</div><input class="crm-ctr-gsm" autocomplete="nope" name="x-ctr-gsm" placeholder="0494 15 10 20, 0471 23 91 39…" value="' + crmEsc((c.gsms || []).map(function (g) { return pcTelFmt(g); }).join(', ')) + '"></div></div>'
+    + '<div style="grid-column:span 2;"><div class="crm-l">Lignes (GSM / fixe) de ce contrat</div><input class="crm-ctr-gsm" autocomplete="nope" name="x-ctr-gsm" placeholder="0494 15 10 20, 0471 23 91 39…" value="' + crmEsc((c.gsms || []).map(function (g) { return pcTelFmt(g); }).join(', ')) + '"></div></div>'
     + '<div class="crm-l">Produits</div><div class="crm-pills">' + pills + '</div>'
     + '<input class="crm-ctr-o" placeholder="Autre produit (séparés par des virgules)" value="' + crmEsc(others.join(', ')) + '"></div>';
 }
@@ -13691,7 +13983,7 @@ function crmSmartApply(entries) {
       });
     });
     if (e.gsms && e.gsms.length) {
-      steps.push('   • Lignes (GSM) : ' + e.gsms.map(function (x) { return pcTelFmt(x); }).join(', '));
+      steps.push('   • Lignes (GSM / fixe) : ' + e.gsms.map(function (x) { return pcTelFmt(x); }).join(', '));
       acts.push(function () {
         var r2 = row;
         if (!r2) { var al = document.querySelectorAll('#crm-contrats-box .crm-ctr-row'); r2 = al[al.length - 1]; }
@@ -14127,6 +14419,28 @@ window.pcDupCross = async function (xi) {
   window.pcDupOpen(_pcDup.coll);
 };
 
+// Numéros de lignes d'un prospect -> lignes de contrat du client (sans doublon, rien n'est écrasé)
+function pcLinesWithGsms(lines, gsms) {
+  var g = crmParseGsms((gsms || []).join(',')), out = (lines || []).map(function (x) { return Object.assign({}, x); });
+  if (!g.length) return out;
+  var known = {}; out.forEach(function (l) { (l.gsms || []).forEach(function (x) { known[x] = 1; }); });
+  var add = g.filter(function (x) { return !known[x]; });
+  if (!add.length) return out;
+  var i = out.findIndex(function (l) { return !l.fournisseur || /orange/i.test(l.fournisseur); });
+  if (i < 0) { out.push({ fournisseur: 'Orange', date: '', smart: '', partner: '', produits: [], gsms: add }); return out; }
+  out[i].gsms = (out[i].gsms || []).concat(add);
+  return out;
+}
+// Ligne « numéros seuls » (venue d'un prospect) : reprise par le contrat qui arrive, pour ne pas laisser deux lignes
+function pcAbsorbGsmOnly(base, newLine) {
+  var keep = [], gs = (newLine.gsms || []).slice();
+  (base || []).forEach(function (l) {
+    var only = !l.date && !l.smart && !l.partner && !l.contractId && !(l.produits || []).length && (l.gsms || []).length;
+    if (only) { l.gsms.forEach(function (x) { if (gs.indexOf(x) < 0) gs.push(x); }); } else keep.push(l);
+  });
+  if (gs.length) newLine.gsms = gs;
+  return keep;
+}
 // Nouveau contrat : complète la fiche client existante (même téléphone, email, n° client ou contrat déjà lié) ou crée la fiche
 async function ctrSyncContractToClients(contractData, contractId) {
   try {
@@ -14147,7 +14461,9 @@ async function ctrSyncContractToClients(contractData, contractId) {
       if (hit && !confirm('Ce client existe déjà : « ' + pcDupName(hit) + ' ».\n\nOK = ajouter ce contrat à sa fiche\nAnnuler = créer une nouvelle fiche client')) hit = null;
     }
     if (hit) {
-      var lines = crmMergeContrats(Array.isArray(hit.contrats) ? hit.contrats : crmLegacyLines(hit), [line], true);
+      var baseL = (Array.isArray(hit.contrats) ? hit.contrats : crmLegacyLines(hit)).map(function (x) { return Object.assign({}, x); });
+      baseL = pcAbsorbGsmOnly(baseL, line);
+      var lines = crmMergeContrats(baseL, [line], true);
       var upd = { contrats: lines, updatedAt: new Date().toISOString() };
       if (!hit.numOrange && contractData.clientOrange) upd.numOrange = contractData.clientOrange;
       if (!hit.numEneco && contractData.contratEneco) upd.numEneco = contractData.contratEneco;
@@ -14165,6 +14481,7 @@ async function ctrSyncContractToClients(contractData, contractId) {
               var have = (hit.factures || []).map(function (f) { return f.path; });
               upd.factures = (hit.factures || []).concat(pr2.factures.filter(function (f) { return have.indexOf(f.path) < 0; }));
             }
+            if ((pr2.gsms || []).length) { var li = lines.findIndex(function (l) { return l.contractId === contractId; }); if (li >= 0) { var gg = (lines[li].gsms || []).slice(); crmParseGsms(pr2.gsms.join(',')).forEach(function (x) { if (gg.indexOf(x) < 0) gg.push(x); }); lines[li].gsms = gg; } }
             if (!hit.type && pr2.type) upd.type = pr2.type;
             if (!hit.reference && pr2.referenceTel) upd.reference = pcNormTel(pr2.referenceTel);
             if (!hit.referenceNom && pr2.referenceNom) upd.referenceNom = pr2.referenceNom;
@@ -14200,6 +14517,7 @@ async function ctrSyncContractToClients(contractData, contractId) {
       createdAt: new Date().toISOString()
     };
     if (titulaireName) clientData.titulaire = titulaireName;
+    if (pr && (pr.gsms || []).length) clientData.contrats[0].gsms = crmParseGsms(pr.gsms.join(','));
     if (pr && pr.type) clientData.type = pr.type;
     var fxc = pcFixAdresse({ adresse: clientData.adresse, cp: '', ville: clientData.adresse });
     if (fxc) { clientData.adresse = fxc.adresse; clientData.cp = fxc.cp; clientData.ville = fxc.ville; }
@@ -14527,6 +14845,7 @@ var CRMFACT_CTX = {
     set: function (f, v) {
       var el = document.getElementById('pcl-' + f);
       if (!el) return;
+      if (f === 'gsms') { var u = crmParseGsms(el.value); crmParseGsms(v).forEach(function (g) { if (u.indexOf(g) < 0) u.push(g); }); el.value = u.map(function (g) { return pcTelFmt(g); }).join(', '); return; }
       if (el.type === 'checkbox') { el.checked = v === '1'; if (f === 'smartphone') window.pclToggleSmartphone(); return; }
       if (f === 'type' || !el.value.trim()) {
         el.value = v;
@@ -14554,6 +14873,8 @@ var CRMFACT_CTX = {
       if (net && meta.numeroClient) c.push({ id: 'num-internet', label: 'N° client internet', v: meta.numeroClient });
       if (mob && meta.smartphone) c.push({ id: 'smartphone', label: 'Smartphone dans l\'abonnement (client lié)', v: '1' });
       if (meta.easySwitch) c.push({ id: 'easyswitch', label: 'N° EasySwitch', v: meta.easySwitch });
+      var haveG = crmParseGsms((document.getElementById('pcl-gsms') || {}).value || ''), newG = (meta.gsms || []).filter(function (g) { return haveG.indexOf(g) < 0; });
+      if (newG.length) c.push({ id: 'gsms', label: 'Lignes (GSM / fixe)', v: newG.map(function (g) { return pcTelFmt(g); }).join(', ') });
       return c;
     }
   }
@@ -14623,6 +14944,7 @@ Règles :
 - "dateFacture" au format AAAA-MM-JJ.
 - "montantTvac" = montant total TVA comprise à payer, nombre avec point décimal.
 - "easySwitch" = l'Easy Switch id (nombre d'environ 14 chiffres, repéré par le libellé « Easy Switch id », en général en première page à côté du numéro de client). Chaîne vide si absent. Ne le confonds jamais avec le numéro de client ou le numéro de facture.
+- "gsms" (clé supplémentaire autorisée, à ajouter à l'objet JSON) = tableau des numéros de téléphone des lignes : GSM listés comme « Mobile - 04xx xx xx xx » dans le bloc « Numéros mobiles » (ou dans le détail des lignes mobiles) ET numéros de téléphone fixe (« Fixe - 04 xxx xx xx », 0xx xxx xx xx), un par ligne, recopiés chiffre pour chiffre, sans doublon. N'y mets JAMAIS un identifiant Internet ou TV (longs numéros de 9 chiffres ou plus qui ne sont pas des numéros de téléphone), ni le numéro de client, de facture, d'Easy Switch ou d'IBAN. [] si aucun numéro mobile n'apparaît.
 - N'ajoute AUCUN champ en dehors de ce schéma.`;
 }
 async function crmFactExtract(file) {
@@ -14678,6 +15000,7 @@ function crmFactCleanMeta(d, file) {
     service: ['Mobile', 'Internet', 'Mobile + Internet', 'Énergie'].indexOf(d.service) >= 0 ? d.service : '',
     smartphone: d.smartphone === true,
     easySwitch: String(d.easySwitch || '').replace(/\D/g, '').slice(0, 20),
+    gsms: crmParseGsms((Array.isArray(d.gsms) ? d.gsms : []).join(',')),
     lu: { typeClient: typ, societe: String(d.societe || '').trim(), adresse: String(d.adresse || '').trim(), cp: String(d.cp || '').trim(), ville: String(d.ville || '').trim(), tva: pcNormTva(d.tva || ''), email: String(d.email || '').trim() }
   };
 }
@@ -14718,7 +15041,7 @@ function crmFactShowReview(d, meta) {
   cand.forEach(function (c) {
     if (!c.v) return;
     var cur = ctx.val(c.id);
-    if (!cur || (c.id === 'type' && (cur === 'Particulier' || (cur === 'Société' && c.v === 'Indépendant' && !ctx.val('societe'))))) { html += '<label style="display:block;font-size:12px;margin:2px 0;"><input type="checkbox" class="crm-fact-chk" data-field="' + c.id + '" data-val="' + crmEsc(c.v).replace(/"/g, '&quot;') + '" checked> ' + crmEsc(c.label) + ' : <b>' + crmEsc(c.v) + '</b></label>'; n++; }
+    if (!cur || c.id === 'gsms' || (c.id === 'type' && (cur === 'Particulier' || (cur === 'Société' && c.v === 'Indépendant' && !ctx.val('societe'))))) { html += '<label style="display:block;font-size:12px;margin:2px 0;"><input type="checkbox" class="crm-fact-chk" data-field="' + c.id + '" data-val="' + crmEsc(c.v).replace(/"/g, '&quot;') + '" checked> ' + crmEsc(c.label) + ' : <b>' + crmEsc(c.v) + '</b></label>'; n++; }
     else if (cur.toLowerCase() !== c.v.toLowerCase()) html += '<div style="font-size:12px;color:#6b7280;margin:2px 0;">' + crmEsc(c.label) + ' : facture « ' + crmEsc(c.v) + ' », fiche « ' + crmEsc(cur) + ' » (non modifié)</div>';
   });
   var warn = '';
@@ -14762,7 +15085,7 @@ window.crmFactName = function (mode) {
 window.crmFactReread = async function (i) {
   var f = crmFact.list[i]; if (!f) return;
   try {
-    if (!f.lu || f.service === undefined || f.easySwitch === undefined) {
+    if (!f.lu || f.service === undefined || f.easySwitch === undefined || f.gsms === undefined) {
       crmFactStatus('wait', '🤖 Relecture de la facture…');
       var url = await window.getDownloadURL(window.storageRef(window.storage, f.path));
       var blob = await (await fetch(url)).blob();
