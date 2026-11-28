@@ -1645,7 +1645,7 @@ OPERATEUR: Proximus
               <h2 style="color:#f97316;margin:0;font-size:16px;">⭐ Référents Orange</h2>
               <button type="button" onclick="refNew()" style="background:#f97316;color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">➕ Ajouter un référent</button>
             </div>
-            <div style="font-size:12px;color:#6b7280;margin-bottom:12px;">Clients Orange (pas forcément à toi) qui te réfèrent. Ils sont proposés quand tu crées un prospect client. Tu es seul à voir cette liste.</div>
+            <div style="font-size:12px;color:#6b7280;margin-bottom:12px;">Clients Orange (pas forcément à toi) qui te réfèrent. Ils sont proposés quand tu crées un prospect client ou une fiche client. Tu es seul à voir cette liste.</div>
             <input id="ref-page-q" oninput="refRenderPage()" placeholder="🔍 Rechercher un nom ou un numéro" autocomplete="off" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;margin-bottom:12px;">
             <div id="ref-page-list"></div>
           </div>
@@ -3643,6 +3643,11 @@ async function pmSrLoad() {
         snap.forEach(function (x) { const r = x.data(); r._id = x.id; out[d[0]].push(r); });
       } catch (e) { console.log('Recherche : ' + d[1] + ' illisible:', e.message); }
     }));
+    try {
+      (out.clients || []).forEach(function (r) {
+        r._ctrNums = crmContrats(r).map(function (c) { return [c.smart, c.partner, (c.gsms || []).join(' ')].join(' '); }).join(' ');
+      });
+    } catch (e) {}
     PM_SR.data = out; PM_SR.loadedAt = Date.now(); PM_SR.loading = null;
     return out;
   })();
@@ -3696,7 +3701,7 @@ function pmSrRender() {
   const res = { menus: [], clients: [], pcl: [], pco: [], contrats: [], docs: [] };
   if (terms.length || PM_SR.f !== 'all') {
     res.menus = pmSrMenus().filter(function (m) { const h = pmSrNorm(m.label); return terms.every(function (t) { return h.indexOf(t) !== -1; }); });
-    res.clients = (d.clients || []).filter(function (r) { return pmSrMatch(r, terms, ['nom', 'prenom', 'societe', 'tel', 'email', 'tva', 'ville', 'numOrange', 'numEneco', 'numSmart']); });
+    res.clients = (d.clients || []).filter(function (r) { return pmSrMatch(r, terms, ['nom', 'prenom', 'societe', 'tel', 'email', 'tva', 'ville', 'numOrange', 'numEneco', 'numSmart', '_ctrNums']); });
     res.pcl = (d.pcl || []).filter(function (r) { return pmSrMatch(r, terms, ['nom', 'prenom', 'nomFamille', 'societe', 'tel', 'email', 'tva', 'ville']); });
     res.pco = (d.pco || []).filter(function (r) { return pmSrMatch(r, terms, ['nom', 'prenom', 'nomFamille', 'tel', 'email', 'tva']); });
     res.contrats = (d.ctr || []).filter(function (r) { return pmSrMatch(r, terms, ['nom', 'societe', 'tel', 'email', 'tva', 'contratSmart', 'contratPartenaire', 'clientOrange', 'contratEneco', 'fournisseur', 'etatContrat']); });
@@ -9064,7 +9069,7 @@ window.filterCrmList = function(type) {
   var listId = type === 'clients' ? 'crm-cl-list' : 'crm-co-list';
   var searchEl = document.getElementById('crm-cl-search');
   var t = (searchEl ? searchEl.value : '').toLowerCase();
-  var filtered = t ? data.filter(function(x){ return ((x.nom||'')+(x.prenom||'')+(x.tel||'')+pcTelSearch(x.tel)+(x.email||'')+(x.ville||'')+(x.numOrange||'')+(x.numEneco||'')+(x.numSmart||'')+crmContrats(x).map(function(c){return c.smart||'';}).join('')).toLowerCase().indexOf(t) >= 0; }) : data;
+  var filtered = t ? data.filter(function(x){ return ((x.nom||'')+(x.prenom||'')+(x.tel||'')+pcTelSearch(x.tel)+(x.email||'')+(x.ville||'')+(x.numOrange||'')+(x.numEneco||'')+(x.numSmart||'')+crmContrats(x).map(function(c){return (c.smart||'')+(c.partner||'')+(c.gsms||[]).map(pcTelSearch).join(' ');}).join(' ')).toLowerCase().indexOf(t) >= 0; }) : data;
   crmRenderList(filtered, listId, col);
 };
 
@@ -13212,7 +13217,8 @@ Le PDF joint est un contrat. Réponds UNIQUEMENT avec un objet JSON valide, sans
   "fournisseur": "Orange" | "Eneco" | "VOO" | "Proximus" | "Base" | "Autre",
   "dateContrat": "",
   "client": { "nom": "", "societe": "", "tel": "", "tva": "", "email": "", "adresse": "", "clientOrange": "", "contratEneco": "", "contratSmart": "" },
-  "produits": [ { "id": "", "quantite": 1, "convergence": false, "portabilite": false, "sohoIndep": false } ]
+  "produits": [ { "id": "", "quantite": 1, "convergence": false, "portabilite": false, "sohoIndep": false } ],
+  "gsms": []
 }
 
 Règles :
@@ -13220,6 +13226,7 @@ Règles :
 - "id" dans "produits" doit être une des valeurs EXACTES de cette liste, choisie selon ce que décrit le contrat :
 ` + catalog + `
 - Ignore tout produit du contrat qui ne correspond à aucun id de cette liste plutôt que d'inventer un id.
+- "gsms" = numéros de GSM des lignes mobiles du contrat : un numéro par ligne mobile (par exemple un par formulaire « Orange Mobile Large »), qu'il soit porté depuis un autre opérateur ou attribué par Orange, recopié chiffre pour chiffre. Le numéro de contact du client n'y figure que s'il apparaît aussi comme numéro d'une ligne mobile. N'y mets JAMAIS le numéro du vendeur ou du partenaire (en-tête du type « DELTA835 Prénom Nom »), le numéro du parrain, un numéro de client, de contrat, d'EAN, d'IBAN, de carte d'identité ou de code SMS. Pas de doublons. [] si aucun numéro de ligne n'apparaît.
 - "quantite" = nombre de lignes/unités identiques de ce produit (1 si non précisé).
 - "portabilite" = true si le contrat mentionne un transfert de numéro depuis un autre opérateur.
 - "convergence" = true si le contrat mentionne une offre convergente (fixe + mobile groupés).
@@ -13508,7 +13515,8 @@ function crmContratRowHtml(c) {
     + '<div style="margin-bottom:6px;"><span class="crm-ctr-warn" style="' + (miss ? 'display:inline-block;' : '') + '">⚠️ date manquante</span> <span class="crm-ctr-warnp" style="' + (missP ? 'display:inline-block;' : '') + '">⚠️ n° partenaire manquant</span></div>'
     + '<div class="crm-ctr-g"><div><div class="crm-l">Date de signature</div><input class="crm-ctr-d' + (miss ? ' crm-miss' : '') + '" type="date" value="' + crmEsc(c.date || '') + '" onchange="crmCtrDateChk(this)" oninput="crmCtrDateChk(this)"></div>'
     + '<div><div class="crm-l">N° contrat partenaire (liste Smart)</div><input class="crm-ctr-n' + (missP ? ' crm-miss' : '') + '" inputmode="numeric" placeholder="0000311168" value="' + crmEsc(nums.partner) + '" title="' + (moved ? 'Ancien numéro proposé comme n° partenaire : enregistre pour confirmer' : '') + '" style="' + (moved ? 'background:#fffbeb;border-color:#f59e0b;' : '') + '" oninput="crmCtrPartChk(this)" onblur="this.value=ctrSmartNorm(this.value);crmCtrPartChk(this)"></div>'
-    + '<div style="grid-column:span 2;"><div class="crm-l">N° du fichier PDF</div><input class="crm-ctr-s" inputmode="numeric" placeholder="0000144695" value="' + crmEsc(nums.file) + '" onblur="this.value=ctrSmartNorm(this.value)"></div></div>'
+    + '<div style="grid-column:span 2;"><div class="crm-l">N° du fichier PDF</div><input class="crm-ctr-s" inputmode="numeric" placeholder="0000144695" value="' + crmEsc(nums.file) + '" onblur="this.value=ctrSmartNorm(this.value)"></div>'
+    + '<div style="grid-column:span 2;"><div class="crm-l">Lignes (GSM) de ce contrat</div><input class="crm-ctr-gsm" autocomplete="nope" name="x-ctr-gsm" placeholder="0494 15 10 20, 0471 23 91 39…" value="' + crmEsc((c.gsms || []).map(function (g) { return pcTelFmt(g); }).join(', ')) + '"></div></div>'
     + '<div class="crm-l">Produits</div><div class="crm-pills">' + pills + '</div>'
     + '<input class="crm-ctr-o" placeholder="Autre produit (séparés par des virgules)" value="' + crmEsc(others.join(', ')) + '"></div>';
 }
@@ -13522,6 +13530,15 @@ window.crmContratAddRow = function (f) {
   var box = document.getElementById('crm-contrats-box');
   if (box) box.insertAdjacentHTML('beforeend', crmContratRowHtml({ fournisseur: f || 'Orange' }));
 };
+// « 0494 15 10 20, 0471 23 91 39 » -> ['+32494151020', '+32471239139'] (séparés par virgule, point-virgule ou retour à la ligne)
+function crmParseGsms(raw) {
+  var out = [];
+  String(raw || '').split(/[,;\n]+/).forEach(function (t) {
+    t = t.trim(); if (!t || /private/i.test(t)) return;
+    var n = pcNormTel(t); if (n && /\d{8,}/.test(n) && out.indexOf(n) < 0) out.push(n);
+  });
+  return out;
+}
 function crmContratsFill(lines) {
   var box = document.getElementById('crm-contrats-box');
   if (box) box.innerHTML = (lines || []).map(crmContratRowHtml).join('');
@@ -13536,9 +13553,9 @@ function crmContratsRead() {
       if (d) prods.push(n > 1 ? d.label + ' ×' + n : d.label);
     });
     q('.crm-ctr-o').split(',').forEach(function (t) { t = t.trim(); if (t) prods.push(t); });
-    var o = { fournisseur: q('.crm-ctr-f'), date: q('.crm-ctr-d'), smart: ctrSmartNorm(q('.crm-ctr-s')), partner: ctrSmartNorm(q('.crm-ctr-n')), produits: prods };
+    var o = { fournisseur: q('.crm-ctr-f'), date: q('.crm-ctr-d'), smart: ctrSmartNorm(q('.crm-ctr-s')), partner: ctrSmartNorm(q('.crm-ctr-n')), produits: prods, gsms: crmParseGsms(q('.crm-ctr-gsm')) };
     if (r.dataset.cid) o.contractId = r.dataset.cid;
-    if (o.date || o.smart || o.partner || o.produits.length) out.push(o);
+    if (o.date || o.smart || o.partner || o.produits.length || o.gsms.length) out.push(o);
   });
   return crmMergeContrats([], out, false);
 }
@@ -13673,6 +13690,16 @@ function crmSmartApply(entries) {
         if ((parseInt(el && el.getAttribute('data-q'), 10) || 0) < cnt[id]) crmSetPill(r, id, cnt[id]);
       });
     });
+    if (e.gsms && e.gsms.length) {
+      steps.push('   • Lignes (GSM) : ' + e.gsms.map(function (x) { return pcTelFmt(x); }).join(', '));
+      acts.push(function () {
+        var r2 = row;
+        if (!r2) { var al = document.querySelectorAll('#crm-contrats-box .crm-ctr-row'); r2 = al[al.length - 1]; }
+        var gi = r2 && r2.querySelector('.crm-ctr-gsm'); if (!gi) return;
+        var cur = crmParseGsms(gi.value); e.gsms.forEach(function (x) { if (cur.indexOf(x) < 0) cur.push(x); });
+        gi.value = cur.map(function (x) { return pcTelFmt(x); }).join(', ');
+      });
+    }
     if (e.numFichier) steps.push('   • N° du fichier PDF : ' + (row && val(row, '.crm-ctr-s') && val(row, '.crm-ctr-s') !== e.numFichier ? '« ' + val(row, '.crm-ctr-s') + ' » → ' : '') + e.numFichier);
     if (e.numPartenaire) steps.push('   • N° contrat partenaire : ' + (row && val(row, '.crm-ctr-n') && val(row, '.crm-ctr-n') !== e.numPartenaire ? '« ' + val(row, '.crm-ctr-n') + ' » → ' : '') + e.numPartenaire);
     if (e.date) steps.push('   • Date de signature : ' + (row && val(row, '.crm-ctr-d') && val(row, '.crm-ctr-d') !== e.date ? pcFmtDate(val(row, '.crm-ctr-d')) + ' → ' : '') + pcFmtDate(e.date));
@@ -13808,7 +13835,7 @@ window.crmContratImportPdf = async function (file) {
     crmSmartApply([{
       source: 'pdf', numFichier: fn, numPartenaire: '', partenaire: four, client: pcNormName(String(c.nom || '').trim()),
       date: /^\d{4}-\d{2}-\d{2}$/.test(String(data.dateContrat || '')) ? data.dateContrat : '',
-      produits: prods, numClient: four === 'Eneco' ? (c.contratEneco || '') : (c.clientOrange || ''),
+      produits: prods, gsms: crmParseGsms((Array.isArray(data.gsms) ? data.gsms : []).join(',')), numClient: four === 'Eneco' ? (c.contratEneco || '') : (c.clientOrange || ''),
       fiche: { societe: c.societe, tva: pcNormTva(c.tva), tel: pcTelFmt(c.tel), email: c.email, adresse: c.adresse }
     }]);
   } catch (err) {
