@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "14.149 - Référents sans autofill Chrome";
+  scope.APP_VERSION = "14.150 - Facture lue : nom du client";
 })();

@@ -14700,13 +14700,19 @@ function crmFactShowReview(d, meta) {
   var tit = (meta.titulaire || '').toLowerCase();
   var tok = function (t) { return t.split(/[\s\-]+/).filter(Boolean).sort().join(' '); };
   var curTit = ctx.val('titulaire').toLowerCase();
+  var socNm = String((d && d.societe) || ctx.val('societe') || '').trim().toLowerCase();
+  var isSoc = meta.typeClient === 'Société' || ctx.val('type') === 'Société';
   if (tit && curTit && tok(tit) === tok(curTit)) { /* déjà noté comme titulaire */ }
+  else if (tit && isSoc && socNm && tok(tit) === tok(socNm)) { /* facture au nom de la société : déjà dans le champ Société */ }
   else if (tit && cli && tok(tit) !== tok(cli)) warn = '<div style="font-size:12px;color:#b45309;background:#fffbeb;border-radius:6px;padding:5px 8px;margin-bottom:5px;">⚠️ Facture au nom de <b>' + crmEsc(meta.titulaire) + '</b>, fiche au nom de <b>' + crmEsc(cliName) + '</b>. Que fais-tu du nom ?</div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">'
     + '<button type="button" onclick="crmFactName(\'keep\')" style="border:1px solid #ddd;background:#fff;border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;">Garder la fiche</button>'
     + '<button type="button" onclick="crmFactName(\'replace\')" style="border:1px solid #ddd;background:#fff;border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;">Remplacer par ' + crmEsc(meta.titulaire) + '</button>'
     + '<button type="button" onclick="crmFactName(\'both\')" style="border:1px solid #ddd;background:#fff;border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;">Les deux (titulaire)</button></div>';
-  else if (tit && !cli) warn = '<div style="font-size:12px;color:#6b7280;margin-bottom:5px;">Facture au nom de <b>' + crmEsc(meta.titulaire) + '</b> (à toi de dire si c\'est le client).</div>';
+  else if (tit && !cli) warn = '<div style="font-size:12px;color:#6b7280;margin-bottom:5px;">Facture au nom de <b>' + crmEsc(meta.titulaire) + '</b> (à toi de dire si c\'est le client).</div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">'
+    + '<button type="button" onclick="crmFactName(\'replace\')" style="border:1px solid #f97316;background:#fff7ed;color:#c2410c;font-weight:700;border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;">Utiliser comme nom du client</button>'
+    + '<button type="button" onclick="crmFactName(\'both\')" style="border:1px solid #ddd;background:#fff;border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;">Titulaire seulement</button></div>';
   if (!html && !warn) { rv.innerHTML = ''; return; }
   rv.innerHTML = '<div style="border:1px solid #fed7aa;background:#fffaf5;border-radius:8px;padding:8px 10px;margin-bottom:8px;">'
     + '<div style="font-size:12px;font-weight:700;color:#f97316;margin-bottom:4px;">Infos lues sur la facture</div>' + warn + html
@@ -14721,8 +14727,8 @@ window.crmFactSetService = function (i, v) {
 window.crmFactName = function (mode) {
   var ctx = crmFactCtx(), tit = crmFact.review && crmFact.review.titulaire;
   if (!tit) return;
-  if (mode === 'replace') { ctx.setName(tit); crmFactStatus('ok', '✅ Nom remplacé par ' + tit + ' : clique sur Enregistrer.'); }
-  else if (mode === 'both') { ctx.setTit(tit); crmFactStatus('ok', '✅ ' + tit + ' noté comme titulaire : clique sur Enregistrer.'); }
+  if (mode === 'replace') { ctx.setName(tit); crmFactStatus('ok', '✅ Nom du client : ' + tit + '. Clique sur Enregistrer.'); crmFactShowReview(crmFact.review.lu || {}, crmFact.review); }
+  else if (mode === 'both') { ctx.setTit(tit); crmFactStatus('ok', '✅ ' + tit + ' noté comme titulaire : clique sur Enregistrer.'); crmFactShowReview(crmFact.review.lu || {}, crmFact.review); }
   else crmFactStatus('ok', 'Nom de la fiche conservé.');
 };
 // Relire une facture déjà jointe : réaffiche les infos lues (ou relit le PDF si elles n'ont pas été gardées)
