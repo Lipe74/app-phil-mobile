@@ -699,6 +699,9 @@ Outil pour les consultants Phil-Mobile
   <button onclick="showCrmPanel('panel-crm-clients')" class="menu-item" id="btn-crm-clients">
     🧑 Gestion Clients
   </button>
+  <button onclick="showCrmPanel('panel-referents')" class="menu-item" id="btn-referents">
+    ⭐ Référents Orange
+  </button>
   <button onclick="showCrmPanel('panel-crm-consultants')" class="menu-item" id="btn-crm-consultants">
     👨‍💼 Gestion Consultants
   </button>
@@ -1371,6 +1374,7 @@ STATUT: independant
             <!-- Modale : ajouter / modifier un prospect client (uniformisé avec Gestion Clients) -->
             <style>
 #modal-pcl-edit .crm-sec,#modal-pco-edit .crm-sec{border:1px solid #e5e7eb;border-radius:12px;margin-bottom:12px;overflow:hidden;background:#fff}
+#modal-pcl-edit #pcl-ref-sec{overflow:visible}#modal-pcl-edit #pcl-ref-sec .crm-sh{border-radius:11px 11px 0 0}
 #modal-pcl-edit .crm-sh,#modal-pco-edit .crm-sh{color:#fff;font-weight:700;font-size:13px;padding:7px 12px}
 #modal-pcl-edit .crm-sb,#modal-pco-edit .crm-sb{padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 </style>
@@ -1478,11 +1482,12 @@ STATUT: independant
                     </label>
                   </div>
                   </div></div>
-<div class="crm-sec"><div class="crm-sh" id="pcl-ref-title" style="background:#e8590c;">👥 Référencé par (facultatif)</div><div class="crm-sb">
-                  <div id="pcl-reference-row" style="grid-column:span 2;display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
-                    <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Prénom du référent</div><input id="pcl-ref-prenom" oninput="pclAutoOrigine()" placeholder="Prénom" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
-                    <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Nom du référent</div><input id="pcl-ref-nom" oninput="pclAutoOrigine()" placeholder="Nom" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
-                    <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">GSM du référent</div><input id="pcl-ref-tel" oninput="pclAutoOrigine()" placeholder="0470..." style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
+<div class="crm-sec" id="pcl-ref-sec"><div class="crm-sh" id="pcl-ref-title" style="background:#e8590c;">👥 Référencé par (facultatif)</div><div class="crm-sb">
+                  <div id="pcl-reference-row" style="grid-column:span 2;display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;position:relative;">
+                    <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Prénom du référent</div><input id="pcl-ref-prenom" autocomplete="off" oninput="pclAutoOrigine();refSuggest()" onfocus="refSuggest()" onblur="refHideSug()" placeholder="Prénom" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
+                    <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Nom du référent</div><input id="pcl-ref-nom" autocomplete="off" oninput="pclAutoOrigine();refSuggest()" onfocus="refSuggest()" onblur="refHideSug()" placeholder="Nom" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
+                    <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">GSM du référent</div><input id="pcl-ref-tel" autocomplete="off" oninput="pclAutoOrigine()" placeholder="0470..." style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
+                    <div id="pcl-ref-sug" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:2px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:50;max-height:300px;overflow-y:auto;"></div>
                   </div>
                   </div></div>
 <div class="crm-sec"><div class="crm-sh" style="background:#7c3aed;">🎯 Source et origine du lead</div><div class="crm-sb">
@@ -1574,6 +1579,28 @@ OPERATEUR: Proximus
           </div>
 
           <!-- Modale : logger un contact (Prospects Clients) -->
+          <div id="modal-referent" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:4000;align-items:center;justify-content:center;">
+            <div style="background:#fff;border-radius:16px;padding:22px;max-width:420px;width:90%;max-height:85vh;overflow-y:auto;">
+              <h3 id="ref-m-title" style="color:#f97316;margin:0 0 6px;font-size:15px;">⭐ Nouveau référent Orange</h3>
+              <div style="font-size:11px;color:#6b7280;margin-bottom:12px;">Client Orange (pas forcément à toi) qui te réfère. Prénom, nom et téléphone suffisent.</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px;">
+                <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Prénom</div><input id="ref-m-prenom" autocomplete="off" placeholder="Prénom" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
+                <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Nom</div><input id="ref-m-nom" autocomplete="off" placeholder="Nom" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
+              </div>
+              <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Téléphone</div>
+              <input id="ref-m-tel0" autocomplete="off" placeholder="0470..." style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;margin-bottom:6px;">
+              <div id="ref-m-telrow1" style="display:none;"><input id="ref-m-tel1" autocomplete="off" placeholder="Autre numéro" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;margin-bottom:6px;"></div>
+              <div id="ref-m-telrow2" style="display:none;"><input id="ref-m-tel2" autocomplete="off" placeholder="Autre numéro" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;margin-bottom:6px;"></div>
+              <div id="ref-m-telrow3" style="display:none;"><input id="ref-m-tel3" autocomplete="off" placeholder="Autre numéro" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;margin-bottom:6px;"></div>
+              <button type="button" id="ref-m-addtel" onclick="refAddTelRow()" style="background:none;border:none;color:#f97316;font-weight:700;font-size:12px;cursor:pointer;padding:2px 0;margin-bottom:8px;">➕ Ajouter un autre numéro</button>
+              <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">N° client Orange (facultatif)</div>
+              <input id="ref-m-num" autocomplete="off" placeholder="N° client Orange" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;margin-bottom:14px;">
+              <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <button type="button" onclick="refCloseModal()" style="background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:8px 14px;cursor:pointer;">Annuler</button>
+                <button type="button" onclick="refSaveModal()" style="background:#f97316;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;">Enregistrer</button>
+              </div>
+            </div>
+          </div>
           <div id="modal-prosp-contact" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:3000;align-items:center;justify-content:center;">
             <div style="background:#fff;border-radius:16px;padding:22px;max-width:420px;width:90%;max-height:85vh;overflow-y:auto;">
               <h3 style="color:#f97316;margin:0 0 6px;font-size:15px;">📞 Logger un contact</h3>
@@ -1610,6 +1637,15 @@ OPERATEUR: Proximus
           </div>
 
           <!-- Panel Prospects Consultants -->
+          <div id="panel-referents" class="script-panel" style="display:none;border:1px solid #f97316;border-radius:12px;padding:20px;background:#fff;overflow-y:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:8px;">
+              <h2 style="color:#f97316;margin:0;font-size:16px;">⭐ Référents Orange</h2>
+              <button type="button" onclick="refNew()" style="background:#f97316;color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">➕ Ajouter un référent</button>
+            </div>
+            <div style="font-size:12px;color:#6b7280;margin-bottom:12px;">Clients Orange (pas forcément à toi) qui te réfèrent. Ils sont proposés quand tu crées un prospect client. Tu es seul à voir cette liste.</div>
+            <input id="ref-page-q" oninput="refRenderPage()" placeholder="🔍 Rechercher un nom ou un numéro" autocomplete="off" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;margin-bottom:12px;">
+            <div id="ref-page-list"></div>
+          </div>
           <div id="panel-rdvs" class="script-panel" style="display:none;border:1px solid #f97316;border-radius:12px;padding:20px;background:#fff;overflow-y:auto;">
             <h2 style="color:#f97316;margin:0 0 12px;font-size:16px;">📅 Rdvs</h2>
             <div id="rdvpg-kinds" style="display:flex;gap:8px;margin-bottom:12px;"></div>
@@ -2683,7 +2719,7 @@ var PM_FAMILIES = {
 };
 var PM_SEC_FAMILY = { 'sec-communication': 'comm', 'sec-agenda': 'info', 'sec-outils': 'outils', 'sec-ressources': 'ressources', 'sec-scripts': 'scripts', 'sec-admin': 'admin' };
 var PM_ID_FAMILY = {
-  'btn-contrats': 'clients', 'btn-crm-clients': 'clients', 'btn-simulateur': 'clients',
+  'btn-contrats': 'clients', 'btn-crm-clients': 'clients', 'btn-referents': 'clients', 'btn-simulateur': 'clients',
   'btn-prosp-clients': 'prospectsClients', 'btn-prosp-consultants': 'prospectsConsultants',
   'btn-rdvs': 'rdv', 'btn-mon-qr': 'rdv',
   'btn-crm-consultants': 'consultants', 'btn-recommander': 'consultants', 'menu-monprofil': 'consultants'
@@ -8025,6 +8061,7 @@ window.showCrmPanel = function(panelId) {
   if (panelId === 'panel-maj') majOpen();
   if (panelId === 'panel-mon-qr') monQrOpen();
   if (panelId === 'panel-rdvs') rdvPageOpen();
+  if (panelId === 'panel-referents') refOpen();
   if (panelId === 'panel-recommander' && typeof recoOpen === 'function') recoOpen();
 };
 
@@ -9962,6 +9999,7 @@ window.pclSaveProspect = async function (afterAction) {
     if (pclEditId) await window.updateDoc(window.doc(window.db, 'prospectsClients', pclEditId), data);
     else { if (!(await pcDupWarnNew('prospectsClients', data))) return; newRef = await window.addDoc(window.collection(window.db, 'prospectsClients'), data); if (crmFact.ctx === 'pcl') await crmFactFlushPending(newRef.id); }
     pcToast('✅ Prospect enregistré.');
+    try { refEnsureFromProspect(data); } catch (e) {}   // référent saisi à la main : enregistré dans « Référents Orange »
     if (afterAction === 'contact' || afterAction === 'rdv' || afterAction === 'bom') { pcContinueAfterSave('cl', pclEditId || newRef.id, data, afterAction); return; }
     pclEditId = null;
     pclResetForm();
@@ -10081,7 +10119,7 @@ function pcTelVariants(raw) {
   return out.slice(0, 10);
 }
 // Champs téléphone : mise en forme automatique en quittant le champ
-var PC_TEL_INPUTS = ['pcl-tel', 'pco-tel', 'pcl-ref-tel', 'crm-tel', 'ctr-tel', 'pc-cv-tel'];
+var PC_TEL_INPUTS = ['pcl-tel', 'pco-tel', 'pcl-ref-tel', 'ref-m-tel0', 'ref-m-tel1', 'ref-m-tel2', 'ref-m-tel3', 'crm-tel', 'ctr-tel', 'pc-cv-tel'];
 document.addEventListener('focusout', function (e) {
   var t = e.target;
   if (!t || !t.id || PC_TEL_INPUTS.indexOf(t.id) < 0) return;
@@ -10763,6 +10801,236 @@ function pclRenderRelation() {
       + '</div>';
   }).join('');
 }
+
+// ===== RÉFÉRENTS ORANGE (Build 14.147) =====
+// Collection « referentsOrange » : { consultantId, prenom, nom, tels:[max 4], numOrange, dateCreation, dateMaj }
+// Un référent = client Orange (pas forcément à toi) qui te réfère. Suggestions dans la fiche Prospect Client : tes clients + tes référents.
+var REF_MAX_TELS = 4;
+var _ref = { list: [], loaded: false, cl: null, clAt: 0, sug: [], editId: null, onSaved: null, telRows: 1 };
+var REF_INP = 'width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;';
+
+function refMe() { return (window.pmCurrentUser && window.pmCurrentUser.id) || ''; }
+function refDigits(t) { return String(t || '').replace(/\D/g, ''); }
+function refNameKey(r) { return ((r.prenom || '') + ' ' + (r.nom || '')).trim().toLowerCase().replace(/\s+/g, ' '); }
+function refTelsOf(r) { return (Array.isArray(r.tels) ? r.tels : []).filter(Boolean); }
+async function refDbReady() {
+  var t = 0;
+  while ((!window.db || !window.getDocs) && t < 30) { await new Promise(function (r) { setTimeout(r, 100); }); t++; }
+  return !!(window.db && window.getDocs);
+}
+async function refLoad(force) {
+  if (_ref.loaded && !force) return _ref.list;
+  if (!(await refDbReady()) || !refMe()) return _ref.list;
+  try {
+    var snap = await window.getDocs(window.query(window.collection(window.db, 'referentsOrange'), window.where('consultantId', '==', refMe())));
+    var l = []; snap.forEach(function (d) { l.push(Object.assign({ id: d.id }, d.data())); });
+    _ref.list = l; _ref.loaded = true;
+  } catch (e) { console.log('Référents illisibles:', e.message); }
+  return _ref.list;
+}
+async function refLoadClients() {
+  if (Array.isArray(window._crmClData) && window._crmClData.length) return window._crmClData;
+  if (_ref.cl && Date.now() - _ref.clAt < 120000) return _ref.cl;
+  if (!(await refDbReady()) || !refMe()) return _ref.cl || [];
+  try {
+    var snap = await window.getDocs(window.query(window.collection(window.db, 'clients'), window.where('consultantId', '==', refMe())));
+    var l = []; snap.forEach(function (d) { l.push(d.data()); });
+    _ref.cl = l; _ref.clAt = Date.now();
+  } catch (e) { console.log('Clients illisibles (référents):', e.message); }
+  return _ref.cl || [];
+}
+function refPrefetch() { refLoad(false); refLoadClients(); }
+// Personnes proposables : référents d'abord, puis clients qui ne sont pas déjà référents (même numéro ou même nom)
+function refPeople() {
+  var out = [], seenTel = {}, seenName = {};
+  _ref.list.forEach(function (r) {
+    var tels = refTelsOf(r);
+    out.push({ src: 'referent', id: r.id, prenom: r.prenom || '', nom: r.nom || '', tels: tels, numOrange: r.numOrange || '' });
+    tels.forEach(function (t) { seenTel[refDigits(t)] = 1; }); seenName[refNameKey(r)] = 1;
+  });
+  var cls = (Array.isArray(window._crmClData) && window._crmClData.length) ? window._crmClData : (_ref.cl || []);
+  cls.forEach(function (c) {
+    if (!c.prenom && !c.nom) return;
+    var tel = c.tel ? pcNormTel(c.tel) : '', k = refNameKey(c);
+    if ((tel && seenTel[refDigits(tel)]) || seenName[k]) return;
+    out.push({ src: 'client', id: c._id || '', prenom: c.prenom || '', nom: c.nom || '', tels: tel ? [tel] : [], numOrange: '' });
+    if (tel) seenTel[refDigits(tel)] = 1; seenName[k] = 1;
+  });
+  return out;
+}
+function refMatch(p, q) {
+  var txt = (p.prenom + ' ' + p.nom).toLowerCase(), qd = refDigits(q);
+  var toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (toks.length && toks.every(function (t) { return txt.indexOf(t) >= 0; })) return true;
+  return qd.length >= 3 && p.tels.some(function (t) { return refDigits(t).indexOf(qd) >= 0; });
+}
+
+// ----- Liste de suggestions dans la fiche Prospect Client -----
+window.refSuggest = function () {
+  var box = document.getElementById('pcl-ref-sug'); if (!box) return;
+  var a = document.getElementById('pcl-ref-prenom').value.trim(), b = document.getElementById('pcl-ref-nom').value.trim();
+  var q = (a + ' ' + b).trim();
+  refPrefetch();
+  if (q.length < 2) { box.style.display = 'none'; return; }
+  var all = refPeople(), people = all.filter(function (p) { return refMatch(p, q); }).slice(0, 8);
+  var exact = all.some(function (p) { return refNameKey(p) === q.toLowerCase().replace(/\s+/g, ' '); });
+  _ref.sug = people; _ref.sugQ = { a: a, b: b };
+  var h = people.map(function (p, i) {
+    var badge = p.src === 'client' ? '<span style="font-size:10px;background:#dbeafe;color:#1d4ed8;border-radius:99px;padding:1px 7px;">Client</span>'
+      : '<span style="font-size:10px;background:#ffedd5;color:#c2410c;border-radius:99px;padding:1px 7px;">⭐ Référent Orange</span>';
+    return '<div onmousedown="refPick(' + i + ');return false;" style="padding:8px 10px;border-bottom:1px solid #f3f4f6;cursor:pointer;font-size:13px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;">'
+      + '<span><b>' + pcEsc((p.prenom + ' ' + p.nom).trim()) + '</b>' + (p.tels.length ? ' <span style="color:#6b7280;">· ' + pcEsc(p.tels[0]) + (p.tels.length > 1 ? ' (+' + (p.tels.length - 1) + ')' : '') + '</span>' : '') + '</span>' + badge + '</div>';
+  }).join('');
+  if (!exact) h += '<div onmousedown="refCreateFromTyped();return false;" style="padding:9px 10px;cursor:pointer;font-size:13px;font-weight:700;color:#f97316;background:#fff7ed;">➕ Créer « ' + pcEsc(q) + ' » comme référent</div>';
+  box.innerHTML = h; box.style.display = h ? 'block' : 'none';
+};
+window.refHideSug = function () { var box = document.getElementById('pcl-ref-sug'); if (box) box.style.display = 'none'; };
+window.refPick = function (i) {
+  var p = _ref.sug[i]; if (!p) return;
+  if (p.tels.length <= 1) { refFill(p, p.tels[0] || ''); return; }
+  var box = document.getElementById('pcl-ref-sug');
+  box.innerHTML = '<div style="padding:7px 10px;font-size:11px;font-weight:700;color:#6b7280;">Quel numéro pour ' + pcEsc((p.prenom + ' ' + p.nom).trim()) + ' ?</div>'
+    + p.tels.map(function (t, j) { return '<div onmousedown="refPickTel(' + i + ',' + j + ');return false;" style="padding:8px 10px;border-top:1px solid #f3f4f6;cursor:pointer;font-size:13px;">📞 ' + pcEsc(t) + '</div>'; }).join('');
+  box.style.display = 'block';
+};
+window.refPickTel = function (i, j) { var p = _ref.sug[i]; if (p) refFill(p, p.tels[j] || ''); };
+function refFill(p, tel) {
+  document.getElementById('pcl-ref-prenom').value = p.prenom || '';
+  document.getElementById('pcl-ref-nom').value = p.nom || '';
+  document.getElementById('pcl-ref-tel').value = tel ? pcTelFmt(tel) : '';
+  refHideSug();
+  if (typeof window.pclAutoOrigine === 'function') window.pclAutoOrigine();
+}
+window.refCreateFromTyped = function () {
+  var q = _ref.sugQ || { a: '', b: '' };
+  refHideSug();
+  refOpenModal({ prenom: q.a, nom: q.b, onSaved: function (p) { refFill(p, p.tels[0] || ''); } });
+};
+
+// ----- Mini-formulaire : créer / modifier un référent (prénom, nom, téléphones, n° client Orange) -----
+function refTelRowsShow(n) {
+  _ref.telRows = n;
+  for (var i = 1; i < REF_MAX_TELS; i++) { var r = document.getElementById('ref-m-telrow' + i); if (r) r.style.display = i < n ? 'block' : 'none'; }
+  var b = document.getElementById('ref-m-addtel'); if (b) b.style.display = n >= REF_MAX_TELS ? 'none' : 'inline-block';
+}
+window.refAddTelRow = function () { if (_ref.telRows < REF_MAX_TELS) refTelRowsShow(_ref.telRows + 1); };
+function refOpenModal(o) {
+  o = o || {};
+  _ref.editId = o.id || null; _ref.onSaved = o.onSaved || null;
+  var set = function (id, v) { var e = document.getElementById(id); if (e) e.value = v || ''; };
+  set('ref-m-prenom', o.prenom); set('ref-m-nom', o.nom); set('ref-m-num', o.numOrange);
+  var tels = (o.tels || []).slice(0, REF_MAX_TELS);
+  for (var i = 0; i < REF_MAX_TELS; i++) set('ref-m-tel' + i, tels[i] || '');
+  refTelRowsShow(Math.max(1, tels.length));
+  document.getElementById('ref-m-title').textContent = o.id ? '⭐ Modifier le référent' : '⭐ Nouveau référent Orange';
+  document.getElementById('modal-referent').style.display = 'flex';
+}
+window.refCloseModal = function () { document.getElementById('modal-referent').style.display = 'none'; _ref.editId = null; _ref.onSaved = null; };
+window.refSaveModal = async function () {
+  var g = function (id) { return document.getElementById(id).value.trim(); };
+  var prenom = pcNormName(g('ref-m-prenom')), nom = pcNormName(g('ref-m-nom'));
+  if (!prenom && !nom) { alert('Indique au moins un prénom ou un nom.'); return; }
+  var tels = [];
+  for (var i = 0; i < REF_MAX_TELS; i++) {
+    var raw = g('ref-m-tel' + i); if (!raw) continue;
+    var t = pcNormTel(raw);
+    if (!pcTelOk(t)) { alert('Numéro à vérifier : ' + raw); return; }
+    if (tels.indexOf(t) < 0) tels.push(t);
+  }
+  await refLoad(false);
+  var now = new Date().toISOString(), data = { consultantId: refMe(), prenom: prenom, nom: nom, tels: tels, numOrange: g('ref-m-num'), dateMaj: now };
+  var key = refNameKey(data);
+  var other = _ref.list.find(function (x) { return x.id !== _ref.editId && (refNameKey(x) === key || refTelsOf(x).some(function (t) { return tels.indexOf(t) >= 0; })); });
+  var saved = null;
+  try {
+    if (other) {
+      if (!confirm('« ' + (other.prenom + ' ' + other.nom).trim() + ' » existe déjà dans tes référents.\n\nAjouter ces informations à sa fiche existante ?')) return;
+      var merged = refTelsOf(other).slice();
+      tels.forEach(function (t) { if (merged.indexOf(t) < 0 && merged.length < REF_MAX_TELS) merged.push(t); });
+      var upd = { tels: merged, dateMaj: now }; if (data.numOrange && !other.numOrange) upd.numOrange = data.numOrange;
+      await window.updateDoc(window.doc(window.db, 'referentsOrange', other.id), upd);
+      Object.assign(other, upd); saved = other;
+    } else if (_ref.editId) {
+      await window.updateDoc(window.doc(window.db, 'referentsOrange', _ref.editId), data);
+      var ex = _ref.list.find(function (x) { return x.id === _ref.editId; }); if (ex) Object.assign(ex, data); saved = ex || Object.assign({ id: _ref.editId }, data);
+    } else {
+      data.dateCreation = now;
+      var rf = await window.addDoc(window.collection(window.db, 'referentsOrange'), data);
+      saved = Object.assign({ id: rf.id }, data); _ref.list.push(saved);
+    }
+  } catch (e) { alert('Enregistrement impossible : ' + e.message); return; }
+  var cb = _ref.onSaved;
+  refCloseModal();
+  pcToast('⭐ Référent enregistré.');
+  refRenderPage();
+  if (cb) cb({ src: 'referent', id: saved.id, prenom: saved.prenom, nom: saved.nom, tels: refTelsOf(saved), numOrange: saved.numOrange || '' });
+};
+
+// Référent saisi à la main dans une fiche prospect : enregistré automatiquement s'il n'existe pas encore
+async function refEnsureFromProspect(d) {
+  var prenom = d.referencePrenom || '', nom = d.referenceNom || '', tel = d.referenceTel ? pcNormTel(d.referenceTel) : '';
+  if (!prenom && !nom && !tel) return;
+  if (!prenom && !nom) return;   // un numéro seul ne suffit pas pour créer une fiche
+  await refLoad(false); await refLoadClients();
+  var key = refNameKey({ prenom: prenom, nom: nom }), td = refDigits(tel);
+  var hit = _ref.list.find(function (r) { return refNameKey(r) === key || (td && refTelsOf(r).some(function (t) { return refDigits(t) === td; })); });
+  if (hit) {
+    if (tel && !refTelsOf(hit).some(function (t) { return refDigits(t) === td; }) && refTelsOf(hit).length < REF_MAX_TELS) {
+      var tels = refTelsOf(hit).concat([tel]);
+      await window.updateDoc(window.doc(window.db, 'referentsOrange', hit.id), { tels: tels, dateMaj: new Date().toISOString() });
+      hit.tels = tels;
+    }
+    return;
+  }
+  var cls = (Array.isArray(window._crmClData) && window._crmClData.length) ? window._crmClData : (_ref.cl || []);
+  if (cls.some(function (c) { return refNameKey(c) === key || (td && c.tel && refDigits(pcNormTel(c.tel)) === td); })) return;   // déjà un client : proposé comme tel
+  var now = new Date().toISOString(), data = { consultantId: refMe(), prenom: prenom, nom: nom, tels: tel ? [tel] : [], numOrange: '', dateCreation: now, dateMaj: now };
+  var rf = await window.addDoc(window.collection(window.db, 'referentsOrange'), data);
+  _ref.list.push(Object.assign({ id: rf.id }, data));
+}
+
+// ----- Page « Référents Orange » -----
+window.refOpen = async function () { await refLoad(true); refRenderPage(); };
+function refStats(r) {
+  var list = window._pclData; if (!Array.isArray(list)) return null;
+  var key = refNameKey(r), tds = refTelsOf(r).map(refDigits);
+  var mine = list.filter(function (p) {
+    var pk = refNameKey({ prenom: p.referencePrenom, nom: p.referenceNom });
+    return (pk && pk === key) || (p.referenceTel && tds.indexOf(refDigits(p.referenceTel)) >= 0);
+  });
+  return { total: mine.length, conv: mine.filter(function (p) { return p.statut === 'Converti'; }).length };
+}
+function refRenderPage() {
+  var el = document.getElementById('ref-page-list'); if (!el) return;
+  var q = ((document.getElementById('ref-page-q') || {}).value || '').trim();
+  var list = _ref.list.slice().sort(function (a, b) { return refNameKey(a).localeCompare(refNameKey(b)); })
+    .filter(function (r) { return !q || refMatch({ prenom: r.prenom || '', nom: r.nom || '', tels: refTelsOf(r) }, q); });
+  if (!_ref.list.length) { el.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:8px 0;">Aucun référent pour le moment. Ajoute-en un, ou saisis-en un dans la fiche d\'un prospect : il sera enregistré automatiquement.</div>'; return; }
+  if (!list.length) { el.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:8px 0;">Aucun résultat.</div>'; return; }
+  el.innerHTML = list.map(function (r) {
+    var st = refStats(r), tels = refTelsOf(r);
+    return '<div style="background:#fafafa;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;">'
+      + '<div><b style="font-size:13px;">⭐ ' + pcEsc((r.prenom + ' ' + r.nom).trim()) + '</b><br>'
+      + (tels.length ? tels.map(function (t) { return '<a href="tel:' + pcEsc(t) + '" style="color:#374151;text-decoration:none;">📞 ' + pcEsc(t) + '</a>'; }).join(' · ') : '<span style="color:#9ca3af;">Pas de numéro</span>')
+      + (r.numOrange ? '<br><span style="color:#6b7280;">N° client Orange : <b>' + pcEsc(r.numOrange) + '</b></span>' : '')
+      + (st ? '<br><span style="color:#666;">' + st.total + ' prospect(s) apporté(s) · ' + st.conv + ' converti(s)</span>' : '') + '</div>'
+      + '<div style="display:flex;gap:6px;"><button type="button" onclick="refEdit(\'' + pcEsc(r.id) + '\')" style="background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:5px 10px;cursor:pointer;">✏️ Modifier</button>'
+      + '<button type="button" onclick="refDelete(\'' + pcEsc(r.id) + '\')" style="background:#fff;border:1px solid #fecaca;color:#dc2626;border-radius:8px;padding:5px 10px;cursor:pointer;">🗑</button></div></div>';
+  }).join('');
+}
+window.refRenderPage = refRenderPage;
+window.refNew = function () { refOpenModal({}); };
+window.refEdit = function (id) {
+  var r = _ref.list.find(function (x) { return x.id === id; }); if (!r) return;
+  refOpenModal({ id: r.id, prenom: r.prenom, nom: r.nom, tels: refTelsOf(r), numOrange: r.numOrange });
+};
+window.refDelete = async function (id) {
+  var r = _ref.list.find(function (x) { return x.id === id; });
+  if (!r || !confirm('Supprimer le référent « ' + (r.prenom + ' ' + r.nom).trim() + ' » ?\n(Les fiches prospects qui le mentionnent ne changent pas.)')) return;
+  try { await window.deleteDoc(window.doc(window.db, 'referentsOrange', id)); _ref.list = _ref.list.filter(function (x) { return x.id !== id; }); refRenderPage(); }
+  catch (e) { alert('Suppression impossible : ' + e.message); }
+};
+// ===== FIN RÉFÉRENTS ORANGE =====
 
 var pclModalProspectId = null;
 window.pclOpenContactModal = function (docId) {
