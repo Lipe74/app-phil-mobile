@@ -11150,6 +11150,24 @@ function refStats(r) {
   }).length;
   return { total: mine.length, conv: mine.filter(function (p) { return p.statut === 'Converti'; }).length, direct: direct };
 }
+// Lignes (GSM / fixe) des clients dont ce référent est le parrain (annulés et privés ne sont jamais enregistrés dans les fiches)
+function refLines(r) {
+  var key = refNameKey(r), tds = refTelsOf(r).map(refDigits), out = [], n = 0;
+  refClientsAll().forEach(function (c) {
+    var ck = refNameKey({ prenom: c.referencePrenom, nom: c.referenceNom });
+    if (!((ck && ck === key) || (c.reference && tds.indexOf(refDigits(c.reference)) >= 0))) return;
+    var g = []; crmContrats(c).forEach(function (l) { (l.gsms || []).forEach(function (x) { if (g.indexOf(x) < 0) g.push(x); }); });
+    if (!g.length) return;
+    n += g.length; out.push({ name: ((c.prenom || '') + ' ' + (c.nom || '')).trim() || c.societe || '?', gsms: g });
+  });
+  out.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  return { n: n, clients: out };
+}
+function refLinesHtml(r) {
+  var L = refLines(r); if (!L.n) return '';
+  return '<details style="margin-top:4px;"><summary style="cursor:pointer;color:#c2410c;font-weight:700;">📞 ' + L.n + ' ligne(s) · ' + L.clients.length + ' client(s)</summary>'
+    + '<div style="margin-top:4px;color:#374151;">' + L.clients.map(function (c) { return '<div><b>' + pcEsc(c.name) + '</b> : ' + c.gsms.map(function (x) { return pcEsc(pcTelFmt(x)); }).join(' · ') + '</div>'; }).join('') + '</div></details>';
+}
 function refRenderPage() {
   var el = document.getElementById('ref-page-list'); if (!el) return;
   var q = ((document.getElementById('ref-page-q') || {}).value || '').trim();
@@ -11163,7 +11181,7 @@ function refRenderPage() {
       + '<div><b style="font-size:13px;">⭐ ' + pcEsc((r.prenom + ' ' + r.nom).trim()) + '</b><br>'
       + (tels.length ? tels.map(function (t) { return '<a href="tel:' + pcEsc(t) + '" style="color:#374151;text-decoration:none;">📞 ' + pcEsc(t) + '</a>'; }).join(' · ') : '<span style="color:#9ca3af;">Pas de numéro</span>')
       + (r.numOrange ? '<br><span style="color:#6b7280;">N° client Orange : <b>' + pcEsc(r.numOrange) + '</b></span>' : '')
-      + (st ? '<br><span style="color:#666;">' + st.total + ' prospect(s) apporté(s) · ' + st.conv + ' converti(s)' + (st.direct ? ' · ' + st.direct + ' client(s) apporté(s) directement' : '') + '</span>' : '') + '</div>'
+      + (st ? '<br><span style="color:#666;">' + st.total + ' prospect(s) apporté(s) · ' + st.conv + ' converti(s)' + (st.direct ? ' · ' + st.direct + ' client(s) apporté(s) directement' : '') + '</span>' : '') + refLinesHtml(r) + '</div>'
       + '<div style="display:flex;gap:6px;"><button type="button" onclick="refEdit(\'' + pcEsc(r.id) + '\')" style="background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:5px 10px;cursor:pointer;">✏️ Modifier</button>'
       + '<button type="button" onclick="refDelete(\'' + pcEsc(r.id) + '\')" style="background:#fff;border:1px solid #fecaca;color:#dc2626;border-radius:8px;padding:5px 10px;cursor:pointer;">🗑</button></div></div>';
   }).join('');
