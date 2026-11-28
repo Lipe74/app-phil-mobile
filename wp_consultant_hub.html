@@ -9266,7 +9266,7 @@ window.saveCrmModal = function() {
     data.createdAt = new Date().toISOString();
     p = pcDupWarnNew(col, data).then(function(ok) { return ok ? window.addDoc(window.collection(window.db, col), data).then(function(ref) { return crmFactFlushPending(ref.id); }) : Promise.reject({ dupCancel: true }); });
   }
-  p.then(function() { if (!isC) { try { refAfterClientSave(docId, data); } catch (e) {} } window.closeCrmModal(); if (col === 'clients') crmLoadClients(); else crmLoadConsultants(); }).catch(function(err) { if (err && err.dupCancel) return; alert('Erreur: ' + err.message); });
+  p.then(function() { if (!isC) { try { var _it0 = docId ? (window._crmClData || []).find(function (x) { return x._id === docId; }) : null; if (_it0 && _it0.sourceProspectId) pcSyncGsmsToProspect(_it0.sourceProspectId, data.contrats); } catch (e) {} try { refAfterClientSave(docId, data); } catch (e) {} } window.closeCrmModal(); if (col === 'clients') crmLoadClients(); else crmLoadConsultants(); }).catch(function(err) { if (err && err.dupCancel) return; alert('Erreur: ' + err.message); });
 };
 
 window.importCrmCsv = function(input, col) {
@@ -10028,7 +10028,7 @@ window.pclSaveProspect = async function (afterAction) {
     if (pclEditId) await window.updateDoc(window.doc(window.db, 'prospectsClients', pclEditId), data);
     else { if (!(await pcDupWarnNew('prospectsClients', data))) return; newRef = await window.addDoc(window.collection(window.db, 'prospectsClients'), data); if (crmFact.ctx === 'pcl') await crmFactFlushPending(newRef.id); }
     pcToast('✅ Prospect enregistré.');
-    try { refEnsureFromProspect(data); refPushToClients(pclEditId || (newRef && newRef.id), data); } catch (e) {}   // référent saisi à la main : enregistré dans « Référents Orange » + repris par le client lié
+    try { refEnsureFromProspect(data); refPushToClients(pclEditId || (newRef && newRef.id), data); pcSyncGsmsToClients(pclEditId || (newRef && newRef.id), data.gsms); } catch (e) {}   // référent saisi à la main : enregistré dans « Référents Orange » + repris par le client lié
     if (afterAction === 'contact' || afterAction === 'rdv' || afterAction === 'bom') { pcContinueAfterSave('cl', pclEditId || newRef.id, data, afterAction); return; }
     pclEditId = null;
     pclResetForm();
@@ -10673,6 +10673,7 @@ function pclRenderList(list) {
     if (p.opMobile || p.numMobile) sit += line('📱', 'Mobile : ' + pcOpBadge(p.opMobile) + (p.numMobile ? ' · n° ' + pcEsc(String(p.numMobile).replace(/[\s:;,]+$/, '')) : ''));
     if (p.opInternet || p.numInternet) sit += line('🌐', 'Internet : ' + pcOpBadge(p.opInternet) + (p.numInternet ? ' · n° ' + pcEsc(String(p.numInternet).replace(/[\s:;,]+$/, '')) : ''));
     if (p.smartphone) sit += '<div style="font-size:12px;font-weight:700;margin:2px 0;color:' + (p.smartphoneOk ? '#166534' : '#92400e') + ';">📱 Smartphone lié ' + (p.smartphoneOk ? '· solde accepté ✅' : '· ⏳ à mettre en attente (solde du GSM)') + '</div>';
+    (Array.isArray(p.gsms) ? p.gsms : []).forEach(function (g) { sit += line('📞', pcEsc(pcTelFmt(g)) + (/^\+324[5-9]\d{7}$/.test(g) ? '' : ' <span style="color:#6b7280;">(fixe)</span>')); });
     if (p.easySwitch) sit += line('🔁', 'EasySwitch : ' + pcEsc(p.easySwitch));
     if (p.dateFinContrat) sit += line('⏳', 'Fin de contrat : ' + pcEsc(pcFmtDate(p.dateFinContrat)));
     (Array.isArray(p.factures) ? p.factures : []).forEach(function (f, i) {
@@ -11067,6 +11068,37 @@ async function refPushToClients(prospectId, d) {
     if (jobs.length) { await Promise.all(jobs); try { if (typeof crmLoadClients === 'function') crmLoadClients(); } catch (e) {} }
   } catch (e) { console.log('Référent -> client:', e.message); }
 }
+// ----- Synchro des numéros de lignes prospect <-> client (ajout seulement, rien n'est supprimé ni écrasé) -----
+async function pcSyncGsmsToClients(prospectId, gsms) {
+  try {
+    var g = crmParseGsms((gsms || []).join(','));
+    if (!prospectId || !g.length || !(await refDbReady()) || !refMe()) return;
+    var snap = await window.getDocs(window.query(window.collection(window.db, 'clients'), window.where('consultantId', '==', refMe())));
+    var jobs = [];
+    snap.forEach(function (x) {
+      var c = x.data(); if (c.sourceProspectId !== prospectId) return;
+      var orig = Array.isArray(c.contrats) ? c.contrats : crmLegacyLines(c), nl = pcLinesWithGsms(orig, g);
+      if (JSON.stringify(nl) === JSON.stringify(orig)) return;
+      var upd = { contrats: nl, updatedAt: new Date().toISOString() };
+      jobs.push(window.updateDoc(window.doc(window.db, 'clients', x.id), upd));
+      var loc = (window._crmClData || []).find(function (y) { return y._id === x.id; }); if (loc) Object.assign(loc, upd);
+    });
+    if (jobs.length) { await Promise.all(jobs); try { if (typeof crmLoadClients === 'function') crmLoadClients(); } catch (e) {} }
+  } catch (e) { console.log('Numéros prospect -> client:', e.message); }
+}
+async function pcSyncGsmsToProspect(prospectId, lines) {
+  try {
+    if (!prospectId) return;
+    var all = []; (lines || []).forEach(function (l) { (l.gsms || []).forEach(function (x) { if (all.indexOf(x) < 0) all.push(x); }); });
+    if (!all.length) return;
+    var pr = await refProspectById(prospectId); if (!pr) return;
+    var cur = crmParseGsms((Array.isArray(pr.gsms) ? pr.gsms : []).join(',')), add = all.filter(function (x) { return cur.indexOf(x) < 0; });
+    if (!add.length) return;
+    var upd = { gsms: cur.concat(add), dateMaj: new Date().toISOString() };
+    await window.updateDoc(window.doc(window.db, 'prospectsClients', prospectId), upd);
+    Object.assign(pr, upd);
+  } catch (e) { console.log('Numéros client -> prospect:', e.message); }
+}
 // Fiche client enregistrée : référent mémorisé dans « Référents Orange » + recopié sur le prospect d'origine
 async function refAfterClientSave(docId, data) {
   try {
@@ -11390,6 +11422,7 @@ window.slApply = async function () {
       upd.updatedAt = now;
       await window.updateDoc(window.doc(window.db, 'clients', f._id), upd);
       Object.assign(f, upd);
+      if (nl && f.sourceProspectId) pcSyncGsmsToProspect(f.sourceProspectId, nl);
       tAdd += Math.max(0, slGsmsOf(f).length - before);
     }
   } catch (e) { console.error(e); alert('Enregistrement interrompu : ' + (e.message || e)); btn.disabled = false; return; }
@@ -14492,6 +14525,7 @@ async function ctrSyncContractToClients(contractData, contractId) {
       var d0 = lines.map(function (l) { return l.date; }).filter(Boolean).sort()[0];
       if (d0) upd.dateContrat = d0;
       await window.updateDoc(window.doc(window.db, 'clients', hit.docId), upd);
+      if (hit.sourceProspectId) pcSyncGsmsToProspect(hit.sourceProspectId, lines);
       if (!linked) pcToast('✅ Contrat ajouté à la fiche de ' + pcDupName(hit));
       return;
     }

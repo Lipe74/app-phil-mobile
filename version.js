@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "14.152 - Import liste Smart";
+  scope.APP_VERSION = "14.153 - Synchro des numéros";
 })();
