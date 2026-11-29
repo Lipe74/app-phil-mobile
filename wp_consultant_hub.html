@@ -2033,16 +2033,19 @@ STATUT: independant
               <div style="font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;">BIENVENUE</div>
               <div id="pm-dashboard-info"></div>
             </div>
-            <!-- Mes points (Build 14.145) -->
-            <div id="pm-points-card" style="display:none;border:1px solid #fed7aa;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
-            <!-- Mon évolution (Build 14.159) : services + réseau (MLM) — remplace l'ancienne carte Progression -->
-            <div id="pm-evol-card" style="border:1px solid #c7d2fe;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;">
-              <div style="font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;">MON ÉVOLUTION</div>
-              <div class="pm-niv-bar" id="pm-accueil-niv-bar"></div>
-              <div id="pm-accueil-niv-info" style="font-size:11px;color:#6b7280;text-align:center;margin-top:6px;"></div>
+            <!-- Raccourcis (Build 14.160) : remplie par ptsRenderNav -->
+            <div id="pm-nav-pts" style="display:none;gap:6px;overflow-x:auto;padding:2px 0 8px;margin-bottom:2px;-webkit-overflow-scrolling:touch;"></div>
+            <!-- Blocs points / évolution / équipe (Build 14.160) : un encadré par thème, repliable -->
+            <div id="pm-points-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
+            <div id="pm-gifts-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
+            <div id="pm-voy-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
+            <div id="pm-exp-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
+            <div id="pm-decl-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
+            <div id="pm-evol-card" style="border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;">
+              <div class="pm-niv-bar" id="pm-accueil-niv-bar" style="display:none;"></div>
+              <div id="pm-accueil-niv-info" style="display:none;"></div>
             </div>
-            <!-- Mon équipe (Build 14.159) : chiffres déclarés + filleuls qui ont l'app -->
-            <div id="pm-team-card" style="display:none;border:1px solid #99f6e4;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
+            <div id="pm-team-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
             <!-- Métriques -->
             <div id="pm-accueil-metrics" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;"></div>
             <!-- Mes rémunérations (Build 14.146) — alimenté par les notes de rémunération MySmart importées par le consultant -->
@@ -6712,9 +6715,8 @@ function renderDashboard() {
     const upId   = u.uplineId   || '';
     const upWhatsapp = upTel ? upTel.replace(/\s+/g, '').replace('+', '') : '';
     if (upName) {
-      sponsorHtml = `<div style="margin-top:10px;background:#fef9f5;border-radius:8px;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #fde8cc;">
-        <img src="${pmAvatarSrc(upId)}" onerror="this.src='images/smart.png'" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;">
-        <div style="flex:1;"><div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;">Votre sponsor</div>
+      sponsorHtml = `<div style="background:#fef9f5;border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #fde8cc;flex:0 1 auto;margin-left:auto;">
+        <div style="min-width:110px;"><div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;">Votre sponsor</div>
         <div style="font-size:13px;font-weight:700;color:#f97316;">${upName}</div></div>
         ${upTel?`<a href="https://wa.me/${upWhatsapp}" style="display:flex;align-items:center;gap:5px;padding:6px 12px;background:#25d366;color:white;border-radius:99px;text-decoration:none;font-size:12px;font-weight:600;">💬 WhatsApp</a>`:''}
         ${upTel?`<a href="tel:${upTel}" style="display:flex;align-items:center;gap:5px;padding:6px 12px;background:#1a1a2e;color:white;border-radius:99px;text-decoration:none;font-size:12px;font-weight:600;">📞 Appeler</a>`:''}
@@ -6728,6 +6730,8 @@ function renderDashboard() {
 
   const el = document.getElementById('pm-dashboard-info');
   if (el) el.innerHTML = `
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+    <div style="flex:1 1 300px;min-width:260px;">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
 <img src="${pmAvatarSrc(pmCurrentUser?.id)}"
      style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #f97316;flex-shrink:0;"
@@ -6745,15 +6749,6 @@ function renderDashboard() {
         </div>
       </div>
     </div>
-    ${next?`
-    <div style="margin-bottom:8px;">
-      <div style="display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;margin-bottom:3px;">
-        <span>${cur.label} (${cur.pts})</span><span>${Math.round(aspTotal*10)/10} ASP</span><span>${next.label} (${next.pts})</span>
-      </div>
-      <div style="height:6px;background:#f3f4f6;border-radius:99px;overflow:hidden;border:1px solid #f0f0f0;">
-        <div style="height:100%;width:${Math.round((aspTotal-cur.pts)/(next.pts-cur.pts)*100)}%;background:linear-gradient(90deg,#f97316,#ffb347);border-radius:99px;"></div>
-      </div>
-    </div>`:''}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
       ${fullData.pqsValidated
         ? '<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:#E8F5E9;color:#2E7D32;font-weight:600;border:1px solid #c8e6c9;">✅ PQS réussi</span>'
@@ -6771,7 +6766,9 @@ function renderDashboard() {
           ? `<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:#f5f7fa;color:#6b7280;font-weight:600;border:1px solid #e5e7eb;">⚡ Fast EC — ${fastECDays}j</span>`
           : '<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:#f5f7fa;color:#9ca3af;font-weight:600;border:1px solid #e5e7eb;">⚡ Fast EC expiré</span>'}
     </div>
+    </div>
     ${sponsorHtml}
+    </div>
   `;
 
   // Niveaux bar
@@ -6846,7 +6843,7 @@ var PTS_MLM = [
   { code: 'NMC', fr: 11, co: 100, asp: 10000, lvl: 7, ib: 250 },
   { code: 'PMC', fr: 12, co: 200, asp: 25000, lvl: 7, ib: 300 }
 ];
-var PTS_C = { pts: '#f97316', evol: '#6366f1', team: '#0d9488' };
+var PTS_C = { pts: '#f97316', evol: '#6366f1', mlm: '#9333ea', team: '#0d9488', gift: '#ec4899', voy: '#0ea5e9', exp: '#ca8a04', decl: '#475569' };
 var PTS_MOIS = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
 var _pts = { contracts: null, at: 0, last: null, teamAt: 0, teamData: null, sync: '', b2b: null, b2bLoaded: false, manualQ: {}, manualV: {}, claws: [], manualUpd: {}, net: {}, teamQ: {}, teamListHtml: '', edit: '' };
 
@@ -7021,8 +7018,8 @@ function ptsTitle(icon, title, sub, color) {
     + '<div><div style="font-size:16px;font-weight:800;color:#111827;line-height:1.2;">' + title + '</div><div style="font-size:11px;color:#6b7280;">' + sub + '</div></div></div>';
 }
 function ptsHelp(txt, color) {
-  var c = color || '#f59e0b', bg = color === PTS_C.evol ? '#eef2ff' : (color === PTS_C.team ? '#f0fdfa' : '#fffbeb'), fg = color === PTS_C.evol ? '#3730a3' : (color === PTS_C.team ? '#115e59' : '#78350f');
-  return '<div style="background:' + bg + ';border-left:3px solid ' + c + ';border-radius:8px;padding:6px 10px;font-size:11px;line-height:1.45;color:' + fg + ';margin-top:7px;">ℹ️ ' + txt + '</div>';
+  var c = color || '#f59e0b';
+  return '<div style="background:' + c + '14;border-left:3px solid ' + c + ';border-radius:8px;padding:6px 10px;font-size:11px;line-height:1.45;color:#374151;margin-top:7px;">ℹ️ ' + txt + '</div>';
 }
 function ptsChip(txt, bg, fg) { return '<span style="display:inline-block;background:' + bg + ';color:' + fg + ';border-radius:99px;padding:2px 10px;font-size:11px;font-weight:700;">' + txt + '</span>'; }
 // Marches de statut (BC → PMC) en pastilles : tiers [{code, pts}], val = valeur, color = couleur du palier actuel
@@ -7030,7 +7027,7 @@ function ptsStepper(tiers, val, color, nosub) {
   var cur = null; tiers.forEach(function (t) { if (val >= t.pts) cur = t; });
   return '<div style="display:flex;gap:4px;margin:10px 0 8px;">' + tiers.map(function (t) {
     var done = val >= t.pts, isCur = cur && cur.code === t.code;
-    var st = isCur ? 'background:' + color + ';color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.18);' : (done ? 'background:#e0e7ff;color:#3730a3;' : 'background:#f3f4f6;color:#9ca3af;');
+    var st = isCur ? 'background:' + color + ';color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.18);' : (done ? 'background:' + color + '22;color:' + color + ';' : 'background:#f3f4f6;color:#9ca3af;');
     return '<div style="flex:1;text-align:center;border-radius:10px;padding:6px 0;font-size:12px;font-weight:800;' + st + '">' + t.code + (nosub ? '' : '<div style="font-size:9px;font-weight:600;opacity:.8;">' + (t.pts > 0 ? t.pts : '') + '</div>') + '</div>';
   }).join('') + '</div>';
 }
@@ -7038,12 +7035,57 @@ function ptsMini(val, max, color) {
   return '<div style="height:7px;background:#eef0f4;border-radius:99px;overflow:hidden;"><div style="height:100%;width:' + Math.min(100, Math.max(0, max ? val / max * 100 : 0)) + '%;background:' + color + ';border-radius:99px;"></div></div>';
 }
 
+// ----- Repli des blocs + raccourcis (Build 14.160) -----
+var PTS_NAV = [
+  { id: 'pm-points-card', ic: '🎯', lb: 'Mes points', col: 'pts' },
+  { id: 'pm-gifts-card', ic: '🎁', lb: 'Gifts', col: 'gift' },
+  { id: 'pm-voy-card', ic: '✈️', lb: 'Voyage', col: 'voy' },
+  { id: 'pm-exp-card', ic: '🏆', lb: 'Experts', col: 'exp' },
+  { id: 'pm-decl-card', ic: '✍️', lb: 'Déclarer', col: 'decl' },
+  { id: 'pm-evol-card', ic: '📈', lb: 'Mon évolution', col: 'evol' },
+  { id: 'pm-team-card', ic: '👥', lb: 'Mon équipe', col: 'team' }
+];
+function ptsFoldGet() { try { return JSON.parse(localStorage.getItem('pmFold14160') || '{}') || {}; } catch (e) { return {}; } }
+function ptsFoldSet(id, v) { try { var m = ptsFoldGet(); if (v) m[id] = 1; else delete m[id]; localStorage.setItem('pmFold14160', JSON.stringify(m)); } catch (e) {} }
+// Dessine un bloc : bandeau de couleur, titre, bouton replier ▾ / ▸ et corps
+function ptsPaint(id, color, bg, icon, title, sub, body) {
+  var el = document.getElementById(id); if (!el) return;
+  var folded = !!ptsFoldGet()[id];
+  el.innerHTML = '<div style="display:flex;align-items:center;gap:10px;' + (folded ? '' : 'margin-bottom:12px;') + '">'
+    + '<span style="background:' + color + ';color:#fff;border-radius:11px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">' + icon + '</span>'
+    + '<div style="flex:1;min-width:0;"><div style="font-size:16px;font-weight:800;color:#111827;line-height:1.2;">' + title + '</div><div style="font-size:11px;color:#6b7280;">' + sub + '</div></div>'
+    + '<button type="button" onclick="ptsFold(\'' + id + '\')" title="Replier / déplier" aria-label="Replier ou déplier" style="border:1px solid ' + color + '55;background:#fff;color:' + color + ';border-radius:99px;width:30px;height:30px;font-size:14px;font-weight:800;cursor:pointer;flex-shrink:0;line-height:1;">' + (folded ? '▸' : '▾') + '</button></div>'
+    + '<div id="' + id + '-body" style="display:' + (folded ? 'none' : 'block') + ';">' + body + '</div>';
+  ptsCardStyle(el, color, bg);
+  el.style.display = 'block';
+}
+window.ptsFold = function (id) {
+  var b = document.getElementById(id + '-body'), el = document.getElementById(id); if (!b || !el) return;
+  var fold = b.style.display !== 'none';
+  b.style.display = fold ? 'none' : 'block';
+  var head = el.firstElementChild;
+  if (head) { head.style.marginBottom = fold ? '0' : '12px'; var bt = head.querySelector('button'); if (bt) bt.textContent = fold ? '▸' : '▾'; }
+  ptsFoldSet(id, fold);
+};
+window.ptsGoto = function (id) {
+  var el = document.getElementById(id); if (!el) return;
+  var b = document.getElementById(id + '-body'); if (b && b.style.display === 'none') window.ptsFold(id);
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+function ptsRenderNav() {
+  var nav = document.getElementById('pm-nav-pts'); if (!nav) return;
+  nav.innerHTML = PTS_NAV.map(function (n) {
+    var c = PTS_C[n.col];
+    return '<button type="button" onclick="ptsGoto(\'' + n.id + '\')" style="flex-shrink:0;border:1px solid ' + c + '66;background:' + c + '14;color:#1f2937;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">' + n.ic + ' <span style="color:' + c + ';">' + n.lb + '</span></button>';
+  }).join('');
+  nav.style.display = 'flex';
+}
+
 function ptsRenderMine(r) {
-  var el = document.getElementById('pm-points-card'); if (!el) return;
   var q = r.q, v = r.v, dq = ptsDaysLeft(q.end), dv = ptsDaysLeft(v.end), niv = ptsNiv();
   var wk = function (rest, days) { return days > 0 ? ptsFmt(rest / Math.max(1, days / 7)) : '—'; };
-  // --- Trimestre : qualification + gifts selon le statut (points gift = ASP + points réseau déclarés)
   var gs = ptsGiftState(r.qPts, niv), qTxt = [];
+  // --- Bloc 1 : Mes points (trimestre, qualification, statut du trimestre suivant)
   if (r.clawQ > 0) qTxt.push('<span style="color:#b91c1c;font-weight:700;">⚠️ Dont clawback −' + ptsFmt(r.clawQ) + ' ASP · net ' + ptsFmt(r.qAsp) + '</span>' + (r.clawList.length ? ' <span style="color:#6b7280;">(' + r.clawList.map(function (x) { return pcEsc(x.clawLabel || ''); }).join(', ') + ')</span>' : ''));
   if (r.qual.ok) qTxt.push('<span style="color:#16a34a;font-weight:700;">✅ Qualifié ' + (r.qual.asp ? '(' + PTS.QUALIF + ' ASP)' : (r.qual.pqs ? '(PQS réussi)' : '(QS1 obtenu)')) + '</span>');
   else qTxt.push('<span style="color:' + (dq <= 30 ? '#dc2626' : '#b45309') + ';font-weight:700;">Qualification : encore ' + ptsFmt(Math.max(0, PTS.QUALIF - r.qSales)) + ' ASP</span> <span style="color:#6b7280;">(ou un PQS, ou un QS1 dans ton équipe)</span>');
@@ -7052,33 +7094,12 @@ function ptsRenderMine(r) {
     else if (r.qual.ok) qTxt.push('<span style="color:#16a34a;">Statut « Active » au trimestre suivant, si tes ASP restent actifs 1 mois après la fin du trimestre</span>');
     else qTxt.push('<span style="color:#b91c1c;">Sans qualification avant le ' + q.end.toLocaleDateString('fr-BE') + ' : « Not qualified » au trimestre suivant (50 % du Fidelity et de l\'Upline)</span>');
   }
-  if (gs.reached) qTxt.push('<span style="color:#16a34a;font-weight:700;">🎁 Gift ' + gs.reached.name + ' atteint</span> <span style="color:#6b7280;">· ' + pcEsc(gs.reached.txt) + '</span>');
-  if (gs.next) qTxt.push('🎁 Prochain gift : <b>' + gs.next.name + '</b> (' + gs.next.v + ') — encore <b>' + ptsFmt(gs.next.v - r.qPts) + '</b> pts' + (dq > 0 ? ' · ≈ ' + wk(gs.next.v - r.qPts, dq) + ' / semaine' : '')
-    + '<div style="color:#6b7280;font-size:11px;">' + pcEsc(gs.next.txt) + '</div>');
-  else qTxt.push('<span style="color:#16a34a;font-weight:700;">🏆 Dernier palier de gift atteint</span>');
-  var marks = [{ v: PTS.QUALIF, label: String(PTS.QUALIF) }].concat(gs.tiers.map(function (t) { return { v: t.v, label: t.v + ' 🎁' }; }));
-  var maxQ = gs.tiers[gs.tiers.length - 1].v;
-  var h = ptsTitle('🎯', 'Mes points', 'Trimestre ' + q.label + ' · ton travail à toi', PTS_C.pts)
-    + '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">Trimestre ' + q.label + ' <span style="font-weight:400;color:#9ca3af;font-size:11px;">(' + q.mois + ' · statut ' + niv + ')</span></div>'
+  var h = '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">Trimestre ' + q.label + ' <span style="font-weight:400;color:#9ca3af;font-size:11px;">(' + q.mois + ' · statut ' + niv + ')</span></div>'
     + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:18px;color:#f97316;">' + ptsFmt(r.qPts) + '</b> pts · ' + dq + ' j restants</div></div>'
     + (r.netPts > 0 ? '<div style="font-size:11px;color:#6b7280;text-align:right;">' + ptsFmt(r.qAsp) + ' ASP + ' + ptsFmt(r.netPts) + ' points réseau</div>' : '')
-    + ptsBar(r.qPts, maxQ, marks)
+    + ptsBar(r.qPts, 100, [{ v: PTS.QUALIF, label: PTS.QUALIF + ' (qualif.)' }, { v: 75, label: '75' }, { v: 100, label: '100' }])
     + '<div style="font-size:12px;color:#374151;display:flex;flex-direction:column;gap:3px;">' + qTxt.map(function (t) { return '<div>' + t + '</div>'; }).join('') + '</div>'
-    + ptsHelp('Tes points du trimestre = tes ASP de vente (+50 si PQS réussi). Ils repartent à 0 chaque trimestre et servent à ta qualification (10) et à tes gifts. Pour les gifts, on ajoute les points de ton réseau (PQS et promotions), à déclarer dans « Mon équipe ».')
-    + '<div id="pm-pts-expert"></div>';
-  // --- Voyage
-  var next = r.vAsp < PTS.VOY1 ? PTS.VOY1 : PTS.VOY2;
-  var vTxt;
-  if (r.vAsp >= PTS.VOY2) vTxt = '<span style="color:#16a34a;font-weight:700;">✈️ Voyage pour 2 personnes atteint !</span>';
-  else if (r.vAsp >= PTS.VOY1) vTxt = '<span style="color:#16a34a;font-weight:700;">✈️ Voyage pour 1 personne atteint</span> · encore <b>' + ptsFmt(PTS.VOY2 - r.vAsp) + '</b> pour deux' + (!v.closed && dv > 0 ? ' · ≈ ' + wk(PTS.VOY2 - r.vAsp, dv) + ' / semaine' : '');
-  else vTxt = '✈️ Encore <b>' + ptsFmt(PTS.VOY1 - r.vAsp) + '</b> ASP pour 1 personne' + (!v.closed && dv > 0 ? ' · ≈ ' + wk(next - r.vAsp, dv) + ' / semaine' : '');
-  h += '<div style="' + PTS_SEC + '">'
-    + '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">✈️ Voyage <span style="font-weight:400;color:#9ca3af;font-size:11px;">(' + v.label + ')</span></div>'
-    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:18px;color:#f97316;">' + ptsFmt(r.vAsp) + '</b> pts · ' + (v.closed ? 'période terminée' : dv + ' j restants') + '</div></div>'
-    + ptsBar(r.vAsp, PTS.VOY2, [{ v: PTS.VOY1, label: PTS.VOY1 + ' (1 pers.)' }, { v: PTS.VOY2, label: PTS.VOY2 + ' (2 pers.) ✈️' }])
-    + '<div style="font-size:12px;color:#374151;">' + vTxt + (v.closed ? '<div style="color:#9ca3af;margin-top:2px;">Prochaine période : 1er novembre.</div>' : '') + '</div>'
-    + ptsHelp('Tous tes ASP du 1er novembre au 31 août. 500 = 1 place, 850 = 2 places (séminaire en Grèce).') + '</div>';
-  // --- Démarrage (PQS)
+    + ptsHelp('Tes points du trimestre = tes ASP de vente (+50 si PQS réussi). Ils repartent à 0 chaque trimestre et servent à ta qualification (10) et à tes gifts.', PTS_C.pts);
   if (r.pqs && r.pqs.visible) {
     h += '<div style="' + PTS_SEC + 'font-size:12px;color:#374151;">'
       + '<div style="font-size:13px;font-weight:700;color:#1a1a1a;margin-bottom:4px;">🚀 Démarrage</div>'
@@ -7087,9 +7108,6 @@ function ptsRenderMine(r) {
         : '⏱ PQS : <b>' + r.pqs.daysLeft + ' j restants</b> pour gagner <b>+' + PTS.PQS_BONUS + ' points</b> (PQS réussi dans les ' + PTS.PQS_DAYS + ' jours)')
       + '</div>';
   }
-  // --- Déclarer mes ASP
-  h += ptsDeclHtml(r);
-  // --- Détails
   var rows = r.qList.map(function (x) {
     var nom = x.claw ? '⚠️ Clawback · ' + (x.clawLabel || '') : x.bonus ? '🎁 Bonus PQS' : (x.manual ? '✍️ ASP saisis à la main' : (x.c.nom || x.c.clientNom || x.c.client || 'Contrat'));
     return '<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #f0f0f0;padding:3px 0;"><span>' + pcEsc(x.d.toLocaleDateString('fr-BE')) + ' · ' + pcEsc(nom) + '</span><b>' + ptsFmt(x.asp) + '</b></div>';
@@ -7108,12 +7126,38 @@ function ptsRenderMine(r) {
     + '<b>Voyage par mois</b>' + mon(r.vMonths)
     + '<b>Derniers trimestres</b> <span style="color:#9ca3af;font-size:10px;">(gift selon ton statut actuel)</span><div style="margin:4px 0 10px;">' + hist + '</div>'
     + '<b>Contrats à surveiller</b> <span style="color:#9ca3af;font-size:10px;">(activés depuis moins de 6 mois : si le client part, 75 % de la rémunération est reprise)</span><div style="margin-top:4px;">' + watch + '</div></div></details>';
-  el.innerHTML = h;
-  ptsCardStyle(el, PTS_C.pts, '#fff7ed');
-  el.style.display = 'block';
+  ptsPaint('pm-points-card', PTS_C.pts, '#fff7ed', '🎯', 'Mes points', 'Trimestre ' + q.label + ' · ton travail à toi', h);
+  // --- Bloc 2 : Gifts
+  var gl = [];
+  if (gs.reached) gl.push('<span style="color:#16a34a;font-weight:700;">🎁 Gift ' + gs.reached.name + ' atteint</span> <span style="color:#6b7280;">· ' + pcEsc(gs.reached.txt) + '</span>');
+  if (gs.next) gl.push('Prochain gift : <b>' + gs.next.name + '</b> (' + gs.next.v + ') — encore <b>' + ptsFmt(gs.next.v - r.qPts) + '</b> pts' + (dq > 0 ? ' · ≈ ' + wk(gs.next.v - r.qPts, dq) + ' / semaine' : '')
+    + '<div style="color:#6b7280;font-size:11px;">' + pcEsc(gs.next.txt) + '</div>');
+  else gl.push('<span style="color:#16a34a;font-weight:700;">🏆 Dernier palier de gift atteint</span>');
+  var maxQ = gs.tiers[gs.tiers.length - 1].v;
+  var hg = '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">Trimestre ' + q.label + ' <span style="font-weight:400;color:#9ca3af;font-size:11px;">(statut ' + niv + ')</span></div>'
+    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:18px;color:' + PTS_C.gift + ';">' + ptsFmt(r.qPts) + '</b> pts · ' + dq + ' j restants</div></div>'
+    + (r.netPts > 0 ? '<div style="font-size:11px;color:#6b7280;text-align:right;">' + ptsFmt(r.qAsp) + ' ASP + ' + ptsFmt(r.netPts) + ' points réseau</div>' : '')
+    + ptsBar(r.qPts, maxQ, gs.tiers.map(function (t) { return { v: t.v, label: t.v + ' 🎁' }; }))
+    + '<div style="font-size:12px;color:#374151;display:flex;flex-direction:column;gap:3px;">' + gl.map(function (t) { return '<div>' + t + '</div>'; }).join('') + '</div>'
+    + ptsHelp('Points gift = tes ASP du trimestre + les points réseau (PQS et promotions) que tu déclares dans « Mon équipe ». Les paliers dépendent de ton statut.', PTS_C.gift);
+  ptsPaint('pm-gifts-card', PTS_C.gift, '#fdf2f8', '🎁', 'Gifts', 'Trimestre ' + q.label + ' · paliers selon ton statut', hg);
+  // --- Bloc 3 : Voyage
+  var next = r.vAsp < PTS.VOY1 ? PTS.VOY1 : PTS.VOY2, vTxt;
+  if (r.vAsp >= PTS.VOY2) vTxt = '<span style="color:#16a34a;font-weight:700;">✈️ Voyage pour 2 personnes atteint !</span>';
+  else if (r.vAsp >= PTS.VOY1) vTxt = '<span style="color:#16a34a;font-weight:700;">✈️ Voyage pour 1 personne atteint</span> · encore <b>' + ptsFmt(PTS.VOY2 - r.vAsp) + '</b> pour deux' + (!v.closed && dv > 0 ? ' · ≈ ' + wk(PTS.VOY2 - r.vAsp, dv) + ' / semaine' : '');
+  else vTxt = '✈️ Encore <b>' + ptsFmt(PTS.VOY1 - r.vAsp) + '</b> ASP pour 1 personne' + (!v.closed && dv > 0 ? ' · ≈ ' + wk(next - r.vAsp, dv) + ' / semaine' : '');
+  var hv = '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">' + v.label + '</div>'
+    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:18px;color:' + PTS_C.voy + ';">' + ptsFmt(r.vAsp) + '</b> pts · ' + (v.closed ? 'période terminée' : dv + ' j restants') + '</div></div>'
+    + ptsBar(r.vAsp, PTS.VOY2, [{ v: PTS.VOY1, label: PTS.VOY1 + ' (1 pers.)' }, { v: PTS.VOY2, label: PTS.VOY2 + ' (2 pers.) ✈️' }])
+    + '<div style="font-size:12px;color:#374151;">' + vTxt + (v.closed ? '<div style="color:#9ca3af;margin-top:2px;">Prochaine période : 1er novembre.</div>' : '') + '</div>'
+    + ptsHelp('Tous tes ASP du 1er novembre au 31 août. 500 = 1 place, 850 = 2 places (séminaire en Grèce).', PTS_C.voy);
+  ptsPaint('pm-voy-card', PTS_C.voy, '#f0f9ff', '✈️', 'Voyage', v.label, hv);
+  // --- Bloc 4 : Groupes Expert (rempli par ptsRenderExtras) ; bloc 5 : Déclarer mes ASP
+  ptsPaint('pm-decl-card', PTS_C.decl, '#f1f5f9', '✍️', 'Déclarer mes ASP', 'Pour ce qui n\'est pas dans tes contrats importés', ptsDeclHtml(r));
   ptsRenderExtras();
   ptsRenderEvol(r);
   ptsRenderTeamCard();
+  ptsRenderNav();
 }
 
 function ptsB2b(r) { return (_pts.b2b && _pts.b2b.qKey === r.q.key) ? (Number(_pts.b2b.asp) || 0) : 0; }
@@ -7156,6 +7200,7 @@ function ptsExpertHtml(r, ids, title, color) {
     }
     h += ptsExpertCard(g, vals[g.id], r, color).replace('__EXTRA__', extra);
   });
+  if (!title) return '<div>' + h + '</div>';
   return '<div style="' + PTS_SEC + '"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">' + title + ' <span style="font-weight:400;color:#9ca3af;font-size:11px;">(trimestre ' + r.q.label + ')</span></div>' + h + '</div>';
 }
 // Expert en recrutement : PQS réussis déclarés (QS1) ÷ 3
@@ -7170,9 +7215,9 @@ function ptsRecruitExpertHtml(r) {
 }
 function ptsRenderExtras() {
   var r = _pts.last; if (!r) return;
-  var ex = document.getElementById('pm-pts-expert');
-  if (ex) ex.innerHTML = ptsExpertHtml(r, ['sales', 'soho'], '🏆 Groupes Expert', PTS_C.pts)
-    + '<div style="font-size:10px;color:#9ca3af;margin-top:6px;">Tu peux être dans plusieurs groupes le même trimestre. Les avantages se cumulent. Network Expert et Expert en recrutement : voir « Mon équipe ».</div>';
+  ptsPaint('pm-exp-card', PTS_C.exp, '#fefce8', '🏆', 'Groupes Expert', 'Trimestre ' + r.q.label + ' · avantages le trimestre suivant',
+    ptsExpertHtml(r, ['sales', 'soho'], '', PTS_C.exp)
+    + '<div style="font-size:10px;color:#9ca3af;margin-top:8px;">Tu peux être dans plusieurs groupes le même trimestre. Les avantages se cumulent. Network Expert et Expert en recrutement : voir « Mon équipe ».</div>');
 }
 // Saisie manuelle du B2B (trimestre en cours) — enregistrée dans le résumé personnel
 async function ptsSaveB2b(val) {
@@ -7203,14 +7248,14 @@ function ptsNumRow(key, r, help) {
   var d = PTS_NUM[key], val = ptsNumGet(key, r), open = _pts.edit === key, upd = ptsUpdLabel(ptsNumUpdKey(key, r));
   var h = '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin-top:8px;background:#fff;">'
     + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;"><div style="font-size:12px;font-weight:700;color:#1a1a1a;">' + d.lbl + '</div>'
-    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:16px;color:' + (d.grp === 'n' ? PTS_C.evol : PTS_C.team) + ';">' + ptsFmt(val) + '</b> ' + d.unit + '</div></div>'
+    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:16px;color:' + (d.grp === 'n' ? PTS_C.mlm : PTS_C.team) + ';">' + ptsFmt(val) + '</b> ' + d.unit + '</div></div>'
     + '<div style="font-size:10px;color:#9ca3af;">' + (upd ? 'mis à jour le ' + upd : 'pas encore déclaré') + (help ? ' · ' + help : '') + '</div>';
   if (open) {
     h += '<div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap;"><input id="pts-decl-in" type="number" min="0" step="' + (d.unit ? '0.5' : '1') + '" value="' + (val || '') + '" placeholder="0" style="width:90px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;">'
-      + '<button onclick="ptsNumSave(\'' + key + '\')" style="background:' + (d.grp === 'n' ? PTS_C.evol : PTS_C.team) + ';color:#fff;border:none;border-radius:7px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">Enregistrer</button>'
+      + '<button onclick="ptsNumSave(\'' + key + '\')" style="background:' + (d.grp === 'n' ? PTS_C.mlm : PTS_C.team) + ';color:#fff;border:none;border-radius:7px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">Enregistrer</button>'
       + '<button onclick="ptsDeclEdit(\'\')" style="background:#f3f4f6;color:#374151;border:none;border-radius:7px;padding:6px 12px;font-size:12px;cursor:pointer;">Annuler</button></div>';
   } else {
-    h += '<a href="#" onclick="ptsDeclEdit(\'' + key + '\');return false;" style="display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:' + (d.grp === 'n' ? PTS_C.evol : PTS_C.team) + ';text-decoration:none;">✏️ Modifier</a>';
+    h += '<a href="#" onclick="ptsDeclEdit(\'' + key + '\');return false;" style="display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:' + (d.grp === 'n' ? PTS_C.mlm : PTS_C.team) + ';text-decoration:none;">✏️ Modifier</a>';
   }
   return h + '</div>';
 }
@@ -7264,18 +7309,19 @@ function ptsRenderEvol(r) {
       : '<a href="#" onclick="ptsDeclEdit(\'t\');return false;" style="display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:' + C + ';text-decoration:none;">✏️ Modifier</a>')
     + '</div>';
   // --- En réseau (MLM)
+  var M = PTS_C.mlm;
   var m = ptsMlmState(), nx = m.next, hn = '<div style="font-size:13px;font-weight:800;color:#312e81;">🌐 En réseau (MLM) <span style="font-weight:400;color:#6b7280;font-size:11px;">(ton équipe)</span></div>'
-    + '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;margin-top:4px;"><div style="font-size:12px;color:#374151;">Éligible comme : ' + ptsChip(m.cur.code, C, '#fff') + '</div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;margin-top:4px;"><div style="font-size:12px;color:#374151;">Éligible comme : ' + ptsChip(m.cur.code, M, '#fff') + '</div>'
     + '<div style="font-size:11px;color:#6b7280;">Upline payée sur <b>' + m.cur.lvl + '</b> niveaux' + (m.cur.ib ? ' · Infinity Bonus max <b>' + m.cur.ib + '</b>' : '') + '</div></div>'
-    + ptsStepper(PTS_MLM.map(function (t, i) { return { code: t.code, pts: i }; }), m.idx, C, true);
+    + ptsStepper(PTS_MLM.map(function (t, i) { return { code: t.code, pts: i }; }), m.idx, M, true);
   if (nx) {
-    hn += '<div style="font-size:12px;color:#374151;margin:2px 0 4px;">Pour devenir <b style="color:' + C + ';">' + nx.code + '</b> :</div>'
+    hn += '<div style="font-size:12px;color:#374151;margin:2px 0 4px;">Pour devenir <b style="color:' + M + ';">' + nx.code + '</b> :</div>'
       + ptsCheck('Directs actifs (frontline)', m.fr, nx.fr) + ptsCheck('Consultants d\'équipe actifs', m.co, nx.co) + ptsCheck('Team smart points', m.pt, nx.asp)
       + (nx.code === 'PC' ? '<div style="font-size:10px;color:#9ca3af;">PC : un critère réseau supplémentaire existe dans le Smartplan, vérifie-le sur My Smart SN.</div>' : '');
   } else hn += '<div style="font-size:12px;color:#16a34a;font-weight:700;">🏆 Niveau maximum en réseau</div>';
   if (m.cur.code !== 'BC' && (m.fr === m.cur.fr || m.co === m.cur.co))
     hn += '<div style="font-size:11px;color:#b45309;background:#fffbeb;border-radius:8px;padding:5px 8px;margin-top:6px;">⚠️ Aucune réserve : si un consultant part, tu repasses payé comme ' + PTS_MLM[Math.max(0, m.idx - 1)].code + '.</div>';
-  hn += ptsHelp('Ton titre ne redescend pas, mais ce que tu touches en réseau dépend chaque jour de ton équipe : directs actifs, consultants actifs et points d\'équipe. Garde toujours une petite réserve.', C)
+  hn += ptsHelp('Ton titre ne redescend pas, mais ce que tu touches en réseau dépend chaque jour de ton équipe : directs actifs, consultants actifs et points d\'équipe. Garde toujours une petite réserve.', M)
     + ptsNumRow('nfr', r) + ptsNumRow('nco', r) + ptsNumRow('npts', r);
   var how = '<details style="margin-top:12px;background:#eef2ff;border-radius:10px;padding:8px 12px;"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#3730a3;">ℹ️ Comment ça marche ?</summary>'
     + '<div style="font-size:12px;color:#312e81;line-height:1.55;margin-top:6px;">'
@@ -7284,22 +7330,20 @@ function ptsRenderEvol(r) {
     + '<p style="margin:0 0 6px;">Niveaux payés sur ton équipe : <b>BC 2 · SC 3 · EC 4 · PC et plus 7</b>. Garde une réserve de consultants au-dessus du minimum.</p>'
     + '<p style="margin:0 0 6px;">Un consultant compte tant qu\'il n\'est pas « Cancelled ». Pour rester qualifié, il fait 10 ASP par trimestre (ou 1 PQS / QS1), avec 3 trimestres d\'amnistie au début.</p>'
     + '<p style="margin:0;">Un <b>PQS</b> (12 ASP en 40 jours) rapporte 150 € au recruté et 150 € (QS1) à son sponsor.</p></div></details>';
-  el.innerHTML = ptsTitle('📈', 'Mon évolution', 'Ton titre en services et ton éligibilité en réseau', C)
-    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;">'
-    + '<div style="border:1px solid #e0e7ff;border-radius:12px;padding:10px 12px;background:#fff;">' + hs + '</div>'
-    + '<div style="border:1px solid #e0e7ff;border-radius:12px;padding:10px 12px;background:#fff;">' + hn + '</div></div>' + how;
-  ptsCardStyle(el, C, '#eef2ff');
+  ptsPaint('pm-evol-card', C, '#eef2ff', '📈', 'Mon évolution', 'Ton titre en services et ton éligibilité en réseau',
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;">'
+    + '<div style="border:1px solid ' + C + '44;border-top:4px solid ' + C + ';border-radius:12px;padding:10px 12px;background:' + C + '0d;">' + hs + '</div>'
+    + '<div style="border:1px solid ' + M + '44;border-top:4px solid ' + M + ';border-radius:12px;padding:10px 12px;background:' + M + '0d;">' + hn + '</div></div>' + how);
 }
 
 // ----- Mon équipe (Build 14.159) : chiffres déclarés + liste de ceux qui ont l'app -----
 function ptsRenderTeamCard() {
   var el = document.getElementById('pm-team-card'), r = _pts.last; if (!el || !r) return;
-  var C = PTS_C.team, h = ptsTitle('👥', 'Mon équipe', 'Trimestre ' + r.q.label + ' · tes chiffres réseau', C)
-    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 12px;">' + ptsNumRow('trec', r) + ptsNumRow('tpqs', r, 'QS1') + ptsNumRow('tpts', r) + '</div>'
+  var C = PTS_C.team, h = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 12px;">' + ptsNumRow('trec', r) + ptsNumRow('tpqs', r, 'QS1') + ptsNumRow('tpts', r) + '</div>'
     + ptsHelp('Ces chiffres sont à déclarer à la main (tu les vois sur My Smart SN). Les points réseau s\'ajoutent à tes ASP pour tes gifts, et un QS1 te qualifie pour le trimestre.', C)
     + ptsExpertHtml(r, ['network'], '🌐 Network Expert', C) + '<div style="margin-top:2px;">' + ptsRecruitExpertHtml(r) + '</div>'
     + (_pts.teamListHtml || '');
-  el.innerHTML = h; ptsCardStyle(el, C, '#f0fdfa'); el.style.display = 'block';
+  ptsPaint('pm-team-card', C, '#f0fdfa', '👥', 'Mon équipe', 'Trimestre ' + r.q.label + ' · tes chiffres réseau', h);
 }
 // Liste (information) des filleuls directs qui utilisent l'app
 function ptsTeamRender(members, byId) {
@@ -7339,7 +7383,7 @@ function ptsDeclRow(kind, title, val, uses, upd, extra) {
   var open = _pts.edit === kind;
   var h = '<div style="border:1px solid #f0f0f0;border-radius:10px;padding:8px 10px;margin-top:8px;">'
     + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;"><div style="font-size:12px;font-weight:700;color:#1a1a1a;">' + title + '</div>'
-    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:15px;color:#f97316;">' + ptsFmt(val) + '</b> ASP</div></div>'
+    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:15px;color:#f97316;">' + ptsFmt(val) + '</b> ASP déclarés</div></div>'
     + '<div style="font-size:10px;color:#9ca3af;">Sert à : ' + uses + '</div>'
     + (extra ? '<div style="font-size:11px;color:#6b7280;margin-top:2px;">' + extra + '</div>' : '')
     + '<div style="font-size:10px;color:#9ca3af;margin-top:2px;">' + (upd ? 'mis à jour le ' + upd : 'pas encore déclaré') + '</div>';
@@ -7358,7 +7402,7 @@ function ptsDeclHtml(r) {
   var q = r.q, qDecl = Number((_pts.manualQ || {})[q.key]) || 0, qm = q.start.getMonth(), since = '1er ' + ['janvier', 'avril', 'juillet', 'octobre'][Math.floor(qm / 3)];
   var u = window.pmCurrentUser, tot = (u && typeof pmGetTotalASP === 'function') ? pmGetTotalASP(u.agent) : 0;
   var lastUpd = ptsUpdLabel('q:' + q.key), stale = !(_pts.manualUpd || {})['q:' + q.key] || (Date.now() - new Date(_pts.manualUpd['q:' + q.key]).getTime() > 7 * 86400000);
-  var h = '<div style="' + PTS_SEC + '"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">✍️ Déclarer mes ASP</div>'
+  var h = '<div>'
     + '<div style="font-size:11px;color:#6b7280;margin-top:2px;">Pour les ASP qui ne sont pas dans tes contrats importés. Tu mets à jour quand tu veux : tu entres toujours ton total actuel, jamais un ajout.</div>'
     + '<div style="background:' + (stale ? '#fff7ed' : '#f0fdf4') + ';border-left:3px solid ' + (stale ? '#f97316' : '#16a34a') + ';border-radius:8px;padding:6px 10px;font-size:11px;color:#374151;margin-top:7px;">' + (stale ? '🔔 <b>Mets à jour tes ASP</b> pour que ton trimestre, tes gifts et ton voyage soient justes.' : '✅ ASP à jour') + (lastUpd ? ' <span style="color:#6b7280;">(dernière mise à jour le ' + lastUpd + ')</span>' : '') + '</div>';
   h += ptsDeclRow('q', 'ASP du trimestre en cours <span style="font-weight:400;color:#9ca3af;">(depuis le ' + since + ')</span>', qDecl, 'ton trimestre, tes gifts, tes groupes Expert et « Mon équipe »', ptsUpdLabel('q:' + q.key),

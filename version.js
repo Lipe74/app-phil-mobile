@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "14.159 - Points, évolution et équipe";
+  scope.APP_VERSION = "15.0 - Blocs repliables";
 })();
