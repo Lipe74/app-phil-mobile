@@ -1979,15 +1979,7 @@ STATUT: independant
                 <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Date d'entrée Smart SN</div>
                 <input type="date" id="mp-startdate" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;">
               </div>
-              <div>
-                <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">ASP total <span style="font-weight:400;color:#9ca3af;">(vu sur My Smart SN)</span></div>
-                <input type="number" min="0" step="0.5" id="mp-asp-declare" placeholder="0" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;">
-                <div style="font-size:9px;color:#9ca3af;margin-top:2px;">Recopiez simplement le total affiché chez Smart SN, l'app calcule l'ajustement automatiquement.</div>
-              </div>
-              <div style="grid-column:span 2;">
-                <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Date de pointage ASP</div>
-                <input type="date" id="mp-asp-declare-date" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;">
-              </div>
+              <div style="font-size:10px;color:#9ca3af;align-self:end;">Tes ASP se déclarent dans « Mes points » (tableau de bord).</div>
               <div style="grid-column:span 2;display:flex;gap:14px;flex-wrap:wrap;margin-top:4px;">
                 <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#1a1a1a;cursor:pointer;"><input type="checkbox" id="mp-pqs"> PQS réussi</label>
                 <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#1a1a1a;cursor:pointer;"><input type="checkbox" id="mp-fastsc"> Fast SC réussi</label>
@@ -4269,10 +4261,6 @@ async function renderMonProfil() {
   document.getElementById('mp-gsm').value = c.phone || '';
   document.getElementById('mp-email-offres').value = c.emailOffres || '';
   document.getElementById('mp-startdate').value = pmDateFRtoISO(c.startDate || '');
-  const currentTotal = pmGetTotalASP(c.fullName || pmCurrentUser.fullName || pmCurrentUser.agent);
-  mpBaseASP = currentTotal - (c.aspDeclare || 0);
-  document.getElementById('mp-asp-declare').value = Math.round(currentTotal * 100) / 100;
-  document.getElementById('mp-asp-declare-date').value = c.aspDeclareDate || '';
   document.getElementById('mp-pqs').checked = !!c.pqsValidated;
   document.getElementById('mp-fastsc').checked = !!c.fastSCValidated;
   document.getElementById('mp-fastec').checked = !!c.fastECValidated;
@@ -4489,9 +4477,6 @@ async function saveMonProfilInfo() {
   const gsm = document.getElementById('mp-gsm').value.trim();
   const emailOffres = document.getElementById('mp-email-offres').value.trim();
   const startDateISO = document.getElementById('mp-startdate').value;
-  const aspTotalSaisi = parseFloat(document.getElementById('mp-asp-declare').value);
-  const aspDeclare = isNaN(aspTotalSaisi) ? 0 : Math.round((aspTotalSaisi - mpBaseASP) * 100) / 100;
-  const aspDeclareDate = document.getElementById('mp-asp-declare-date').value;
   const pqs = document.getElementById('mp-pqs').checked;
   const fastsc = document.getElementById('mp-fastsc').checked;
   const fastec = document.getElementById('mp-fastec').checked;
@@ -4518,9 +4503,7 @@ async function saveMonProfilInfo() {
     emailOffres: emailOffres,
     pqsValidated: pqs,
     fastSCValidated: fastsc,
-    fastECValidated: fastec,
-    aspDeclare: aspDeclare,
-    aspDeclareDate: aspDeclareDate
+    fastECValidated: fastec
   };
   if (startDateISO) updateObj.startDate = pmDateISOtoFR(startDateISO);
   if ((oldFull && oldFull !== fullName) || oldPseudo !== pseudo) {
@@ -4568,7 +4551,6 @@ async function saveMonProfilInfo() {
 
 // --- Photo de profil : compression côté navigateur puis envoi vers Firebase Storage ---
 let mpPendingPhotoBlob = null;
-let mpBaseASP = 0;
 
 function compressImageFile(file, maxDim, quality) {
   return new Promise((resolve, reject) => {
@@ -6829,8 +6811,8 @@ function renderDashboard() {
 // Trimestre calendaire : 10 ASP = qualification ; gifts selon le statut (BC/SC/EC : 75-100-150 · PC et + : 150-225-325-400-500).
 // Groupes Expert (Sales / SoHo / Network) : Member 75, Master 150. Recrutement : 3 PQS réussis dans le trimestre = Expert en recrutement.
 // Tous les compteurs d'incentive repartent à 0 chaque trimestre ; le compteur ASP cumulé (statut) ne se remet jamais à 0.
-// Voyage : 450 (1 pers.) / 850 (2 pers.) du 1er novembre au 31 août. PQS : +50 points si réussi dans les 40 jours après le démarrage.
-var PTS = { QUALIF: 10, VOY1: 450, VOY2: 850, PQS_BONUS: 50, PQS_DAYS: 40, EXP_MEMBER: 75, EXP_MASTER: 150, NET_LEVELS: 7, RECRUIT_GOAL: 3 };
+// Voyage : 500 (1 pers.) / 850 (2 pers.) du 1er novembre au 31 août. PQS : +50 points si réussi dans les 40 jours après le démarrage.
+var PTS = { QUALIF: 10, VOY1: 500, VOY2: 850, PQS_BONUS: 50, PQS_DAYS: 40, EXP_MEMBER: 75, EXP_MASTER: 150, NET_LEVELS: 7, RECRUIT_GOAL: 3 };
 var PTS_RECRUIT_LABEL = '🏅 Expert en recrutement';
 // Gifts par trimestre (points gift = ASP du trimestre) — modifiables ici si Smart change les paliers
 var PTS_GIFTS = {
@@ -6854,7 +6836,7 @@ var PTS_EXPERT = [
   { id: 'network', icon: '🌐', name: 'Network Expert', unit: 'PTS', sub: 'Les PTS de ton équipe, niveaux 1 à 7', memberEur: null, masterEur: null }
 ];
 var PTS_MOIS = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
-var _pts = { contracts: null, at: 0, last: null, teamAt: 0, teamData: null, sync: '', b2b: null, b2bLoaded: false, manualQ: {} };
+var _pts = { contracts: null, at: 0, last: null, teamAt: 0, teamData: null, sync: '', b2b: null, b2bLoaded: false, manualQ: {}, manualV: {}, claws: [], manualUpd: {}, edit: '' };
 
 function ptsDate(c) {
   var d = new Date(c.dateContrat || c.date);
@@ -6915,18 +6897,39 @@ function ptsPqsDoneAt(contracts) {
 function ptsCompute(contracts, startFR) {
   var now = new Date(), items = [];
   contracts.forEach(function (c) {
-    if (c.etatContrat === 'Annulé' || c.etatContrat === 'Refusé' || c.ancien) return;
+    if (c.ancien) return;
     var d = ptsDate(c); if (!d) return;
     var asp = Number(c.aspTotal) || 0;
+    if (c.etatContrat === 'Annulé') {
+      // Annulé APRÈS activation : les points ont été donnés, puis retirés à la date d'annulation (clawback)
+      var cb = c.clawback; if (!cb || !(Number(cb.asp) > 0)) return;
+      var cd = new Date(cb.date); if (isNaN(cd)) return;
+      var lbl = c.nom || c.clientNom || c.client || 'Contrat';
+      items.push({ d: d, asp: asp, soho: asp * ptsSohoRatio(c), c: c });
+      items.push({ d: cd, asp: -Number(cb.asp), soho: -Number(cb.asp) * ptsSohoRatio(c), claw: true, clawLabel: lbl });
+      return;
+    }
+    if (c.etatContrat === 'Refusé') return;
     items.push({ d: d, asp: asp, soho: asp * ptsSohoRatio(c), c: c });
   });
-  // ASP saisis à la main (consultants qui n'ont pas encore importé leurs contrats) : une valeur par trimestre
+  var q = ptsQuarter(now), v = ptsVoyage(now);
+  // Le trimestre en cours chevauche le début du voyage (1er nov.) : un champ « depuis le 1er novembre » est proposé
+  var vKey = String(v.start.getFullYear()), showV = (v.start >= q.start && v.start <= q.end && now >= v.start && !v.closed);
+  var mV = (_pts.manualV || {})[vKey];
+  // ASP déclarés à la main : une valeur par trimestre (totaux, pas des ajouts)
   Object.keys(_pts.manualQ || {}).forEach(function (k) {
     var m = /^(\d{4})-T([1-4])$/.exec(k), a = Number(_pts.manualQ[k]) || 0;
     if (m && a > 0) {
-      var qs = new Date(Number(m[1]), (Number(m[2]) - 1) * 3, 1), cur = ptsQuarter(now).key === k;
-      items.push({ d: cur ? now : new Date(qs.getTime() + 45 * 86400000), asp: a, soho: 0, manual: true });   // trimestre en cours : daté d'aujourd'hui (compte dans le voyage)
+      var qs = new Date(Number(m[1]), (Number(m[2]) - 1) * 3, 1), cur = q.key === k;
+      var it = { d: cur ? now : new Date(qs.getTime() + 45 * 86400000), asp: a, soho: 0, manual: true };   // trimestre en cours : daté d'aujourd'hui (compte dans le voyage)
+      if (cur && showV && mV !== undefined && mV !== null && mV !== '') it.vv = Math.max(0, Number(mV) || 0);   // voyage exact (depuis le 1er nov.)
+      items.push(it);
     }
+  });
+  // Clawback saisis à la main (ASP retirés)
+  (_pts.claws || []).forEach(function (c) {
+    var cd = new Date(c.d), a = Number(c.asp) || 0;
+    if (!isNaN(cd) && a > 0) items.push({ d: cd, asp: -a, soho: 0, claw: true, manualClaw: true, clawLabel: c.note || 'saisi à la main', clawId: c.id });
   });
   // PQS : +50 si les 12 ASP sont réunis (contrats activés) dans les 40 jours après le démarrage
   var pqs = null, st = (typeof onbParseFR === 'function') ? onbParseFR(startFR) : null;
@@ -6937,11 +6940,16 @@ function ptsCompute(contracts, startFR) {
     pqs = { deadline: dl, daysLeft: daysLeft, done: done, visible: daysLeft > 0 };
     if (done) items.push({ d: new Date(Math.min(now.getTime(), dl.getTime())), asp: PTS.PQS_BONUS, soho: 0, bonus: true });
   }
-  var q = ptsQuarter(now), v = ptsVoyage(now);
-  var qAsp = ptsSum(items, q.start, q.end), vAsp = ptsSum(items, v.start, v.end);
+  var fV = function (x) { return x.vv !== undefined ? x.vv : x.asp; };
+  var qAsp = ptsSum(items, q.start, q.end), vAsp = ptsSum(items, v.start, v.end, fV);
   // ASP de vente seuls (sans le bonus PQS) : base des groupes Expert
   var qSales = ptsSum(items, q.start, q.end, function (x) { return x.bonus ? 0 : x.asp; });
   var qSoho = ptsSum(items, q.start, q.end, function (x) { return x.soho || 0; });
+  var qContracts = ptsSum(items, q.start, q.end, function (x) { return (x.c && !x.claw && x.c.etatContrat !== 'Annulé') ? x.asp : 0; });
+  var vContracts = ptsSum(items, v.start, v.end, function (x) { return (x.c && !x.claw && x.c.etatContrat !== 'Annulé') ? x.asp : 0; });
+  var clawNeg = function (x) { return x.claw ? -x.asp : 0; };
+  var clawQ = ptsSum(items, q.start, q.end, clawNeg), clawV = ptsSum(items, v.start, v.end, clawNeg);
+  var clawList = items.filter(function (x) { return x.claw && x.d >= q.start && x.d <= q.end; }).sort(function (a, b) { return b.d - a.d; });
   var qMonths = [0, 1, 2].map(function (i) {
     var a = new Date(q.start.getFullYear(), q.start.getMonth() + i, 1), b = new Date(a.getFullYear(), a.getMonth() + 1, 0, 23, 59, 59);
     return { label: PTS_MOIS[a.getMonth()], asp: ptsSum(items, a, b) };
@@ -6949,7 +6957,7 @@ function ptsCompute(contracts, startFR) {
   var vMonths = [];
   for (var i = 0; i < 10; i++) {
     var a2 = new Date(v.start.getFullYear(), v.start.getMonth() + i, 1), b2 = new Date(a2.getFullYear(), a2.getMonth() + 1, 0, 23, 59, 59);
-    vMonths.push({ label: PTS_MOIS[a2.getMonth()], asp: ptsSum(items, a2, b2) });
+    vMonths.push({ label: PTS_MOIS[a2.getMonth()], asp: ptsSum(items, a2, b2, fV) });
   }
   var hist = [];
   for (var k = 0; k < 4; k++) {
@@ -6957,7 +6965,8 @@ function ptsCompute(contracts, startFR) {
     hist.push({ q: hq, asp: ptsSum(items, hq.start, hq.end) });
   }
   var qList = items.filter(function (x) { return x.d >= q.start && x.d <= q.end; }).sort(function (a, b) { return b.d - a.d; });
-  return { q: q, qAsp: qAsp, qSales: qSales, qSoho: qSoho, qMonths: qMonths, qList: qList, v: v, vAsp: vAsp, vMonths: vMonths, hist: hist, pqs: pqs, pqsDoneAt: ptsPqsDoneAt(contracts) };
+  return { q: q, qAsp: qAsp, qSales: qSales, qSoho: qSoho, qMonths: qMonths, qList: qList, v: v, vAsp: vAsp, vMonths: vMonths, hist: hist, pqs: pqs, pqsDoneAt: ptsPqsDoneAt(contracts),
+    qContracts: qContracts, vContracts: vContracts, clawQ: clawQ, clawV: clawV, clawList: clawList, showV: showV, vKey: vKey };
 }
 
 // Barre de progression avec repères (ex. 10 / 75 / 100 / 150)
@@ -6981,6 +6990,7 @@ function ptsRenderMine(r) {
   var wk = function (rest, days) { return days > 0 ? ptsFmt(rest / Math.max(1, days / 7)) : '—'; };
   // --- Trimestre : qualification + gifts selon le statut
   var gs = ptsGiftState(r.qAsp, niv), qTxt = [];
+  if (r.clawQ > 0) qTxt.push('<span style="color:#b91c1c;font-weight:700;">⚠️ Dont clawback −' + ptsFmt(r.clawQ) + ' ASP · net ' + ptsFmt(r.qAsp) + '</span>' + (r.clawList.length ? ' <span style="color:#6b7280;">(' + r.clawList.map(function (x) { return pcEsc(x.clawLabel || ''); }).join(', ') + ')</span>' : ''));
   if (r.qAsp >= PTS.QUALIF) qTxt.push('<span style="color:#16a34a;font-weight:700;">✅ Qualifié (' + PTS.QUALIF + ' ASP)</span>');
   else qTxt.push('<span style="color:' + (dq <= 30 ? '#dc2626' : '#b45309') + ';font-weight:700;">Qualification : encore ' + ptsFmt(PTS.QUALIF - r.qAsp) + ' ASP</span>');
   if (gs.reached) qTxt.push('<span style="color:#16a34a;font-weight:700;">🎁 Gift ' + gs.reached.name + ' atteint</span> <span style="color:#6b7280;">· ' + pcEsc(gs.reached.txt) + '</span>');
@@ -6995,7 +7005,6 @@ function ptsRenderMine(r) {
     + ptsBar(r.qAsp, maxQ, marks)
     + '<div style="font-size:12px;color:#374151;display:flex;flex-direction:column;gap:3px;">' + qTxt.map(function (t) { return '<div>' + t + '</div>'; }).join('') + '</div>'
     + '<div style="font-size:10px;color:#9ca3af;margin-top:6px;">Les compteurs du trimestre repartent à 0 chaque trimestre. Ton compteur ASP total (statut) ne se remet jamais à 0.</div>'
-    + (function () { var mv = Number((_pts.manualQ || {})[q.key]) || 0; return '<div style="font-size:12px;color:#374151;margin-top:8px;">✍️ ASP déjà faits (sans contrat importé) : <input type="number" min="0" step="0.5" value="' + (mv || '') + '" placeholder="0" onchange="ptsSaveManual(this.value)" style="width:70px;padding:3px 6px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;"> ' + (mv ? '<span style="color:#9ca3af;">dont ' + ptsFmt(mv) + ' ASP saisis à la main, ajoutés à tes contrats importés</span>' : '<span style="color:#9ca3af;">ajoutés à tes contrats importés (trimestre en cours)</span>') + '</div>'; })()
     // emplacements remplis par ptsRenderExtras (groupes Expert + recrutement)
     + '<div id="pm-pts-expert"></div><div id="pm-pts-recruit"></div>';
   // --- Voyage
@@ -7018,9 +7027,11 @@ function ptsRenderMine(r) {
         : '⏱ PQS : <b>' + r.pqs.daysLeft + ' j restants</b> pour gagner <b>+' + PTS.PQS_BONUS + ' points</b> (PQS réussi dans les ' + PTS.PQS_DAYS + ' jours)')
       + '</div>';
   }
+  // --- Déclarer mes ASP
+  h += ptsDeclHtml(r);
   // --- Détails
   var rows = r.qList.map(function (x) {
-    var nom = x.bonus ? '🎁 Bonus PQS' : (x.manual ? '✍️ ASP saisis à la main' : (x.c.nom || x.c.clientNom || x.c.client || 'Contrat'));
+    var nom = x.claw ? '⚠️ Clawback · ' + (x.clawLabel || '') : x.bonus ? '🎁 Bonus PQS' : (x.manual ? '✍️ ASP saisis à la main' : (x.c.nom || x.c.clientNom || x.c.client || 'Contrat'));
     return '<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #f0f0f0;padding:3px 0;"><span>' + pcEsc(x.d.toLocaleDateString('fr-BE')) + ' · ' + pcEsc(nom) + '</span><b>' + ptsFmt(x.asp) + '</b></div>';
   }).join('') || '<div style="color:#9ca3af;">Aucun contrat ce trimestre.</div>';
   var mon = function (arr) { return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px;">' + arr.map(function (m) { return '<span style="font-size:11px;background:#f9fafb;border:1px solid #eee;border-radius:6px;padding:2px 7px;">' + m.label + ' <b>' + ptsFmt(m.asp) + '</b></span>'; }).join('') + '</div>'; };
@@ -7157,15 +7168,125 @@ async function ptsSaveB2b(val) {
   catch (e) { console.log('B2B non enregistré:', e.message); }
 }
 
-async function ptsSaveManual(val) {
-  var u = window.pmCurrentUser, r = _pts.last; if (!u || !r) return;
-  var v = Math.max(0, Math.round((Number(String(val).replace(',', '.')) || 0) * 10) / 10);
-  _pts.manualQ = Object.assign({}, _pts.manualQ || {});
-  _pts.manualQ[r.q.key] = v;
-  try { await window.setDoc(window.doc(window.db, 'pointsSuivi', u.id), { consultantId: u.id, uplineId: u.uplineId || '', manualQ: _pts.manualQ }, { merge: true }); }
-  catch (e) { console.log('ASP manuels non enregistrés:', e.message); }
-  ptsRefresh(false);
+// ----- Déclarer mes ASP (Build 14.158) : totaux saisis à la main + clawback -----
+function ptsTodayISO() { return new Date().toISOString(); }
+function ptsParseNum(v) { var n = Number(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? NaN : Math.max(0, Math.round(n * 10) / 10); }
+function ptsUpdLabel(key) { var d = _pts.manualUpd && _pts.manualUpd[key]; if (!d) return ''; var x = new Date(d); return isNaN(x) ? '' : x.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit' }); }
+function ptsDeclRow(kind, title, val, uses, upd, extra) {
+  var open = _pts.edit === kind;
+  var h = '<div style="border:1px solid #f0f0f0;border-radius:10px;padding:8px 10px;margin-top:8px;">'
+    + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;"><div style="font-size:12px;font-weight:700;color:#1a1a1a;">' + title + '</div>'
+    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:15px;color:#f97316;">' + ptsFmt(val) + '</b> ASP</div></div>'
+    + '<div style="font-size:10px;color:#9ca3af;">Sert à : ' + uses + '</div>'
+    + (extra ? '<div style="font-size:11px;color:#6b7280;margin-top:2px;">' + extra + '</div>' : '')
+    + '<div style="font-size:10px;color:#9ca3af;margin-top:2px;">' + (upd ? 'mis à jour le ' + upd : 'pas encore déclaré') + '</div>';
+  if (open) {
+    h += '<div style="margin-top:6px;font-size:11px;color:#374151;">Entre ton total actuel (pas seulement les nouveaux ASP). Exemple : tu avais 50, tu en as fait 26 de plus : mets 76.'
+      + (kind !== 't' ? ' Entre-le avant clawback : le clawback se retranche tout seul.' : '') + '</div>'
+      + '<div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap;"><input id="pts-decl-in" type="number" min="0" step="0.5" value="' + (val || '') + '" placeholder="0" style="width:90px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;">'
+      + '<button onclick="ptsDeclSave(\'' + kind + '\')" style="background:#f97316;color:#fff;border:none;border-radius:7px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">Enregistrer</button>'
+      + '<button onclick="ptsDeclEdit(\'\')" style="background:#f3f4f6;color:#374151;border:none;border-radius:7px;padding:6px 12px;font-size:12px;cursor:pointer;">Annuler</button></div>';
+  } else {
+    h += '<a href="#" onclick="ptsDeclEdit(\'' + kind + '\');return false;" style="display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:#f97316;text-decoration:none;">✏️ Modifier</a>';
+  }
+  return h + '</div>';
 }
+function ptsDeclHtml(r) {
+  var q = r.q, qDecl = Number((_pts.manualQ || {})[q.key]) || 0, qm = q.start.getMonth(), since = '1er ' + ['janvier', 'avril', 'juillet', 'octobre'][Math.floor(qm / 3)];
+  var u = window.pmCurrentUser, tot = (u && typeof pmGetTotalASP === 'function') ? pmGetTotalASP(u.agent) : 0;
+  var h = '<div style="' + PTS_SEC + '"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">✍️ Déclarer mes ASP</div>'
+    + '<div style="font-size:11px;color:#6b7280;margin-top:2px;">Pour les ASP qui ne sont pas dans tes contrats importés. Tu mets à jour quand tu veux : tu entres toujours ton total actuel, jamais un ajout.</div>';
+  h += ptsDeclRow('q', 'ASP du trimestre en cours <span style="font-weight:400;color:#9ca3af;">(depuis le ' + since + ')</span>', qDecl, 'ton trimestre, tes gifts, tes groupes Expert et « Mon équipe »', ptsUpdLabel('q:' + q.key),
+    r.qContracts > 0 ? '+ ' + ptsFmt(r.qContracts) + ' ASP de contrats importés (ajoutés automatiquement)' : '');
+  if (r.showV) {
+    var vDecl = (_pts.manualV || {})[r.vKey], vHas = vDecl !== undefined && vDecl !== null && vDecl !== '';
+    h += ptsDeclRow('v', 'ASP depuis le 1er novembre <span style="font-weight:400;color:#9ca3af;">(voyage)</span>', vHas ? Number(vDecl) || 0 : qDecl, 'ton voyage (le voyage compte à partir du 1er novembre)', ptsUpdLabel('v:' + r.vKey),
+      (vHas ? '' : 'Pas encore déclaré : on utilise ton nombre du trimestre. ') + (r.vContracts > 0 ? '+ ' + ptsFmt(r.vContracts) + ' ASP de contrats importés' : ''));
+  }
+  h += ptsDeclRow('t', 'ASP total <span style="font-weight:400;color:#9ca3af;">(tous temps, comme sur My Smart SN)</span>', tot, 'ton statut (SC / EC / PC) et le simulateur commercial', ptsUpdLabel('t'),
+    'Tes contrats importés sont déjà inclus, ne les ajoute pas.');
+  // Clawback
+  var claws = (_pts.claws || []).filter(function (c) { return true; }).slice().sort(function (a, b) { return new Date(b.d) - new Date(a.d); });
+  var cOpen = _pts.edit === 'c';
+  h += '<div style="border:1px solid #fecaca;background:#fffafa;border-radius:10px;padding:8px 10px;margin-top:8px;">'
+    + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;"><div style="font-size:12px;font-weight:700;color:#b91c1c;">⚠️ Clawback <span style="font-weight:400;color:#9ca3af;">(ASP retirés)</span></div>'
+    + '<div style="font-size:12px;color:#6b7280;">ce trimestre : <b style="color:#b91c1c;">−' + ptsFmt(r.clawQ) + '</b></div></div>'
+    + '<div style="font-size:10px;color:#9ca3af;">Uniquement pour un contrat qui avait été ACTIVÉ puis annulé (un contrat annulé avant activation ne donne aucun point, donc rien à retirer). Si tu encodes tes contrats, c\'est automatique. Retiré de ton trimestre, de ton voyage et de ton total.</div>';
+  if (r.clawList.length) h += '<div style="font-size:11px;color:#374151;margin-top:4px;">' + r.clawList.map(function (x) { return '• ' + x.d.toLocaleDateString('fr-BE') + ' · ' + pcEsc(x.clawLabel || '') + ' : <b>−' + ptsFmt(-x.asp) + '</b>' + (x.manualClaw ? ' <a href="#" onclick="ptsClawDel(\'' + pcEsc(String(x.clawId)) + '\');return false;" style="color:#9ca3af;text-decoration:none;">✕</a>' : ' <span style="color:#9ca3af;">(auto)</span>'); }).join('<br>') + '</div>';
+  if (cOpen) {
+    h += '<div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap;"><input id="pts-claw-asp" type="number" min="0" step="0.5" placeholder="ASP" style="width:80px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;">'
+      + '<input id="pts-claw-note" type="text" placeholder="Client / note (facultatif)" style="flex:1;min-width:120px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;">'
+      + '<button onclick="ptsClawAdd()" style="background:#b91c1c;color:#fff;border:none;border-radius:7px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">Ajouter</button>'
+      + '<button onclick="ptsDeclEdit(\'\')" style="background:#f3f4f6;color:#374151;border:none;border-radius:7px;padding:6px 12px;font-size:12px;cursor:pointer;">Annuler</button></div>';
+  } else {
+    h += '<a href="#" onclick="ptsDeclEdit(\'c\');return false;" style="display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:#b91c1c;text-decoration:none;">➕ Ajouter un clawback</a>';
+  }
+  return h + '</div></div>';
+}
+window.ptsDeclEdit = function (k) { _pts.edit = k || ''; if (_pts.last) ptsRenderMine(_pts.last); var i = document.getElementById(k === 'c' ? 'pts-claw-asp' : 'pts-decl-in'); if (i) i.focus(); };
+async function ptsPersist(patch) {
+  var u = window.pmCurrentUser; if (!u) return false;
+  try { await window.setDoc(window.doc(window.db, 'pointsSuivi', u.id), Object.assign({ consultantId: u.id, uplineId: u.uplineId || '' }, patch), { merge: true }); return true; }
+  catch (e) { alert('Enregistrement impossible : ' + e.message); return false; }
+}
+// ASP total (statut) : même logique que l'ancien champ du profil (aspDeclare = total − base)
+async function ptsSetTotal(newTotal) {
+  var u = window.pmCurrentUser, ref = window.doc(window.db, 'consultants', u.id);
+  var snap = await window.getDoc(ref), c0 = snap.exists() ? snap.data() : {};
+  var cur = pmGetTotalASP(u.agent), base = cur - (Number(c0.aspDeclare) || 0);
+  var decl = Math.round((newTotal - base) * 100) / 100;
+  await window.updateDoc(ref, { aspDeclare: decl, aspDeclareDate: new Date().toISOString().slice(0, 10) });
+  await refreshAgentProfiles();
+  _pts.manualUpd = Object.assign({}, _pts.manualUpd || {}, { t: ptsTodayISO() });
+  await ptsPersist({ manualUpd: _pts.manualUpd });
+}
+window.ptsDeclSave = async function (kind) {
+  var u = window.pmCurrentUser, r = _pts.last, inp = document.getElementById('pts-decl-in'); if (!u || !r || !inp) return;
+  var nv = ptsParseNum(inp.value); if (isNaN(nv)) { alert('Entre un nombre.'); return; }
+  var old = kind === 'q' ? (Number((_pts.manualQ || {})[r.q.key]) || 0)
+    : kind === 'v' ? (function () { var x = (_pts.manualV || {})[r.vKey]; return (x === undefined || x === null || x === '') ? (Number((_pts.manualQ || {})[r.q.key]) || 0) : Number(x) || 0; })()
+    : pmGetTotalASP(u.agent);
+  var msg = 'Tu passes de ' + ptsFmt(old) + ' à ' + ptsFmt(nv) + ' ASP.';
+  if (nv < old) msg += '\n\n⚠️ Ce nombre est plus petit qu\'avant. Est-ce voulu ?';
+  var ca = kind === 'q' ? r.qContracts : (kind === 'v' ? r.vContracts : 0);
+  if (ca > 0) msg += '\n\nTu as déjà ' + ptsFmt(ca) + ' ASP de contrats importés' + (kind === 'q' ? ' ce trimestre' : ' sur le voyage') + '. S\'ils sont déjà dans ce nombre, retire-les d\'abord, sinon ils seront comptés deux fois.';
+  if (!confirm(msg + '\n\nOK = enregistrer\nAnnuler = corriger')) return;
+  var now = ptsTodayISO();
+  if (kind === 'q') {
+    _pts.manualQ = Object.assign({}, _pts.manualQ || {}); _pts.manualQ[r.q.key] = nv;
+    _pts.manualUpd = Object.assign({}, _pts.manualUpd || {}); _pts.manualUpd['q:' + r.q.key] = now;
+    if (!(await ptsPersist({ manualQ: _pts.manualQ, manualUpd: _pts.manualUpd }))) return;
+  } else if (kind === 'v') {
+    _pts.manualV = Object.assign({}, _pts.manualV || {}); _pts.manualV[r.vKey] = nv;
+    _pts.manualUpd = Object.assign({}, _pts.manualUpd || {}); _pts.manualUpd['v:' + r.vKey] = now;
+    if (!(await ptsPersist({ manualV: _pts.manualV, manualUpd: _pts.manualUpd }))) return;
+  } else {
+    try { await ptsSetTotal(nv); } catch (e) { alert('Enregistrement impossible : ' + e.message); return; }
+  }
+  _pts.edit = '';
+  pcToast('✅ ASP mis à jour : ' + ptsFmt(nv));
+  if (kind === 't' && typeof renderDashboard === 'function') renderDashboard(); else ptsRefresh(false);
+};
+window.ptsClawAdd = async function () {
+  var u = window.pmCurrentUser, r = _pts.last, a = ptsParseNum((document.getElementById('pts-claw-asp') || {}).value), note = String((document.getElementById('pts-claw-note') || {}).value || '').trim();
+  if (!u || !r) return; if (isNaN(a) || a <= 0) { alert('Entre le nombre d\'ASP retirés.'); return; }
+  var tot = pmGetTotalASP(u.agent);
+  if (!confirm('Clawback de −' + ptsFmt(a) + ' ASP' + (note ? ' (' + note + ')' : '') + '.\n\nIl est retiré de ton trimestre, de ton voyage et de ton total (' + ptsFmt(tot) + ' → ' + ptsFmt(Math.max(0, tot - a)) + ').\n\nCe contrat avait-il bien été activé avant d\'être annulé ?\n\nOK = enregistrer\nAnnuler = ne rien faire')) return;
+  _pts.claws = (_pts.claws || []).concat([{ id: 'c' + Date.now(), d: ptsTodayISO(), asp: a, note: note }]);
+  if (!(await ptsPersist({ claws: _pts.claws }))) return;
+  try { await ptsSetTotal(Math.max(0, tot - a)); } catch (e) { console.log('Total non ajusté:', e.message); }
+  _pts.edit = ''; pcToast('✅ Clawback enregistré : −' + ptsFmt(a));
+  if (typeof renderDashboard === 'function') renderDashboard(); else ptsRefresh(false);
+};
+window.ptsClawDel = async function (id) {
+  var u = window.pmCurrentUser, c = (_pts.claws || []).filter(function (x) { return String(x.id) === String(id); })[0]; if (!u || !c) return;
+  if (!confirm('Supprimer ce clawback de −' + ptsFmt(c.asp) + ' ASP ?\n\nLes ASP sont remis dans ton trimestre, ton voyage et ton total.')) return;
+  _pts.claws = (_pts.claws || []).filter(function (x) { return String(x.id) !== String(id); });
+  if (!(await ptsPersist({ claws: _pts.claws }))) return;
+  try { await ptsSetTotal(pmGetTotalASP(u.agent) + (Number(c.asp) || 0)); } catch (e) { console.log('Total non ajusté:', e.message); }
+  if (typeof renderDashboard === 'function') renderDashboard(); else ptsRefresh(false);
+};
+
 // Résumé « totaux seulement » lu par le sponsor (aucun contrat, aucun client)
 async function ptsSyncSummary(r) {
   var u = window.pmCurrentUser; if (!u || !window.setDoc || !window.doc) return;
@@ -7178,7 +7299,8 @@ async function ptsSyncSummary(r) {
     vAsp: r.vAsp, vEnd: r.v.end.toISOString(), vClosed: !!r.v.closed,
     pqsActive: !!(r.pqs && r.pqs.visible && !r.pqs.done), pqsDone: !!(r.pqs && r.pqs.visible && r.pqs.done),
     pqsDeadline: (r.pqs && r.pqs.visible) ? r.pqs.deadline.toISOString() : '',
-    pqsDoneAt: r.pqsDoneAt ? r.pqsDoneAt.toISOString() : ''
+    pqsDoneAt: r.pqsDoneAt ? r.pqsDoneAt.toISOString() : '',
+    clawQ: r.clawQ || 0, declQ: Number((_pts.manualQ || {})[r.q.key]) || 0, declMaj: (_pts.manualUpd || {})['q:' + r.q.key] || ''
   };
   var sig = JSON.stringify(data) + '|' + new Date().toISOString().slice(0, 10);
   if (_pts.sync === sig) return;
@@ -7192,7 +7314,7 @@ async function ptsLoadB2b(u) {
   _pts.b2bLoaded = true;
   try {
     var s = await window.getDoc(window.doc(window.db, 'pointsSuivi', u.id));
-    if (s && s.exists && s.exists()) { var d = s.data(); if (d.b2bQKey) _pts.b2b = { qKey: d.b2bQKey, asp: Number(d.b2bAsp) || 0 }; if (d.manualQ && typeof d.manualQ === 'object') _pts.manualQ = d.manualQ; }
+    if (s && s.exists && s.exists()) { var d = s.data(); if (d.b2bQKey) _pts.b2b = { qKey: d.b2bQKey, asp: Number(d.b2bAsp) || 0 }; if (d.manualQ && typeof d.manualQ === 'object') _pts.manualQ = d.manualQ; if (d.manualV && typeof d.manualV === 'object') _pts.manualV = d.manualV; if (Array.isArray(d.claws)) _pts.claws = d.claws; if (d.manualUpd && typeof d.manualUpd === 'object') _pts.manualUpd = d.manualUpd; }
   } catch (e) { console.log('B2B illisible:', e.message); }
 }
 
@@ -7250,9 +7372,9 @@ function ptsTeamRender(members, byId) {
       + (x.r
         ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;font-size:11px;color:#6b7280;">'
           + '<div>Trimestre : <b style="color:' + qCol + ';">' + ptsFmt(x.q) + '</b> / ' + maxQ + (gs.reached ? ' <span style="color:#16a34a;">🎁 ' + gs.reached.name + '</span>' : ' <span style="color:#9ca3af;">(qualif. ' + PTS.QUALIF + ')</span>') + mini(x.q, maxQ, [PTS.QUALIF].concat(tiers.map(function (t) { return t.v; })), qCol) + '</div>'
-          + '<div>Voyage : <b style="color:#f97316;">' + ptsFmt(x.v) + '</b> / ' + PTS.VOY2 + ' <span style="color:#9ca3af;">(450 · 850)</span>' + mini(x.v, PTS.VOY2, [PTS.VOY1], '#f97316') + '</div></div>'
+          + '<div>Voyage : <b style="color:#f97316;">' + ptsFmt(x.v) + '</b> / ' + PTS.VOY2 + ' <span style="color:#9ca3af;">(' + PTS.VOY1 + ' · ' + PTS.VOY2 + ')</span>' + mini(x.v, PTS.VOY2, [PTS.VOY1], '#f97316') + '</div></div>'
           + (pqsLine ? '<div style="font-size:11px;margin-top:5px;">' + pqsLine + '</div>' : '')
-          + '<div style="font-size:10px;color:#9ca3af;margin-top:4px;">' + (x.stale ? 'Données du ' + pcEsc(x.r.qLabel || 'trimestre précédent') + ' — pas ouvert l\'app ce trimestre · ' : '') + (upd ? 'mis à jour le ' + upd : '') + '</div>'
+          + '<div style="font-size:10px;color:#9ca3af;margin-top:4px;">' + (!x.stale && x.r.declQ > 0 ? '✍️ ' + ptsFmt(x.r.declQ) + ' ASP déclarés à la main' + (x.r.declMaj ? ' (le ' + new Date(x.r.declMaj).toLocaleDateString('fr-BE') + ')' : '') + ' · ' : '') + (!x.stale && x.r.clawQ > 0 ? '⚠️ clawback −' + ptsFmt(x.r.clawQ) + ' · ' : '') + (x.stale ? 'Données du ' + pcEsc(x.r.qLabel || 'trimestre précédent') + ' — pas ouvert l\'app ce trimestre · ' : '') + (upd ? 'mis à jour le ' + upd : '') + '</div>'
         : (pqsLine ? '<div style="font-size:11px;margin-top:5px;">' + pqsLine + '</div>' : '') + '<div style="font-size:11px;color:#9ca3af;margin-top:4px;">Pas encore de données : il apparaîtra dès qu\'il aura ouvert l\'app.</div>')
       + '</div>';
   }).join('');
@@ -13288,7 +13410,10 @@ window.ctrSaveContract = async function () {
   try {
     var refId;
     if (editingId) {
+      var curC = (window._ctrAllContracts || []).find(function (x) { return x.docId === editingId; });
+      if (curC && curC.etatContrat !== data.etatContrat) Object.assign(data, ctrClawbackPatch(curC, data.etatContrat, data.aspTotal));
       await window.updateDoc(window.doc(window.db, 'contrats', editingId), data);
+      if (typeof _pts !== 'undefined') _pts.at = 0;
       refId = editingId;
       pcToast('✅ Contrat mis à jour (' + data.aspTotal + ' ASP · ' + data.eurTotal.toFixed(2) + ' €)');
     } else {
@@ -13485,7 +13610,7 @@ window.ctrBulkActivateSelected = async function () {
   if (!confirm('Passer ' + ids.length + ' contrat(s) sélectionné(s) en statut "Activé" ?')) return;
   var done = 0;
   for (var i = 0; i < ids.length; i++) {
-    try { await window.updateDoc(window.doc(window.db, 'contrats', ids[i]), { etatContrat: 'Activé' }); done++; }
+    try { await window.updateDoc(window.doc(window.db, 'contrats', ids[i]), { etatContrat: 'Activé', clawback: null }); done++; }
     catch (err) { console.log('Activation en masse - échec sur', ids[i], err.message); }
   }
   pcToast('✅ ' + done + '/' + ids.length + ' contrat(s) activé(s).');
@@ -13510,10 +13635,25 @@ window.ctrViewContract = function (docId) {
   );
 };
 
+// Clawback (Build 14.158) : seulement si le contrat avait été ACTIVÉ puis annulé
+function ctrClawbackPatch(old, newEtat, newAsp) {
+  if (!old) return {};
+  var was = old.etatContrat, asp = Number(newAsp != null ? newAsp : old.aspTotal) || 0;
+  if (newEtat !== 'Annulé') return old.clawback ? { clawback: null } : {};
+  if (was === 'Annulé' || old.ancien || asp <= 0) return {};
+  var ok = was === 'Activé';
+  if (!ok && (was === 'Encodé' || was === 'En attente')) {
+    ok = confirm('Contrat « ' + (old.nom || '?') + ' » annulé.\n\nAvait-il déjà été ACTIVÉ chez Smart ?\n\nOK = oui : clawback de −' + asp + ' ASP\nAnnuler = non : ses points sont simplement retirés (pas de clawback)');
+  }
+  return ok ? { clawback: { asp: asp, date: new Date().toISOString(), from: was, auto: true } } : {};
+}
 window.ctrChangeStatus = async function (docId, newStatus) {
   try {
-    await window.updateDoc(window.doc(window.db, 'contrats', docId), { etatContrat: newStatus });
-    pcToast('Statut mis à jour : ' + newStatus);
+    var cur = (window._ctrAllContracts || []).find(function (x) { return x.docId === docId; });
+    var upd = Object.assign({ etatContrat: newStatus }, ctrClawbackPatch(cur, newStatus));
+    await window.updateDoc(window.doc(window.db, 'contrats', docId), upd);
+    if (typeof _pts !== 'undefined') _pts.at = 0;
+    pcToast('Statut mis à jour : ' + newStatus + (upd.clawback ? ' · clawback −' + upd.clawback.asp + ' ASP' : ''));
     ctrRenderHistory();
     await window.ctrRefreshAspTotal();
   } catch (err) { alert('Erreur: ' + err.message); }
