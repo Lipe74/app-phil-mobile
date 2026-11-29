@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "14.158 - Déclarer mes ASP et clawback";
+  scope.APP_VERSION = "14.159 - Points, évolution et équipe";
 })();

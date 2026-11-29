@@ -2033,16 +2033,16 @@ STATUT: independant
               <div style="font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;">BIENVENUE</div>
               <div id="pm-dashboard-info"></div>
             </div>
-            <!-- Carte Progression -->
-            <div style="border:1px solid #f0f0f0;border-radius:12px;background:#fff;padding:16px;margin-bottom:10px;">
-              <div style="font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;">PROGRESSION</div>
+            <!-- Mes points (Build 14.145) -->
+            <div id="pm-points-card" style="display:none;border:1px solid #fed7aa;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
+            <!-- Mon évolution (Build 14.159) : services + réseau (MLM) — remplace l'ancienne carte Progression -->
+            <div id="pm-evol-card" style="border:1px solid #c7d2fe;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;">
+              <div style="font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;">MON ÉVOLUTION</div>
               <div class="pm-niv-bar" id="pm-accueil-niv-bar"></div>
               <div id="pm-accueil-niv-info" style="font-size:11px;color:#6b7280;text-align:center;margin-top:6px;"></div>
             </div>
-            <!-- Mes points (Build 14.145) -->
-            <div id="pm-points-card" style="display:none;border:1px solid #f0f0f0;border-radius:12px;background:#fff;padding:16px;margin-bottom:10px;"></div>
-            <!-- Mon équipe : points des consultants parrainés (sponsors) -->
-            <div id="pm-team-card" style="display:none;border:1px solid #f0f0f0;border-radius:12px;background:#fff;padding:16px;margin-bottom:10px;"></div>
+            <!-- Mon équipe (Build 14.159) : chiffres déclarés + filleuls qui ont l'app -->
+            <div id="pm-team-card" style="display:none;border:1px solid #99f6e4;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
             <!-- Métriques -->
             <div id="pm-accueil-metrics" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;"></div>
             <!-- Mes rémunérations (Build 14.146) — alimenté par les notes de rémunération MySmart importées par le consultant -->
@@ -2250,8 +2250,7 @@ function pmExpirationMsg(info) {
     return `⚠️ Votre accès expire dans ${j0} jour(s)` + (info.expirationDate ? ` (le ${new Date(info.expirationDate).toLocaleDateString('fr-BE')})` : '') + '. Contactez Philippe pour la suite.';
   }
   if (info.expired) {
-    if (t === 'test2j')   return "⏱️ Votre période d'essai est terminée. Merci de procéder au paiement afin de prolonger votre utilisation.";
-    if (t === 'newbc30')  return "⏱️ Votre période d'essai de 30 jours est terminée. Merci de procéder au paiement afin de prolonger votre utilisation.";
+    if (t === 'test2j' || t === 'newbc30' || info.isTestAccount) return "⏱️ Votre période d'essai est terminée. Contactez Philippe pour la suite.";
     return "🔒 Votre accès a expiré. Renouvelez-le ci-dessous pour retrouver l'accès à l'application.";
   }
   // Bannière avertissement (pas encore expiré)
@@ -2294,7 +2293,7 @@ function showExpirationBanner(info) {
     banner.appendChild(b);
   };
   if (window.ACCES_PUBLIC_ACTIF) {
-    if (!isPaid) mkBtn('🛒 Commander (' + payMoney(PAY.purchase.tvac) + ' TVAC)', 'upgrade');
+    if (!isPaid && !(info.expired && c && c.isTest)) mkBtn('🛒 Commander (' + payMoney(PAY.purchase.tvac) + ' TVAC)', 'upgrade');
     else mkBtn('🔄 Renouveler (' + payMoney(PAY.renewal.tvac) + ' TVAC)', 'renewal');
   }
 
@@ -3605,8 +3604,7 @@ async function usgInit() {
   if (!pmCurrentUser) return;
   const d = await pmOwnDoc();
   pmAccentFromDoc(d);
-  const isTest = !!d.isTestAccount || ['test2j', 'newbc30'].indexOf(d.accountType) !== -1;
-  usgActive = !isTest;
+  usgActive = true; // Build 14.159 : les comptes de test sont suivis aussi (stats admin)
   if (!usgActive) return;
   let seen = false;
   try { seen = sessionStorage.getItem('pmVisitLogged') === pmCurrentUser.id; sessionStorage.setItem('pmVisitLogged', pmCurrentUser.id); } catch (e) {}
@@ -6829,14 +6827,28 @@ var PTS_GIFTS = {
     { v: 500, name: 'Diamond',  txt: 'Cash bonus 3500 €' }
   ]
 };
-// Groupes Expert : montants en euros à compléter (memberEur / masterEur) dès qu'ils sont connus
+// Groupes Expert : avantages (Smartplan 01/10/2026). Les groupes se gagnent un trimestre et s'appliquent le trimestre suivant.
 var PTS_EXPERT = [
-  { id: 'sales',   icon: '🛍️', name: 'Sales Expert',   unit: 'ASP', sub: 'Tes ASP personnels (résidentiel + SoHo)', memberEur: null, masterEur: null },
-  { id: 'soho',    icon: '🏢', name: 'SoHo Expert',    unit: 'ASP', sub: 'Tes ASP SoHo et B2B (le B2B compte après 75 ASP SoHo)', memberEur: null, masterEur: null },
-  { id: 'network', icon: '🌐', name: 'Network Expert', unit: 'PTS', sub: 'Les PTS de ton équipe, niveaux 1 à 7', memberEur: null, masterEur: null }
+  { id: 'sales',   icon: '🛍️', name: 'Sales Expert',   unit: 'ASP', sub: 'Tes ASP personnels (résidentiel + SoHo)', memberAdv: '+15 % sur tes Mobile Voice / EAN', masterAdv: '+30 % sur tes Mobile Voice / EAN',
+    help: 'Tes ASP personnels du trimestre. Member à 75, Master à 150. L\'avantage s\'applique au trimestre suivant, sur tes cartes Orange Mobile Voice (sauf Child et Small) et ton énergie.' },
+  { id: 'soho',    icon: '🏢', name: 'SoHo Expert',    unit: 'ASP', sub: 'Tes ASP SoHo et B2B (le B2B compte après 75 ASP SoHo)', memberAdv: '+5 € par SoHo Mobile Voice / EAN', masterAdv: '+5 € par SoHo Mobile Voice / EAN et +5 € par B2B Lead activé',
+    help: 'Seulement tes ASP SoHo. Le B2B compte une fois tes 75 ASP SoHo atteints. Les avantages s\'ajoutent à ceux du Sales Expert.' },
+  { id: 'network', icon: '🌐', name: 'Network Expert', unit: 'PTS', sub: 'Les points réseau du trimestre (PQS et promotions de ton équipe)', memberAdv: '+150 € par PQS (niveaux 2 à 7)', masterAdv: '+150 € par PQS (niveaux 2 à 7), +250 € par SC en MLM (niveaux 1 à 7) et +25 % du montant total en € (upfront)',
+    help: 'Les points de ton équipe : un filleul de niveau 1 à 7 réussit son PQS ou est promu. Member à 75, Master à 150. Tu déclares le chiffre vu sur My Smart SN.' }
 ];
+// Éligibilité MLM (Smartplan 3.1) : directs actifs, consultants d'équipe actifs, ASP d'équipe → niveaux d'Upline payés + Infinity Bonus max
+var PTS_MLM = [
+  { code: 'BC',  fr: 0,  co: 0,   asp: 0,     lvl: 2, ib: 0 },
+  { code: 'SC',  fr: 3,  co: 5,   asp: 70,    lvl: 3, ib: 50 },
+  { code: 'EC',  fr: 6,  co: 15,  asp: 200,   lvl: 4, ib: 100 },
+  { code: 'PC',  fr: 8,  co: 30,  asp: 600,   lvl: 7, ib: 150 },
+  { code: 'MC',  fr: 10, co: 60,  asp: 2500,  lvl: 7, ib: 200 },
+  { code: 'NMC', fr: 11, co: 100, asp: 10000, lvl: 7, ib: 250 },
+  { code: 'PMC', fr: 12, co: 200, asp: 25000, lvl: 7, ib: 300 }
+];
+var PTS_C = { pts: '#f97316', evol: '#6366f1', team: '#0d9488' };
 var PTS_MOIS = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
-var _pts = { contracts: null, at: 0, last: null, teamAt: 0, teamData: null, sync: '', b2b: null, b2bLoaded: false, manualQ: {}, manualV: {}, claws: [], manualUpd: {}, edit: '' };
+var _pts = { contracts: null, at: 0, last: null, teamAt: 0, teamData: null, sync: '', b2b: null, b2bLoaded: false, manualQ: {}, manualV: {}, claws: [], manualUpd: {}, net: {}, teamQ: {}, teamListHtml: '', edit: '' };
 
 function ptsDate(c) {
   var d = new Date(c.dateContrat || c.date);
@@ -6965,8 +6977,22 @@ function ptsCompute(contracts, startFR) {
     hist.push({ q: hq, asp: ptsSum(items, hq.start, hq.end) });
   }
   var qList = items.filter(function (x) { return x.d >= q.start && x.d <= q.end; }).sort(function (a, b) { return b.d - a.d; });
-  return { q: q, qAsp: qAsp, qSales: qSales, qSoho: qSoho, qMonths: qMonths, qList: qList, v: v, vAsp: vAsp, vMonths: vMonths, hist: hist, pqs: pqs, pqsDoneAt: ptsPqsDoneAt(contracts),
-    qContracts: qContracts, vContracts: vContracts, clawQ: clawQ, clawV: clawV, clawList: clawList, showV: showV, vKey: vKey };
+  // Points réseau déclarés (PQS et promotions d'équipe, vus sur My Smart SN) : s'ajoutent aux ASP pour les gifts
+  var tq = (_pts.teamQ || {})[q.key] || {}, netPts = Number(tq.pts) || 0, pqsDoneAt = ptsPqsDoneAt(contracts);
+  // Qualification : 10 ASP personnels, ou 1 PQS, ou 1 QS1 (filleul direct qui réussit son PQS) dans le trimestre
+  var qual = { asp: qSales >= PTS.QUALIF, pqs: ptsInQ(pqsDoneAt, q), qs1: (Number(tq.pqs) || 0) >= 1 };
+  qual.ok = qual.asp || qual.pqs || qual.qs1;
+  // Amnistie : les 3 premiers trimestres (à partir du trimestre de la date d'entrée), statut « Active » sans condition
+  var act = null;
+  if (st) { var dq = (now.getFullYear() * 4 + Math.floor(now.getMonth() / 3)) - (st.getFullYear() * 4 + Math.floor(st.getMonth() / 3)); act = { d: dq, nextAuto: dq + 1 <= 2 }; }
+  // Contrats activés depuis moins de 6 mois : clawback possible (75 % de la rémunération reprise)
+  var watch = contracts.filter(function (c) { return !c.ancien && c.etatContrat === 'Activé' && ptsDate(c); }).map(function (c) {
+    var d0 = ptsDate(c), lim = new Date(d0.getFullYear(), d0.getMonth() + 6, d0.getDate());
+    return { c: c, lim: lim, risk: Math.round((Number(c.eurTotal) || 0) * 0.75 * 100) / 100 };
+  }).filter(function (x) { return x.lim > now; }).sort(function (a, b) { return a.lim - b.lim; });
+  return { q: q, qAsp: qAsp, qSales: qSales, qSoho: qSoho, qMonths: qMonths, qList: qList, v: v, vAsp: vAsp, vMonths: vMonths, hist: hist, pqs: pqs, pqsDoneAt: pqsDoneAt,
+    qContracts: qContracts, vContracts: vContracts, clawQ: clawQ, clawV: clawV, clawList: clawList, showV: showV, vKey: vKey,
+    netPts: netPts, qPts: Math.round((qAsp + netPts) * 10) / 10, qual: qual, act: act, watch: watch, decl: { rec: Number(tq.rec) || 0, pqs: Number(tq.pqs) || 0, pts: netPts } };
 }
 
 // Barre de progression avec repères (ex. 10 / 75 / 100 / 150)
@@ -6984,29 +7010,62 @@ function ptsBar(val, max, marks) {
 var PTS_LBL = 'font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;';
 var PTS_SEC = 'border-top:1px solid #f3f4f6;margin-top:14px;padding-top:12px;';
 
+// ----- Habillage commun (Build 14.159) : un bandeau de couleur par bloc, des encadrés d'aide -----
+function ptsCardStyle(el, color, bg) {
+  el.style.borderTop = '4px solid ' + color;
+  el.style.background = 'linear-gradient(180deg,' + bg + ' 0,#fff 110px)';
+  el.style.boxShadow = '0 2px 12px rgba(0,0,0,.05)';
+}
+function ptsTitle(icon, title, sub, color) {
+  return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;"><span style="background:' + color + ';color:#fff;border-radius:11px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">' + icon + '</span>'
+    + '<div><div style="font-size:16px;font-weight:800;color:#111827;line-height:1.2;">' + title + '</div><div style="font-size:11px;color:#6b7280;">' + sub + '</div></div></div>';
+}
+function ptsHelp(txt, color) {
+  var c = color || '#f59e0b', bg = color === PTS_C.evol ? '#eef2ff' : (color === PTS_C.team ? '#f0fdfa' : '#fffbeb'), fg = color === PTS_C.evol ? '#3730a3' : (color === PTS_C.team ? '#115e59' : '#78350f');
+  return '<div style="background:' + bg + ';border-left:3px solid ' + c + ';border-radius:8px;padding:6px 10px;font-size:11px;line-height:1.45;color:' + fg + ';margin-top:7px;">ℹ️ ' + txt + '</div>';
+}
+function ptsChip(txt, bg, fg) { return '<span style="display:inline-block;background:' + bg + ';color:' + fg + ';border-radius:99px;padding:2px 10px;font-size:11px;font-weight:700;">' + txt + '</span>'; }
+// Marches de statut (BC → PMC) en pastilles : tiers [{code, pts}], val = valeur, color = couleur du palier actuel
+function ptsStepper(tiers, val, color, nosub) {
+  var cur = null; tiers.forEach(function (t) { if (val >= t.pts) cur = t; });
+  return '<div style="display:flex;gap:4px;margin:10px 0 8px;">' + tiers.map(function (t) {
+    var done = val >= t.pts, isCur = cur && cur.code === t.code;
+    var st = isCur ? 'background:' + color + ';color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.18);' : (done ? 'background:#e0e7ff;color:#3730a3;' : 'background:#f3f4f6;color:#9ca3af;');
+    return '<div style="flex:1;text-align:center;border-radius:10px;padding:6px 0;font-size:12px;font-weight:800;' + st + '">' + t.code + (nosub ? '' : '<div style="font-size:9px;font-weight:600;opacity:.8;">' + (t.pts > 0 ? t.pts : '') + '</div>') + '</div>';
+  }).join('') + '</div>';
+}
+function ptsMini(val, max, color) {
+  return '<div style="height:7px;background:#eef0f4;border-radius:99px;overflow:hidden;"><div style="height:100%;width:' + Math.min(100, Math.max(0, max ? val / max * 100 : 0)) + '%;background:' + color + ';border-radius:99px;"></div></div>';
+}
+
 function ptsRenderMine(r) {
   var el = document.getElementById('pm-points-card'); if (!el) return;
   var q = r.q, v = r.v, dq = ptsDaysLeft(q.end), dv = ptsDaysLeft(v.end), niv = ptsNiv();
   var wk = function (rest, days) { return days > 0 ? ptsFmt(rest / Math.max(1, days / 7)) : '—'; };
-  // --- Trimestre : qualification + gifts selon le statut
-  var gs = ptsGiftState(r.qAsp, niv), qTxt = [];
+  // --- Trimestre : qualification + gifts selon le statut (points gift = ASP + points réseau déclarés)
+  var gs = ptsGiftState(r.qPts, niv), qTxt = [];
   if (r.clawQ > 0) qTxt.push('<span style="color:#b91c1c;font-weight:700;">⚠️ Dont clawback −' + ptsFmt(r.clawQ) + ' ASP · net ' + ptsFmt(r.qAsp) + '</span>' + (r.clawList.length ? ' <span style="color:#6b7280;">(' + r.clawList.map(function (x) { return pcEsc(x.clawLabel || ''); }).join(', ') + ')</span>' : ''));
-  if (r.qAsp >= PTS.QUALIF) qTxt.push('<span style="color:#16a34a;font-weight:700;">✅ Qualifié (' + PTS.QUALIF + ' ASP)</span>');
-  else qTxt.push('<span style="color:' + (dq <= 30 ? '#dc2626' : '#b45309') + ';font-weight:700;">Qualification : encore ' + ptsFmt(PTS.QUALIF - r.qAsp) + ' ASP</span>');
+  if (r.qual.ok) qTxt.push('<span style="color:#16a34a;font-weight:700;">✅ Qualifié ' + (r.qual.asp ? '(' + PTS.QUALIF + ' ASP)' : (r.qual.pqs ? '(PQS réussi)' : '(QS1 obtenu)')) + '</span>');
+  else qTxt.push('<span style="color:' + (dq <= 30 ? '#dc2626' : '#b45309') + ';font-weight:700;">Qualification : encore ' + ptsFmt(Math.max(0, PTS.QUALIF - r.qSales)) + ' ASP</span> <span style="color:#6b7280;">(ou un PQS, ou un QS1 dans ton équipe)</span>');
+  if (r.act) {
+    if (r.act.nextAuto) qTxt.push('<span style="color:#1d4ed8;">🛡️ Amnistie : tu restes « Active » au trimestre suivant, quels que soient tes ASP</span>');
+    else if (r.qual.ok) qTxt.push('<span style="color:#16a34a;">Statut « Active » au trimestre suivant, si tes ASP restent actifs 1 mois après la fin du trimestre</span>');
+    else qTxt.push('<span style="color:#b91c1c;">Sans qualification avant le ' + q.end.toLocaleDateString('fr-BE') + ' : « Not qualified » au trimestre suivant (50 % du Fidelity et de l\'Upline)</span>');
+  }
   if (gs.reached) qTxt.push('<span style="color:#16a34a;font-weight:700;">🎁 Gift ' + gs.reached.name + ' atteint</span> <span style="color:#6b7280;">· ' + pcEsc(gs.reached.txt) + '</span>');
-  if (gs.next) qTxt.push('🎁 Prochain gift : <b>' + gs.next.name + '</b> (' + gs.next.v + ') — encore <b>' + ptsFmt(gs.next.v - r.qAsp) + '</b> ASP' + (dq > 0 ? ' · ≈ ' + wk(gs.next.v - r.qAsp, dq) + ' / semaine' : '')
+  if (gs.next) qTxt.push('🎁 Prochain gift : <b>' + gs.next.name + '</b> (' + gs.next.v + ') — encore <b>' + ptsFmt(gs.next.v - r.qPts) + '</b> pts' + (dq > 0 ? ' · ≈ ' + wk(gs.next.v - r.qPts, dq) + ' / semaine' : '')
     + '<div style="color:#6b7280;font-size:11px;">' + pcEsc(gs.next.txt) + '</div>');
   else qTxt.push('<span style="color:#16a34a;font-weight:700;">🏆 Dernier palier de gift atteint</span>');
   var marks = [{ v: PTS.QUALIF, label: String(PTS.QUALIF) }].concat(gs.tiers.map(function (t) { return { v: t.v, label: t.v + ' 🎁' }; }));
   var maxQ = gs.tiers[gs.tiers.length - 1].v;
-  var h = '<div style="' + PTS_LBL + 'margin-bottom:10px;">🎯 MES POINTS</div>'
+  var h = ptsTitle('🎯', 'Mes points', 'Trimestre ' + q.label + ' · ton travail à toi', PTS_C.pts)
     + '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">Trimestre ' + q.label + ' <span style="font-weight:400;color:#9ca3af;font-size:11px;">(' + q.mois + ' · statut ' + niv + ')</span></div>'
-    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:16px;color:#f97316;">' + ptsFmt(r.qAsp) + '</b> pts · ' + dq + ' j restants</div></div>'
-    + ptsBar(r.qAsp, maxQ, marks)
+    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:18px;color:#f97316;">' + ptsFmt(r.qPts) + '</b> pts · ' + dq + ' j restants</div></div>'
+    + (r.netPts > 0 ? '<div style="font-size:11px;color:#6b7280;text-align:right;">' + ptsFmt(r.qAsp) + ' ASP + ' + ptsFmt(r.netPts) + ' points réseau</div>' : '')
+    + ptsBar(r.qPts, maxQ, marks)
     + '<div style="font-size:12px;color:#374151;display:flex;flex-direction:column;gap:3px;">' + qTxt.map(function (t) { return '<div>' + t + '</div>'; }).join('') + '</div>'
-    + '<div style="font-size:10px;color:#9ca3af;margin-top:6px;">Les compteurs du trimestre repartent à 0 chaque trimestre. Ton compteur ASP total (statut) ne se remet jamais à 0.</div>'
-    // emplacements remplis par ptsRenderExtras (groupes Expert + recrutement)
-    + '<div id="pm-pts-expert"></div><div id="pm-pts-recruit"></div>';
+    + ptsHelp('Tes points du trimestre = tes ASP de vente (+50 si PQS réussi). Ils repartent à 0 chaque trimestre et servent à ta qualification (10) et à tes gifts. Pour les gifts, on ajoute les points de ton réseau (PQS et promotions), à déclarer dans « Mon équipe ».')
+    + '<div id="pm-pts-expert"></div>';
   // --- Voyage
   var next = r.vAsp < PTS.VOY1 ? PTS.VOY1 : PTS.VOY2;
   var vTxt;
@@ -7014,14 +7073,15 @@ function ptsRenderMine(r) {
   else if (r.vAsp >= PTS.VOY1) vTxt = '<span style="color:#16a34a;font-weight:700;">✈️ Voyage pour 1 personne atteint</span> · encore <b>' + ptsFmt(PTS.VOY2 - r.vAsp) + '</b> pour deux' + (!v.closed && dv > 0 ? ' · ≈ ' + wk(PTS.VOY2 - r.vAsp, dv) + ' / semaine' : '');
   else vTxt = '✈️ Encore <b>' + ptsFmt(PTS.VOY1 - r.vAsp) + '</b> ASP pour 1 personne' + (!v.closed && dv > 0 ? ' · ≈ ' + wk(next - r.vAsp, dv) + ' / semaine' : '');
   h += '<div style="' + PTS_SEC + '">'
-    + '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">Voyage <span style="font-weight:400;color:#9ca3af;font-size:11px;">(' + v.label + ')</span></div>'
-    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:16px;color:#f97316;">' + ptsFmt(r.vAsp) + '</b> pts · ' + (v.closed ? 'période terminée' : dv + ' j restants') + '</div></div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">✈️ Voyage <span style="font-weight:400;color:#9ca3af;font-size:11px;">(' + v.label + ')</span></div>'
+    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:18px;color:#f97316;">' + ptsFmt(r.vAsp) + '</b> pts · ' + (v.closed ? 'période terminée' : dv + ' j restants') + '</div></div>'
     + ptsBar(r.vAsp, PTS.VOY2, [{ v: PTS.VOY1, label: PTS.VOY1 + ' (1 pers.)' }, { v: PTS.VOY2, label: PTS.VOY2 + ' (2 pers.) ✈️' }])
-    + '<div style="font-size:12px;color:#374151;">' + vTxt + (v.closed ? '<div style="color:#9ca3af;margin-top:2px;">Prochaine période : 1er novembre.</div>' : '') + '</div></div>';
+    + '<div style="font-size:12px;color:#374151;">' + vTxt + (v.closed ? '<div style="color:#9ca3af;margin-top:2px;">Prochaine période : 1er novembre.</div>' : '') + '</div>'
+    + ptsHelp('Tous tes ASP du 1er novembre au 31 août. 500 = 1 place, 850 = 2 places (séminaire en Grèce).') + '</div>';
   // --- Démarrage (PQS)
   if (r.pqs && r.pqs.visible) {
     h += '<div style="' + PTS_SEC + 'font-size:12px;color:#374151;">'
-      + '<div style="font-size:13px;font-weight:700;color:#1a1a1a;margin-bottom:4px;">Démarrage</div>'
+      + '<div style="font-size:13px;font-weight:700;color:#1a1a1a;margin-bottom:4px;">🚀 Démarrage</div>'
       + (r.pqs.done
         ? '<span style="color:#16a34a;font-weight:700;">✅ PQS réussi à temps : +' + PTS.PQS_BONUS + ' points comptés</span>'
         : '⏱ PQS : <b>' + r.pqs.daysLeft + ' j restants</b> pour gagner <b>+' + PTS.PQS_BONUS + ' points</b> (PQS réussi dans les ' + PTS.PQS_DAYS + ' jours)')
@@ -7039,124 +7099,80 @@ function ptsRenderMine(r) {
     var g = ptsGiftState(x.asp, niv).reached;
     return '<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #f0f0f0;padding:3px 0;"><span>' + x.q.label + ' <span style="color:#9ca3af;">(' + x.q.mois + ')</span></span><span><b>' + ptsFmt(x.asp) + '</b> pts · ' + (x.asp >= PTS.QUALIF ? '✅' : '⬜') + ' qualif. · ' + (g ? '🎁 ' + g.name : '⬜ gift') + '</span></div>';
   }).join('');
+  var watch = r.watch.slice(0, 8).map(function (x) {
+    return '<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #f0f0f0;padding:3px 0;"><span>' + pcEsc(x.c.nom || x.c.clientNom || 'Contrat') + ' <span style="color:#9ca3af;">jusqu\'au ' + x.lim.toLocaleDateString('fr-BE') + '</span></span><b>' + (x.risk > 0 ? '≈ ' + ptsFmt(x.risk) + ' €' : '—') + '</b></div>';
+  }).join('') || '<div style="color:#9ca3af;">Aucun contrat activé de moins de 6 mois.</div>';
   h += '<details style="margin-top:12px;"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#f97316;">Détails ▾</summary>'
     + '<div style="font-size:12px;color:#374151;margin-top:8px;"><b>Trimestre par mois</b>' + mon(r.qMonths)
     + '<b>Contrats du trimestre</b><div style="margin:4px 0 10px;">' + rows + '</div>'
     + '<b>Voyage par mois</b>' + mon(r.vMonths)
-    + '<b>Derniers trimestres</b> <span style="color:#9ca3af;font-size:10px;">(gift selon ton statut actuel)</span><div style="margin-top:4px;">' + hist + '</div></div></details>';
+    + '<b>Derniers trimestres</b> <span style="color:#9ca3af;font-size:10px;">(gift selon ton statut actuel)</span><div style="margin:4px 0 10px;">' + hist + '</div>'
+    + '<b>Contrats à surveiller</b> <span style="color:#9ca3af;font-size:10px;">(activés depuis moins de 6 mois : si le client part, 75 % de la rémunération est reprise)</span><div style="margin-top:4px;">' + watch + '</div></div></details>';
   el.innerHTML = h;
+  ptsCardStyle(el, PTS_C.pts, '#fff7ed');
   el.style.display = 'block';
   ptsRenderExtras();
+  ptsRenderEvol(r);
+  ptsRenderTeamCard();
 }
 
-// ----- Groupes Expert + Recrutement (remplissent les emplacements de la carte « Mes points ») -----
 function ptsB2b(r) { return (_pts.b2b && _pts.b2b.qKey === r.q.key) ? (Number(_pts.b2b.asp) || 0) : 0; }
 function ptsExpertValues(r) {
-  var soho = r.qSoho, b2b = ptsB2b(r), net = _pts.teamData && _pts.teamData.net;
+  var soho = r.qSoho, b2b = ptsB2b(r);
   return {
     sales: r.qSales,
     soho: Math.round((soho + (soho >= PTS.EXP_MEMBER ? b2b : 0)) * 10) / 10,   // le B2B ne compte qu'après les 75 premiers ASP SoHo
-    network: net ? net.pts : 0,
-    hasNet: !!(_pts.teamData && _pts.teamData.total > 0)
+    network: r.netPts,
+    recruit: r.decl.pqs
   };
 }
-function ptsExpertHtml(r) {
+// Un groupe Expert (barre + niveau + avantage du trimestre suivant)
+function ptsExpertCard(g, val, r, color) {
+  var lvl = val >= PTS.EXP_MASTER ? 'Master' : (val >= PTS.EXP_MEMBER ? 'Member' : null);
+  var adv = lvl === 'Master' ? PTS.EXP_MASTERAdv : (lvl === 'Member' ? PTS.EXP_MEMBERAdv : '');
+  var txt = lvl === 'Master' ? '<span style="color:#16a34a;font-weight:700;">✅ ' + g.name + ' Master atteint</span>'
+    : (lvl === 'Member'
+      ? '<span style="color:#16a34a;font-weight:700;">✅ ' + g.name + ' Member atteint</span> · encore <b>' + ptsFmt(PTS.EXP_MASTER - val) + '</b> pour Master'
+      : 'Encore <b>' + ptsFmt(PTS.EXP_MEMBER - val) + '</b> ' + g.unit + ' pour Member');
+  return '<div style="border:1px solid #e5e7eb;border-left:4px solid ' + color + ';border-radius:10px;padding:8px 10px;margin-top:8px;background:#fff;">'
+    + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;"><div style="font-size:12px;font-weight:700;color:#1a1a1a;">' + g.icon + ' ' + g.name + '</div>'
+    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:15px;color:' + color + ';">' + ptsFmt(val) + '</b> ' + g.unit + '</div></div>'
+    + '<div style="font-size:10px;color:#9ca3af;">' + g.sub + '</div>'
+    + ptsBar(val, PTS.EXP_MASTER, [{ v: PTS.EXP_MEMBER, label: 'Member ' + PTS.EXP_MEMBER }, { v: PTS.EXP_MASTER, label: 'Master ' + PTS.EXP_MASTER }])
+    + '<div style="font-size:12px;color:#374151;">' + txt + '</div>'
+    + (adv ? '<div style="font-size:11px;color:#166534;background:#f0fdf4;border-radius:7px;padding:4px 8px;margin-top:5px;">🎁 Avantage <b>le trimestre suivant</b> : ' + adv + '</div>' : '')
+    + (g.help ? ptsHelp(g.help, color) : '') + '__EXTRA__</div>';
+}
+// ids = groupes à afficher ; title = titre du bloc
+function ptsExpertHtml(r, ids, title, color) {
   var vals = ptsExpertValues(r), b2b = ptsB2b(r), h = '';
   PTS_EXPERT.forEach(function (g) {
-    if (g.id === 'network' && !vals.hasNet) return;
-    var val = vals[g.id], lvl = val >= PTS.EXP_MASTER ? 'Master' : (val >= PTS.EXP_MEMBER ? 'Member' : null);
-    var eur = function (x) { return x ? ' · <b>' + x + ' €</b>' : ''; };
-    var txt = lvl === 'Master' ? '<span style="color:#16a34a;font-weight:700;">✅ ' + g.name + ' Master atteint</span>' + eur(g.masterEur)
-      : (lvl === 'Member'
-        ? '<span style="color:#16a34a;font-weight:700;">✅ ' + g.name + ' Member atteint</span>' + eur(g.memberEur) + ' · encore <b>' + ptsFmt(PTS.EXP_MASTER - val) + '</b> pour Master' + eur(g.masterEur)
-        : 'Encore <b>' + ptsFmt(PTS.EXP_MEMBER - val) + '</b> ' + g.unit + ' pour Member' + eur(g.memberEur));
-    h += '<div style="border:1px solid #f0f0f0;border-radius:10px;padding:8px 10px;margin-top:8px;">'
-      + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;"><div style="font-size:12px;font-weight:700;color:#1a1a1a;">' + g.icon + ' ' + g.name + '</div>'
-      + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:14px;color:#f97316;">' + ptsFmt(val) + '</b> ' + g.unit + '</div></div>'
-      + '<div style="font-size:10px;color:#9ca3af;">' + g.sub + '</div>'
-      + ptsBar(val, PTS.EXP_MASTER, [{ v: PTS.EXP_MEMBER, label: 'Member ' + PTS.EXP_MEMBER }, { v: PTS.EXP_MASTER, label: 'Master ' + PTS.EXP_MASTER }])
-      + '<div style="font-size:12px;color:#374151;">' + txt + '</div>';
+    if (ids.indexOf(g.id) < 0) return;
+    var extra = '';
     if (g.id === 'soho') {
-      h += '<div style="font-size:11px;color:#6b7280;margin-top:6px;">SoHo : <b>' + ptsFmt(r.qSoho) + '</b> · B2B (à saisir) : '
+      extra = '<div style="font-size:11px;color:#6b7280;margin-top:6px;">SoHo : <b>' + ptsFmt(r.qSoho) + '</b> · B2B (à saisir) : '
         + '<input type="number" min="0" step="0.5" value="' + (b2b || '') + '" placeholder="0" onchange="ptsSaveB2b(this.value)" style="width:70px;padding:3px 6px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;"> ASP'
         + (r.qSoho < PTS.EXP_MEMBER && b2b ? '<div style="color:#b45309;">Le B2B compte une fois les ' + PTS.EXP_MEMBER + ' ASP SoHo atteints.</div>' : '') + '</div>';
     }
-    if (g.id === 'network') {
-      var n = _pts.teamData.net;
-      h += '<div style="font-size:11px;color:#6b7280;margin-top:6px;">' + _pts.teamData.total + ' consultant(s) dans ton réseau (niveaux 1–' + PTS.NET_LEVELS + ') · ' + n.withData + ' avec données ce trimestre'
-        + (n.byLevel.length ? '<div>' + n.byLevel.map(function (x, i) { return 'N' + (i + 1) + ' : <b>' + ptsFmt(x) + '</b>'; }).join(' · ') + '</div>' : '')
-        + '<div style="color:#9ca3af;">Seuls les consultants ayant ouvert l\'app sont comptés.</div></div>';
-    }
-    h += '</div>';
+    h += ptsExpertCard(g, vals[g.id], r, color).replace('__EXTRA__', extra);
   });
-  return '<div style="' + PTS_SEC + '"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">🏆 Groupes Expert <span style="font-weight:400;color:#9ca3af;font-size:11px;">(trimestre ' + r.q.label + ')</span></div>' + h
-    + '<div style="font-size:10px;color:#9ca3af;margin-top:6px;">Tu peux être dans plusieurs groupes le même trimestre. Les avantages se cumulent.</div></div>';
+  return '<div style="' + PTS_SEC + '"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">' + title + ' <span style="font-weight:400;color:#9ca3af;font-size:11px;">(trimestre ' + r.q.label + ')</span></div>' + h + '</div>';
 }
-
-// Date de PQS réussi d'un filleul : calculée par son app, sinon date de validation par l'admin
-function ptsPqsDateOf(m, r) {
-  var s = (r && r.pqsDoneAt) || (m && m.pqsValidatedAt) || '';
-  var d = s ? new Date(s) : null;
-  return d && !isNaN(d) ? d : null;
-}
-function ptsStartOf(m) {
-  var p = (typeof PM_AGENT_PROFILES !== 'undefined' && PM_AGENT_PROFILES[m.agent]) || {};
-  var s = (p.startDate && p.startDate !== '—') ? p.startDate : (m.startDate || '');
-  return (typeof onbParseFR === 'function') ? onbParseFR(s) : null;
-}
-function ptsRecruitStats(td) {
-  var now = new Date(), cq = ptsQuarter(now);
-  var rows = td.level1.map(function (m) {
-    var r = td.byId[m.id], start = ptsStartOf(m), pd = ptsPqsDateOf(m, r);
-    var dl = start ? new Date(start.getTime() + PTS.PQS_DAYS * 86400000) : null;
-    var daysLeft = dl ? Math.ceil((dl.getTime() - now.getTime()) / 86400000) : null;
-    var okNoDate = !pd && !!(m.pqsValidated || (r && r.pqsDone));
-    return { m: m, r: r, start: start, pd: pd, okNoDate: okNoDate, daysLeft: daysLeft };
-  });
-  var hist = [];
-  for (var k = 0; k < 4; k++) {
-    var hq = ptsQuarter(new Date(now.getFullYear(), now.getMonth() - 3 * k, 15));
-    hist.push({ q: hq,
-      recruits: rows.filter(function (x) { return ptsInQ(x.start, hq); }).length,
-      pqs: rows.filter(function (x) { return ptsInQ(x.pd, hq); }).length });
-  }
-  return { q: cq, rows: rows, recruits: hist[0].recruits, pqs: hist[0].pqs, hist: hist };
-}
-function ptsRecruitHtml(st) {
-  var ok = st.pqs >= PTS.RECRUIT_GOAL, dFmt = function (d) { return d.toLocaleDateString('fr-BE'); };
-  var list = st.rows.filter(function (x) {
-    return ptsInQ(x.start, st.q) || ptsInQ(x.pd, st.q) || (!x.pd && !x.okNoDate && x.daysLeft !== null && x.daysLeft > 0);
-  }).map(function (x) {
-    var s;
-    if (x.pd) s = '<span style="color:#16a34a;">✅ PQS réussi le ' + dFmt(x.pd) + '</span>';
-    else if (x.okNoDate) s = '<span style="color:#16a34a;">✅ PQS validé</span>';
-    else if (x.daysLeft !== null && x.daysLeft > 0) s = '<span style="color:#b45309;">⏱ PQS en cours · ' + x.daysLeft + ' j restants</span>';
-    else s = '<span style="color:#9ca3af;">⬜ PQS non réussi</span>';
-    return '<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #f0f0f0;padding:3px 0;flex-wrap:wrap;"><span><b>' + pcEsc(x.m.name || x.m.fullName || x.m.id) + '</b>'
-      + (x.start ? ' <span style="color:#9ca3af;">· démarré le ' + dFmt(x.start) + '</span>' : '') + '</span>' + s + '</div>';
-  }).join('') || '<div style="color:#9ca3af;">Aucune recrue ni PQS ce trimestre pour l\'instant.</div>';
-  var hist = st.hist.map(function (x) {
-    return '<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #f0f0f0;padding:3px 0;"><span>' + x.q.label + ' <span style="color:#9ca3af;">(' + x.q.mois + ')</span></span>'
-      + '<span><b>' + x.recruits + '</b> recrue(s) · <b>' + x.pqs + '</b> PQS' + (x.pqs >= PTS.RECRUIT_GOAL ? ' · 🏅' : '') + '</span></div>';
-  }).join('');
-  return '<div style="' + PTS_SEC + '"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;">'
-    + '<div style="font-size:13px;font-weight:700;color:#1a1a1a;">🤝 Recrutement <span style="font-weight:400;color:#9ca3af;font-size:11px;">(trimestre ' + st.q.label + ')</span></div>'
-    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:14px;color:#f97316;">' + st.recruits + '</b> recrue(s) · <b style="font-size:14px;color:#f97316;">' + st.pqs + '</b> PQS réussi(s)</div></div>'
-    + ptsBar(st.pqs, PTS.RECRUIT_GOAL, [{ v: PTS.RECRUIT_GOAL, label: PTS.RECRUIT_GOAL + ' PQS 🏅' }])
-    + '<div style="font-size:12px;color:#374151;">' + (ok ? '<span style="color:#16a34a;font-weight:700;">' + PTS_RECRUIT_LABEL + ' atteint !</span>'
-      : PTS_RECRUIT_LABEL + ' : encore <b>' + (PTS.RECRUIT_GOAL - st.pqs) + '</b> PQS réussi(s) ce trimestre') + '</div>'
-    + '<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#f97316;">Mes filleuls directs ▾</summary>'
-    + '<div style="font-size:12px;color:#374151;margin-top:6px;">' + list
-    + '<div style="margin-top:10px;"><b>Historique</b></div>' + hist + '</div></details></div>';
+// Expert en recrutement : PQS réussis déclarés (QS1) ÷ 3
+function ptsRecruitExpertHtml(r) {
+  var n = r.decl.pqs, ok = n >= PTS.RECRUIT_GOAL;
+  return '<div style="border:1px solid #e5e7eb;border-left:4px solid ' + PTS_C.team + ';border-radius:10px;padding:8px 10px;margin-top:8px;background:#fff;">'
+    + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;"><div style="font-size:12px;font-weight:700;color:#1a1a1a;">' + PTS_RECRUIT_LABEL + '</div>'
+    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:15px;color:' + PTS_C.team + ';">' + n + '</b> PQS réussi(s)</div></div>'
+    + ptsBar(n, PTS.RECRUIT_GOAL, [{ v: PTS.RECRUIT_GOAL, label: PTS.RECRUIT_GOAL + ' PQS 🏅' }])
+    + '<div style="font-size:12px;color:#374151;">' + (ok ? '<span style="color:#16a34a;font-weight:700;">' + PTS_RECRUIT_LABEL + ' atteint !</span>' : 'Encore <b>' + (PTS.RECRUIT_GOAL - n) + '</b> PQS réussi(s) ce trimestre') + '</div>'
+    + ptsHelp('Un PQS réussi = un filleul direct qui fait 12 ASP dans ses 40 premiers jours. 3 PQS dans le trimestre = Expert en recrutement.', PTS_C.team) + '</div>';
 }
 function ptsRenderExtras() {
   var r = _pts.last; if (!r) return;
-  var ex = document.getElementById('pm-pts-expert'), rc = document.getElementById('pm-pts-recruit');
-  if (ex) ex.innerHTML = ptsExpertHtml(r);
-  if (rc) {
-    var td = _pts.teamData;
-    rc.innerHTML = (td && td.level1.length) ? ptsRecruitHtml(ptsRecruitStats(td)) : '';
-  }
+  var ex = document.getElementById('pm-pts-expert');
+  if (ex) ex.innerHTML = ptsExpertHtml(r, ['sales', 'soho'], '🏆 Groupes Expert', PTS_C.pts)
+    + '<div style="font-size:10px;color:#9ca3af;margin-top:6px;">Tu peux être dans plusieurs groupes le même trimestre. Les avantages se cumulent. Network Expert et Expert en recrutement : voir « Mon équipe ».</div>';
 }
 // Saisie manuelle du B2B (trimestre en cours) — enregistrée dans le résumé personnel
 async function ptsSaveB2b(val) {
@@ -7166,6 +7182,153 @@ async function ptsSaveB2b(val) {
   ptsRenderExtras();
   try { await window.setDoc(window.doc(window.db, 'pointsSuivi', u.id), { consultantId: u.id, uplineId: u.uplineId || '', b2bQKey: r.q.key, b2bAsp: v }, { merge: true }); }
   catch (e) { console.log('B2B non enregistré:', e.message); }
+}
+
+// ----- Chiffres du réseau déclarés à la main (Build 14.159) -----
+// Réseau actuel : fr (directs actifs), co (consultants d'équipe actifs), pts (team smart points). Trimestre : rec, pqs, pts.
+var PTS_NUM = {
+  nfr:  { grp: 'n',  f: 'fr',  lbl: 'Frontline <span style="font-weight:400;color:#9ca3af;">(tes directs actifs)</span>', unit: '' },
+  nco:  { grp: 'n',  f: 'co',  lbl: 'Consultants <span style="font-weight:400;color:#9ca3af;">(équipe niv. 1 à 7, actifs)</span>', unit: '' },
+  npts: { grp: 'n',  f: 'pts', lbl: 'Team smart points <span style="font-weight:400;color:#9ca3af;">(comme sur My Smart SN)</span>', unit: 'pts' },
+  trec: { grp: 't',  f: 'rec', lbl: 'Recrues ce trimestre', unit: '' },
+  tpqs: { grp: 't',  f: 'pqs', lbl: 'PQS réussis (QS1) ce trimestre', unit: '' },
+  tpts: { grp: 't',  f: 'pts', lbl: 'Points réseau du trimestre <span style="font-weight:400;color:#9ca3af;">(PQS + promotions)</span>', unit: 'pts' }
+};
+function ptsNumGet(key, r) {
+  var d = PTS_NUM[key];
+  return d.grp === 'n' ? (Number((_pts.net || {})[d.f]) || 0) : (Number((((_pts.teamQ || {})[r.q.key]) || {})[d.f]) || 0);
+}
+function ptsNumUpdKey(key, r) { return PTS_NUM[key].grp === 'n' ? 'n' : 'tq:' + r.q.key; }
+function ptsNumRow(key, r, help) {
+  var d = PTS_NUM[key], val = ptsNumGet(key, r), open = _pts.edit === key, upd = ptsUpdLabel(ptsNumUpdKey(key, r));
+  var h = '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin-top:8px;background:#fff;">'
+    + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;"><div style="font-size:12px;font-weight:700;color:#1a1a1a;">' + d.lbl + '</div>'
+    + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:16px;color:' + (d.grp === 'n' ? PTS_C.evol : PTS_C.team) + ';">' + ptsFmt(val) + '</b> ' + d.unit + '</div></div>'
+    + '<div style="font-size:10px;color:#9ca3af;">' + (upd ? 'mis à jour le ' + upd : 'pas encore déclaré') + (help ? ' · ' + help : '') + '</div>';
+  if (open) {
+    h += '<div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap;"><input id="pts-decl-in" type="number" min="0" step="' + (d.unit ? '0.5' : '1') + '" value="' + (val || '') + '" placeholder="0" style="width:90px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;">'
+      + '<button onclick="ptsNumSave(\'' + key + '\')" style="background:' + (d.grp === 'n' ? PTS_C.evol : PTS_C.team) + ';color:#fff;border:none;border-radius:7px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">Enregistrer</button>'
+      + '<button onclick="ptsDeclEdit(\'\')" style="background:#f3f4f6;color:#374151;border:none;border-radius:7px;padding:6px 12px;font-size:12px;cursor:pointer;">Annuler</button></div>';
+  } else {
+    h += '<a href="#" onclick="ptsDeclEdit(\'' + key + '\');return false;" style="display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:' + (d.grp === 'n' ? PTS_C.evol : PTS_C.team) + ';text-decoration:none;">✏️ Modifier</a>';
+  }
+  return h + '</div>';
+}
+window.ptsNumSave = async function (key) {
+  var r = _pts.last, inp = document.getElementById('pts-decl-in'), d = PTS_NUM[key]; if (!r || !inp || !d) return;
+  var nv = ptsParseNum(inp.value); if (isNaN(nv)) { alert('Entre un nombre.'); return; }
+  var old = ptsNumGet(key, r), msg = 'Tu passes de ' + ptsFmt(old) + ' à ' + ptsFmt(nv) + '.';
+  if (nv < old) msg += '\n\n⚠️ Ce nombre est plus petit qu\'avant. Est-ce voulu ?';
+  if (!confirm(msg + '\n\nOK = enregistrer\nAnnuler = corriger')) return;
+  _pts.manualUpd = Object.assign({}, _pts.manualUpd || {}); _pts.manualUpd[ptsNumUpdKey(key, r)] = ptsTodayISO();
+  var patch;
+  if (d.grp === 'n') { _pts.net = Object.assign({}, _pts.net || {}); _pts.net[d.f] = nv; patch = { net: _pts.net, manualUpd: _pts.manualUpd }; }
+  else {
+    _pts.teamQ = Object.assign({}, _pts.teamQ || {}); var cur = Object.assign({}, _pts.teamQ[r.q.key] || {}); cur[d.f] = nv; _pts.teamQ[r.q.key] = cur;
+    patch = { teamQ: _pts.teamQ, manualUpd: _pts.manualUpd };
+  }
+  if (!(await ptsPersist(patch))) return;
+  _pts.edit = ''; pcToast('✅ Mis à jour : ' + ptsFmt(nv));
+  ptsRefresh(false);
+};
+
+// ----- Mon évolution (Build 14.159) : en services + en réseau (MLM) -----
+function ptsMlmState() {
+  var n = _pts.net || {}, fr = Number(n.fr) || 0, co = Number(n.co) || 0, pt = Number(n.pts) || 0, cur = PTS_MLM[0], idx = 0;
+  PTS_MLM.forEach(function (t, i) { if (fr >= t.fr && co >= t.co && pt >= t.asp) { cur = t; idx = i; } });
+  var next = PTS_MLM[idx + 1] || null;
+  return { fr: fr, co: co, pt: pt, cur: cur, idx: idx, next: next };
+}
+function ptsCheck(label, have, need, unit) {
+  var ok = have >= need;
+  return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:2px 0;"><span>' + (ok ? '✅' : '⬜') + ' ' + label + '</span><span style="color:' + (ok ? '#16a34a' : '#374151') + ';"><b>' + ptsFmt(have) + '</b> / ' + ptsFmt(need) + (unit || '') + (ok ? '' : ' <span style="color:#b45309;">(encore ' + ptsFmt(need - have) + ')</span>') + '</span></div>';
+}
+function ptsRenderEvol(r) {
+  var el = document.getElementById('pm-evol-card'), u = window.pmCurrentUser; if (!el || !u || typeof pmGetTotalASP !== 'function') return;
+  var tot = pmGetTotalASP(u.agent), cur = pmGetNiveau(tot), next = pmGetNextNiveau(tot), C = PTS_C.evol;
+  var pct = next ? Math.round((tot - cur.pts) / (next.pts - cur.pts) * 100) : 100;
+  // --- En services
+  var hs = '<div style="font-size:13px;font-weight:800;color:#312e81;">🛍️ En services <span style="font-weight:400;color:#6b7280;font-size:11px;">(tes ventes)</span></div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;margin-top:4px;"><div style="font-size:12px;color:#374151;">Ton titre : ' + ptsChip(cur.label, C, '#fff') + '</div><div style="font-size:12px;color:#6b7280;"><b style="font-size:18px;color:' + C + ';">' + ptsFmt(tot) + '</b> ASP</div></div>'
+    + ptsStepper(PM_NIVEAUX, tot, C)
+    + (next ? ptsMini(pct, 100, 'linear-gradient(90deg,#6366f1,#a5b4fc)') + '<div style="font-size:12px;color:#374151;margin-top:5px;">Prochain titre <b style="color:' + C + ';">' + next.label + '</b> dans <b>' + ptsFmt(next.pts - tot) + '</b> ASP</div>'
+      : '<div style="font-size:12px;color:#16a34a;font-weight:700;margin-top:5px;">🏆 Titre maximum atteint</div>')
+    + ptsHelp('Ton titre en services vient de tes ASP « tous temps » (comme sur My Smart SN). Il ne redescend jamais.', C)
+    + '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin-top:8px;background:#fff;">'
+    + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;"><div style="font-size:12px;font-weight:700;color:#1a1a1a;">ASP total <span style="font-weight:400;color:#9ca3af;">(Personal smart points)</span></div><div style="font-size:12px;color:#6b7280;"><b style="font-size:16px;color:' + C + ';">' + ptsFmt(tot) + '</b> ASP</div></div>'
+    + '<div style="font-size:10px;color:#9ca3af;">' + (ptsUpdLabel('t') ? 'mis à jour le ' + ptsUpdLabel('t') : 'pas encore déclaré') + ' · tes contrats importés sont déjà inclus</div>'
+    + (_pts.edit === 't'
+      ? '<div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap;"><input id="pts-decl-in" type="number" min="0" step="0.5" value="' + (tot || '') + '" placeholder="0" style="width:90px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;">'
+        + '<button onclick="ptsDeclSave(\'t\')" style="background:' + C + ';color:#fff;border:none;border-radius:7px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">Enregistrer</button>'
+        + '<button onclick="ptsDeclEdit(\'\')" style="background:#f3f4f6;color:#374151;border:none;border-radius:7px;padding:6px 12px;font-size:12px;cursor:pointer;">Annuler</button></div>'
+      : '<a href="#" onclick="ptsDeclEdit(\'t\');return false;" style="display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:' + C + ';text-decoration:none;">✏️ Modifier</a>')
+    + '</div>';
+  // --- En réseau (MLM)
+  var m = ptsMlmState(), nx = m.next, hn = '<div style="font-size:13px;font-weight:800;color:#312e81;">🌐 En réseau (MLM) <span style="font-weight:400;color:#6b7280;font-size:11px;">(ton équipe)</span></div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;margin-top:4px;"><div style="font-size:12px;color:#374151;">Éligible comme : ' + ptsChip(m.cur.code, C, '#fff') + '</div>'
+    + '<div style="font-size:11px;color:#6b7280;">Upline payée sur <b>' + m.cur.lvl + '</b> niveaux' + (m.cur.ib ? ' · Infinity Bonus max <b>' + m.cur.ib + '</b>' : '') + '</div></div>'
+    + ptsStepper(PTS_MLM.map(function (t, i) { return { code: t.code, pts: i }; }), m.idx, C, true);
+  if (nx) {
+    hn += '<div style="font-size:12px;color:#374151;margin:2px 0 4px;">Pour devenir <b style="color:' + C + ';">' + nx.code + '</b> :</div>'
+      + ptsCheck('Directs actifs (frontline)', m.fr, nx.fr) + ptsCheck('Consultants d\'équipe actifs', m.co, nx.co) + ptsCheck('Team smart points', m.pt, nx.asp)
+      + (nx.code === 'PC' ? '<div style="font-size:10px;color:#9ca3af;">PC : un critère réseau supplémentaire existe dans le Smartplan, vérifie-le sur My Smart SN.</div>' : '');
+  } else hn += '<div style="font-size:12px;color:#16a34a;font-weight:700;">🏆 Niveau maximum en réseau</div>';
+  if (m.cur.code !== 'BC' && (m.fr === m.cur.fr || m.co === m.cur.co))
+    hn += '<div style="font-size:11px;color:#b45309;background:#fffbeb;border-radius:8px;padding:5px 8px;margin-top:6px;">⚠️ Aucune réserve : si un consultant part, tu repasses payé comme ' + PTS_MLM[Math.max(0, m.idx - 1)].code + '.</div>';
+  hn += ptsHelp('Ton titre ne redescend pas, mais ce que tu touches en réseau dépend chaque jour de ton équipe : directs actifs, consultants actifs et points d\'équipe. Garde toujours une petite réserve.', C)
+    + ptsNumRow('nfr', r) + ptsNumRow('nco', r) + ptsNumRow('npts', r);
+  var how = '<details style="margin-top:12px;background:#eef2ff;border-radius:10px;padding:8px 12px;"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#3730a3;">ℹ️ Comment ça marche ?</summary>'
+    + '<div style="font-size:12px;color:#312e81;line-height:1.55;margin-top:6px;">'
+    + '<p style="margin:0 0 6px;">Dans le Smartplan, tu évolues de <b>deux façons</b> : par tes ventes (services) et par ton équipe (réseau).</p>'
+    + '<p style="margin:0 0 6px;">Ton <b>titre</b> ne redescend jamais. Mais ton <b>éligibilité en réseau</b> varie tous les jours : si ton équipe diminue, tu perds les avantages du titre (pas le titre).</p>'
+    + '<p style="margin:0 0 6px;">Niveaux payés sur ton équipe : <b>BC 2 · SC 3 · EC 4 · PC et plus 7</b>. Garde une réserve de consultants au-dessus du minimum.</p>'
+    + '<p style="margin:0 0 6px;">Un consultant compte tant qu\'il n\'est pas « Cancelled ». Pour rester qualifié, il fait 10 ASP par trimestre (ou 1 PQS / QS1), avec 3 trimestres d\'amnistie au début.</p>'
+    + '<p style="margin:0;">Un <b>PQS</b> (12 ASP en 40 jours) rapporte 150 € au recruté et 150 € (QS1) à son sponsor.</p></div></details>';
+  el.innerHTML = ptsTitle('📈', 'Mon évolution', 'Ton titre en services et ton éligibilité en réseau', C)
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;">'
+    + '<div style="border:1px solid #e0e7ff;border-radius:12px;padding:10px 12px;background:#fff;">' + hs + '</div>'
+    + '<div style="border:1px solid #e0e7ff;border-radius:12px;padding:10px 12px;background:#fff;">' + hn + '</div></div>' + how;
+  ptsCardStyle(el, C, '#eef2ff');
+}
+
+// ----- Mon équipe (Build 14.159) : chiffres déclarés + liste de ceux qui ont l'app -----
+function ptsRenderTeamCard() {
+  var el = document.getElementById('pm-team-card'), r = _pts.last; if (!el || !r) return;
+  var C = PTS_C.team, h = ptsTitle('👥', 'Mon équipe', 'Trimestre ' + r.q.label + ' · tes chiffres réseau', C)
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 12px;">' + ptsNumRow('trec', r) + ptsNumRow('tpqs', r, 'QS1') + ptsNumRow('tpts', r) + '</div>'
+    + ptsHelp('Ces chiffres sont à déclarer à la main (tu les vois sur My Smart SN). Les points réseau s\'ajoutent à tes ASP pour tes gifts, et un QS1 te qualifie pour le trimestre.', C)
+    + ptsExpertHtml(r, ['network'], '🌐 Network Expert', C) + '<div style="margin-top:2px;">' + ptsRecruitExpertHtml(r) + '</div>'
+    + (_pts.teamListHtml || '');
+  el.innerHTML = h; ptsCardStyle(el, C, '#f0fdfa'); el.style.display = 'block';
+}
+// Liste (information) des filleuls directs qui utilisent l'app
+function ptsTeamRender(members, byId) {
+  var now = new Date(), cq = ptsQuarter(now), dq = ptsDaysLeft(cq.end);
+  if (!members.length) { _pts.teamListHtml = ''; ptsRenderTeamCard(); return; }
+  var rows = members.map(function (m) {
+    var r = byId[m.id], q = 0, flags = [];
+    if (r) {
+      q = r.qKey === cq.key ? (r.qAsp || 0) : 0;
+      if (q === 0 && dq <= 30) flags.push('Aucun ASP ce trimestre (risque de Cancelled)');
+      else if (q < PTS.QUALIF && dq <= 30) flags.push('Qualification en danger (' + ptsFmt(q) + '/' + PTS.QUALIF + ', ' + dq + ' j)');
+      if (r.pqsActive && r.pqsDeadline) { var dl = Math.ceil((new Date(r.pqsDeadline).getTime() - Date.now()) / 86400000); if (dl > 0 && dl <= 10) flags.push('PQS : ' + dl + ' j restants'); }
+    }
+    return { m: m, r: r, q: q, flags: flags };
+  });
+  var todo = rows.filter(function (x) { return x.flags.length; });
+  var h = '<details style="margin-top:12px;"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:' + PTS_C.team + ';">Mes directs qui utilisent l\'app (' + rows.length + ') ▾</summary><div style="margin-top:8px;">'
+    + '<div style="font-size:10px;color:#9ca3af;margin-bottom:6px;">Information seulement : tous tes consultants n\'ont pas l\'app, ces chiffres ne servent pas à calculer tes points.</div>';
+  if (todo.length) h += '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:12px;"><div style="font-weight:700;color:#b91c1c;margin-bottom:3px;">📞 À relancer</div>'
+    + todo.map(function (x) { return '<div>• <b>' + pcEsc(x.m.name || x.m.fullName || x.m.id) + '</b> — ' + pcEsc(x.flags.join(' · ')) + '</div>'; }).join('') + '</div>';
+  h += rows.map(function (x) {
+    var m = x.m, tel = String(m.phone || '').replace(/[^\d+]/g, ''), wa = tel.replace(/^\+/, '').replace(/^0/, '32');
+    var qCol = x.q >= PTS.QUALIF ? '#16a34a' : (dq <= 30 ? '#dc2626' : '#f97316');
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid #f0f0f0;border-radius:10px;padding:6px 10px;margin-bottom:5px;font-size:12px;">'
+      + '<div><b>' + pcEsc(m.name || m.fullName || m.id) + '</b>' + (x.r && x.r.niv ? ' <span style="font-size:10px;background:#f3f4f6;color:#6b7280;border-radius:99px;padding:1px 7px;">' + pcEsc(x.r.niv) + '</span>' : '')
+      + '<div style="font-size:11px;color:#6b7280;">' + (x.r ? 'Trimestre : <b style="color:' + qCol + ';">' + ptsFmt(x.q) + '</b> ASP' : 'Pas encore de données') + '</div></div>'
+      + '<div style="display:flex;gap:5px;">' + (tel ? '<a href="https://wa.me/' + wa + '" target="_blank" rel="noopener" style="background:#25d366;color:#fff;border-radius:99px;padding:3px 9px;font-size:11px;text-decoration:none;">💬</a><a href="tel:' + tel + '" style="background:#1a1a2e;color:#fff;border-radius:99px;padding:3px 9px;font-size:11px;text-decoration:none;">📞</a>' : '') + '</div></div>';
+  }).join('') + '</div></details>';
+  _pts.teamListHtml = h; ptsRenderTeamCard();
 }
 
 // ----- Déclarer mes ASP (Build 14.158) : totaux saisis à la main + clawback -----
@@ -7194,8 +7357,10 @@ function ptsDeclRow(kind, title, val, uses, upd, extra) {
 function ptsDeclHtml(r) {
   var q = r.q, qDecl = Number((_pts.manualQ || {})[q.key]) || 0, qm = q.start.getMonth(), since = '1er ' + ['janvier', 'avril', 'juillet', 'octobre'][Math.floor(qm / 3)];
   var u = window.pmCurrentUser, tot = (u && typeof pmGetTotalASP === 'function') ? pmGetTotalASP(u.agent) : 0;
+  var lastUpd = ptsUpdLabel('q:' + q.key), stale = !(_pts.manualUpd || {})['q:' + q.key] || (Date.now() - new Date(_pts.manualUpd['q:' + q.key]).getTime() > 7 * 86400000);
   var h = '<div style="' + PTS_SEC + '"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">✍️ Déclarer mes ASP</div>'
-    + '<div style="font-size:11px;color:#6b7280;margin-top:2px;">Pour les ASP qui ne sont pas dans tes contrats importés. Tu mets à jour quand tu veux : tu entres toujours ton total actuel, jamais un ajout.</div>';
+    + '<div style="font-size:11px;color:#6b7280;margin-top:2px;">Pour les ASP qui ne sont pas dans tes contrats importés. Tu mets à jour quand tu veux : tu entres toujours ton total actuel, jamais un ajout.</div>'
+    + '<div style="background:' + (stale ? '#fff7ed' : '#f0fdf4') + ';border-left:3px solid ' + (stale ? '#f97316' : '#16a34a') + ';border-radius:8px;padding:6px 10px;font-size:11px;color:#374151;margin-top:7px;">' + (stale ? '🔔 <b>Mets à jour tes ASP</b> pour que ton trimestre, tes gifts et ton voyage soient justes.' : '✅ ASP à jour') + (lastUpd ? ' <span style="color:#6b7280;">(dernière mise à jour le ' + lastUpd + ')</span>' : '') + '</div>';
   h += ptsDeclRow('q', 'ASP du trimestre en cours <span style="font-weight:400;color:#9ca3af;">(depuis le ' + since + ')</span>', qDecl, 'ton trimestre, tes gifts, tes groupes Expert et « Mon équipe »', ptsUpdLabel('q:' + q.key),
     r.qContracts > 0 ? '+ ' + ptsFmt(r.qContracts) + ' ASP de contrats importés (ajoutés automatiquement)' : '');
   if (r.showV) {
@@ -7203,8 +7368,6 @@ function ptsDeclHtml(r) {
     h += ptsDeclRow('v', 'ASP depuis le 1er novembre <span style="font-weight:400;color:#9ca3af;">(voyage)</span>', vHas ? Number(vDecl) || 0 : qDecl, 'ton voyage (le voyage compte à partir du 1er novembre)', ptsUpdLabel('v:' + r.vKey),
       (vHas ? '' : 'Pas encore déclaré : on utilise ton nombre du trimestre. ') + (r.vContracts > 0 ? '+ ' + ptsFmt(r.vContracts) + ' ASP de contrats importés' : ''));
   }
-  h += ptsDeclRow('t', 'ASP total <span style="font-weight:400;color:#9ca3af;">(tous temps, comme sur My Smart SN)</span>', tot, 'ton statut (SC / EC / PC) et le simulateur commercial', ptsUpdLabel('t'),
-    'Tes contrats importés sont déjà inclus, ne les ajoute pas.');
   // Clawback
   var claws = (_pts.claws || []).filter(function (c) { return true; }).slice().sort(function (a, b) { return new Date(b.d) - new Date(a.d); });
   var cOpen = _pts.edit === 'c';
@@ -7290,11 +7453,11 @@ window.ptsClawDel = async function (id) {
 // Résumé « totaux seulement » lu par le sponsor (aucun contrat, aucun client)
 async function ptsSyncSummary(r) {
   var u = window.pmCurrentUser; if (!u || !window.setDoc || !window.doc) return;
-  var niv = ptsNiv(), gs = ptsGiftState(r.qAsp, niv);
+  var niv = ptsNiv(), gs = ptsGiftState(r.qPts, niv);
   var data = {
     consultantId: u.id, uplineId: u.uplineId || '',
     nom: ((u.name || '') + ' ' + (u.lastName || '')).trim() || u.id,
-    qKey: r.q.key, qLabel: r.q.label, qAsp: r.qAsp, qSales: r.qSales, sohoAsp: r.qSoho, qEnd: r.q.end.toISOString(),
+    qKey: r.q.key, qLabel: r.q.label, qAsp: r.qAsp, qPts: r.qPts, qSales: r.qSales, sohoAsp: r.qSoho, qEnd: r.q.end.toISOString(),
     niv: niv, gift: gs.reached ? gs.reached.name : '',
     vAsp: r.vAsp, vEnd: r.v.end.toISOString(), vClosed: !!r.v.closed,
     pqsActive: !!(r.pqs && r.pqs.visible && !r.pqs.done), pqsDone: !!(r.pqs && r.pqs.visible && r.pqs.done),
@@ -7314,7 +7477,7 @@ async function ptsLoadB2b(u) {
   _pts.b2bLoaded = true;
   try {
     var s = await window.getDoc(window.doc(window.db, 'pointsSuivi', u.id));
-    if (s && s.exists && s.exists()) { var d = s.data(); if (d.b2bQKey) _pts.b2b = { qKey: d.b2bQKey, asp: Number(d.b2bAsp) || 0 }; if (d.manualQ && typeof d.manualQ === 'object') _pts.manualQ = d.manualQ; if (d.manualV && typeof d.manualV === 'object') _pts.manualV = d.manualV; if (Array.isArray(d.claws)) _pts.claws = d.claws; if (d.manualUpd && typeof d.manualUpd === 'object') _pts.manualUpd = d.manualUpd; }
+    if (s && s.exists && s.exists()) { var d = s.data(); if (d.b2bQKey) _pts.b2b = { qKey: d.b2bQKey, asp: Number(d.b2bAsp) || 0 }; if (d.manualQ && typeof d.manualQ === 'object') _pts.manualQ = d.manualQ; if (d.manualV && typeof d.manualV === 'object') _pts.manualV = d.manualV; if (Array.isArray(d.claws)) _pts.claws = d.claws; if (d.manualUpd && typeof d.manualUpd === 'object') _pts.manualUpd = d.manualUpd; if (d.net && typeof d.net === 'object') _pts.net = d.net; if (d.teamQ && typeof d.teamQ === 'object') _pts.teamQ = d.teamQ; }
   } catch (e) { console.log('B2B illisible:', e.message); }
 }
 
@@ -7326,60 +7489,6 @@ async function ptsLoadContracts(u, force) {
   return list;
 }
 
-// ----- Mon équipe (sponsor) -----
-function ptsTeamRender(members, byId) {
-  var el = document.getElementById('pm-team-card'); if (!el) return;
-  if (!members.length) { el.style.display = 'none'; return; }
-  var now = new Date(), cq = ptsQuarter(now), dq = ptsDaysLeft(cq.end);
-  var rows = members.map(function (m) {
-    var r = byId[m.id], flags = [], q = 0, v = 0, stale = false, pq = null;
-    if (r) {
-      stale = r.qKey !== cq.key; q = stale ? 0 : (r.qAsp || 0);
-      var vEnd = r.vEnd ? new Date(r.vEnd) : null;
-      v = (vEnd && Date.now() <= vEnd.getTime() + 61 * 86400000) ? (r.vAsp || 0) : 0;   // la période terminée reste affichée jusqu'à fin octobre
-      if (r.pqsActive && r.pqsDeadline) { var dl = Math.ceil((new Date(r.pqsDeadline).getTime() - Date.now()) / 86400000); if (dl > 0) pq = dl; }
-      if (q < PTS.QUALIF && dq <= 30) flags.push('Qualification en danger (' + ptsFmt(q) + '/' + PTS.QUALIF + ', ' + dq + ' j)');
-      if (pq !== null && pq <= 10) flags.push('PQS : ' + pq + ' j restants');
-    } else flags.push('Pas encore de données');
-    return { m: m, r: r, q: q, v: v, pq: pq, flags: flags, stale: stale };
-  });
-  var todo = rows.filter(function (x) { return x.flags.length; });
-  var h = '<div style="' + PTS_LBL + 'margin-bottom:10px;">👥 MON ÉQUIPE</div>';
-  if (todo.length) {
-    h += '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:12px;"><div style="font-weight:700;color:#b91c1c;margin-bottom:3px;">📞 À relancer</div>'
-      + todo.map(function (x) { return '<div>• <b>' + pcEsc(x.m.name || x.m.fullName || x.m.id) + '</b> — ' + pcEsc(x.flags.join(' · ')) + '</div>'; }).join('') + '</div>';
-  }
-  h += rows.map(function (x) {
-    var m = x.m, tel = String(m.phone || '').replace(/[^\d+]/g, ''), wa = tel.replace(/^\+/, '').replace(/^0/, '32');
-    var tiers = ptsGiftTiers(x.r && x.r.niv), maxQ = tiers[tiers.length - 1].v, gs = ptsGiftState(x.q, x.r && x.r.niv);
-    var qCol = x.q >= PTS.QUALIF ? '#16a34a' : (dq <= 30 ? '#dc2626' : '#f97316');
-    var mini = function (val, max, marks, col) {
-      return '<div style="position:relative;height:7px;background:#f3f4f6;border-radius:99px;border:1px solid #f0f0f0;margin:3px 0 0;"><div style="height:100%;width:' + Math.min(100, val / max * 100) + '%;background:' + col + ';border-radius:99px;"></div>'
-        + marks.map(function (k) { return '<span style="position:absolute;left:' + (k / max * 100) + '%;top:-2px;height:10px;width:2px;background:#9ca3af;"></span>'; }).join('') + '</div>';
-    };
-    var upd = x.r && x.r.majLe ? new Date(x.r.majLe).toLocaleDateString('fr-BE') : '';
-    // Statut du PQS du filleul
-    var start = ptsStartOf(m), pd = ptsPqsDateOf(m, x.r), pqsLine = '';
-    if (pd) pqsLine = '<span style="color:#16a34a;">✅ PQS réussi le ' + pd.toLocaleDateString('fr-BE') + '</span>';
-    else if (m.pqsValidated || (x.r && x.r.pqsDone)) pqsLine = '<span style="color:#16a34a;">✅ PQS validé</span>';
-    else if (x.pq !== null) pqsLine = '<span style="color:#b45309;">⏱ PQS en cours · ' + x.pq + ' j restants</span>';
-    else if (start) pqsLine = '<span style="color:#9ca3af;">⬜ PQS non réussi</span>';
-    return '<div style="border:1px solid #f0f0f0;border-radius:10px;padding:8px 10px;margin-bottom:6px;">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">' + pcEsc(m.name || m.fullName || m.id)
-      + (x.r && x.r.niv ? ' <span style="font-size:10px;background:#f3f4f6;color:#6b7280;border-radius:99px;padding:1px 7px;margin-left:4px;">' + pcEsc(x.r.niv) + '</span>' : '')
-      + (x.pq !== null ? ' <span style="font-size:10px;background:#fff3e0;color:#b45309;border-radius:99px;padding:1px 7px;margin-left:4px;">⏱ PQS ' + x.pq + ' j</span>' : '') + '</div>'
-      + '<div style="display:flex;gap:5px;">' + (tel ? '<a href="https://wa.me/' + wa + '" target="_blank" rel="noopener" style="background:#25d366;color:#fff;border-radius:99px;padding:3px 9px;font-size:11px;text-decoration:none;">💬</a><a href="tel:' + tel + '" style="background:#1a1a2e;color:#fff;border-radius:99px;padding:3px 9px;font-size:11px;text-decoration:none;">📞</a>' : '') + '</div></div>'
-      + (x.r
-        ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;font-size:11px;color:#6b7280;">'
-          + '<div>Trimestre : <b style="color:' + qCol + ';">' + ptsFmt(x.q) + '</b> / ' + maxQ + (gs.reached ? ' <span style="color:#16a34a;">🎁 ' + gs.reached.name + '</span>' : ' <span style="color:#9ca3af;">(qualif. ' + PTS.QUALIF + ')</span>') + mini(x.q, maxQ, [PTS.QUALIF].concat(tiers.map(function (t) { return t.v; })), qCol) + '</div>'
-          + '<div>Voyage : <b style="color:#f97316;">' + ptsFmt(x.v) + '</b> / ' + PTS.VOY2 + ' <span style="color:#9ca3af;">(' + PTS.VOY1 + ' · ' + PTS.VOY2 + ')</span>' + mini(x.v, PTS.VOY2, [PTS.VOY1], '#f97316') + '</div></div>'
-          + (pqsLine ? '<div style="font-size:11px;margin-top:5px;">' + pqsLine + '</div>' : '')
-          + '<div style="font-size:10px;color:#9ca3af;margin-top:4px;">' + (!x.stale && x.r.declQ > 0 ? '✍️ ' + ptsFmt(x.r.declQ) + ' ASP déclarés à la main' + (x.r.declMaj ? ' (le ' + new Date(x.r.declMaj).toLocaleDateString('fr-BE') + ')' : '') + ' · ' : '') + (!x.stale && x.r.clawQ > 0 ? '⚠️ clawback −' + ptsFmt(x.r.clawQ) + ' · ' : '') + (x.stale ? 'Données du ' + pcEsc(x.r.qLabel || 'trimestre précédent') + ' — pas ouvert l\'app ce trimestre · ' : '') + (upd ? 'mis à jour le ' + upd : '') + '</div>'
-        : (pqsLine ? '<div style="font-size:11px;margin-top:5px;">' + pqsLine + '</div>' : '') + '<div style="font-size:11px;color:#9ca3af;margin-top:4px;">Pas encore de données : il apparaîtra dès qu\'il aura ouvert l\'app.</div>')
-      + '</div>';
-  }).join('');
-  el.innerHTML = h; el.style.display = 'block';
-}
 // Réseau du sponsor : niveau 1 = filleuls directs, niveaux 2 à 7 via le lien parrain → filleul
 function ptsDownline(meId) {
   var users = Object.keys(PM_USERS || {}).map(function (k) { return PM_USERS[k]; });
@@ -7548,7 +7657,7 @@ async function refreshAgentProfiles() {
 }
 const PM_NIVEAUX = [
   {code:'BC',label:'BC',pts:0},{code:'SC',label:'SC',pts:70},{code:'EC',label:'EC',pts:200},
-  {code:'PC',label:'PC',pts:600},{code:'MC',label:'MC',pts:2500},{code:'NMC',label:'NMC',pts:10000},{code:'PMC',label:'PMC',pts:25000}
+  {code:'PC',label:'PC',pts:600},{code:'MC',label:'MC',pts:1500},{code:'NMC',label:'NMC',pts:3500},{code:'PMC',label:'PMC',pts:10000}
 ];
 const PM_ASP_MAP = {
   'Mobile Child':0,'Mobile Small':1,'Mobile Medium':1,'Mobile Large':1,'Mobile Unlimited':1,
@@ -8875,7 +8984,8 @@ window.pmShowRenewalWall = function (info) {
   var b = 'display:block;width:100%;max-width:260px;margin:6px auto;border:none;border-radius:10px;padding:11px;font-size:13px;font-weight:700;cursor:pointer;';
   var html = '';
   if (!window.ACCES_PUBLIC_ACTIF) { box.innerHTML = ''; return; }
-  if (!isPaid) html += '<button style="' + b + 'background:#f97316;color:#fff;" onclick="payOpenFor(\'upgrade\')">🛒 Commander l\'application — ' + payMoney(PAY.purchase.tvac) + ' TVAC</button>';
+  if (!isPaid && (info && info.expired && c && c.isTest)) html += '';
+  else if (!isPaid) html += '<button style="' + b + 'background:#f97316;color:#fff;" onclick="payOpenFor(\'upgrade\')">🛒 Commander l\'application — ' + payMoney(PAY.purchase.tvac) + ' TVAC</button>';
   else html += '<button style="' + b + 'background:#f97316;color:#fff;" onclick="payOpenFor(\'renewal\')">🔄 Renouveler mon app — ' + payMoney(PAY.renewal.tvac) + ' TVAC / an</button>';
   box.innerHTML = html;
 };
@@ -8889,7 +8999,7 @@ window.pmStoreRenewalWall = function (info) { try { sessionStorage.setItem('pm_w
       var w = JSON.parse(raw);
       var err = document.getElementById('rem-error');
       if (err) { err.textContent = w.msg; err.style.display = 'block'; }
-      pmShowRenewalWall({ consultant: w.consultant });
+      pmShowRenewalWall({ consultant: w.consultant, expired: true });
     } catch (e) {}
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
@@ -13033,8 +13143,8 @@ const CTR_DEFAULT_PRODUCTS = [
   { id: "medium",    label: "📱 Mobile Medium",       cat: "mobile", rates: [35,  40,   12,   20,   15],   asp: 1, aspSoho: 0.5 },
   { id: "unlimited", label: "♾️ Mobile Unlimited",     cat: "mobile", rates: [60,  65,   12,   20,   15],   asp: 1, aspSoho: 0.5 },
   { id: "large",     label: "📱 Mobile Large",        cat: "mobile", rates: [50,  55,   12,   20,   15],   asp: 1, aspSoho: 0.5 },
-  { id: "eneco_elec",label: "⚡ Eneco Électricité",    cat: "energy", rates: [20,  25,   null, null, 20],   asp: 0.5, aspSoho: 0 },
-  { id: "eneco_gaz", label: "🔥 Eneco Gaz",            cat: "energy", rates: [20,  25,   null, null, 20],   asp: 0.5, aspSoho: 0 },
+  { id: "eneco_elec",label: "⚡ Eneco Électricité",    cat: "energy", rates: [20,  25,   null, null, 20],   asp: 0.5, aspSoho: 0.5 },
+  { id: "eneco_gaz", label: "🔥 Eneco Gaz",            cat: "energy", rates: [20,  25,   null, null, 20],   asp: 0.5, aspSoho: 0.5 },
   { id: "chaudiere", label: "🔧 Entretien chaudière",  cat: "energy", rates: [20,  25,   null, null, null], asp: 0.5, aspSoho: 0 },
   { id: "ebilling",  label: "📧 eBilling",             cat: "other",  rates: [5,   5,    null, null, null], asp: 0, aspSoho: 0 },
   { id: "domicil",   label: "🏦 Domiciliation",        cat: "other",  rates: [5,   5,    null, null, null], asp: 0, aspSoho: 0 }
@@ -13645,7 +13755,19 @@ function ctrClawbackPatch(old, newEtat, newAsp) {
   if (!ok && (was === 'Encodé' || was === 'En attente')) {
     ok = confirm('Contrat « ' + (old.nom || '?') + ' » annulé.\n\nAvait-il déjà été ACTIVÉ chez Smart ?\n\nOK = oui : clawback de −' + asp + ' ASP\nAnnuler = non : ses points sont simplement retirés (pas de clawback)');
   }
+  if (ok) ctrQualWarn(old);
   return ok ? { clawback: { asp: asp, date: new Date().toISOString(), from: was, auto: true } } : {};
+}
+// Build 14.159 : contrat du trimestre précédent annulé pendant le 1er mois du trimestre en cours → impact sur le trimestre précédent
+function ctrQualWarn(old) {
+  try {
+    var d = new Date(old.dateContrat || old.date), now = new Date();
+    if (isNaN(d)) return;
+    var qi = function (x) { return x.getFullYear() * 4 + Math.floor(x.getMonth() / 3); };
+    var qs = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
+    if (qi(now) - qi(d) === 1 && now < new Date(qs.getFullYear(), qs.getMonth() + 1, qs.getDate()))
+      alert('⚠️ Ce contrat date du trimestre précédent et il est annulé dans le 1er mois du nouveau trimestre.\n\nSes ASP peuvent encore compter contre ta qualification du trimestre précédent : vérifie que tu as bien tes 10 ASP.');
+  } catch (e) {}
 }
 window.ctrChangeStatus = async function (docId, newStatus) {
   try {
