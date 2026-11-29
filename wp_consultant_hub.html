@@ -609,7 +609,6 @@ Outil pour les consultants Phil-Mobile
           <button onclick="showDashboard(this)" class="menu-item active-item" id="menu-dashboard">📊 Tableau de bord</button>
             <div class="pm-search-box" id="menu-search"><span>🔍</span><input id="pm-search-input" type="search" placeholder="Rechercher (menu, client, contrat…)" autocomplete="off" oninput="pmSearchType(this.value)" onfocus="pmSearchFocus()" onkeydown="pmSearchKey(event)"></div>
           <button onclick="showOnboarding(this)" class="menu-item" id="menu-onboarding" style="display:none;border-color:#f97316;background:#fff7ed;">🚀 Mon démarrage <span id="onb-badge" style="float:right;background:#f97316;color:#fff;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700;"></span></button>
-          <button onclick="showSuiviConso(this)" class="menu-item" id="menu-suivi-conso" style="display:none;border-color:#f97316;background:#fff7ed;">👥 Suivi de mes consultants <span id="suivi-conso-badge" style="float:right;background:#f97316;color:#fff;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700;"></span></button>
           </div>
 
           <button class="pm-sec-toggle" onclick="toggleSection('sec-accueil')"><span>🏠 Accueil</span><span class="pm-sec-arrow" id="arrow-sec-accueil">▾</span></button>
@@ -862,11 +861,6 @@ Outil pour les consultants Phil-Mobile
             <div id="pm-sr-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
             <div id="pm-sr-count" style="font-size:11px;color:#9ca3af;margin:0 2px 10px;"></div>
             <div id="pm-sr-body"></div>
-          </div>
-
-          <!-- Panel Suivi de mes consultants (sponsor) -->
-          <div id="panel-suivi-conso" class="script-panel" style="display:none;border:1px solid #f97316;border-radius:12px;padding:20px;background:#fff;overflow-y:auto;">
-            <div id="suivi-conso-body"></div>
           </div>
 
           <!-- Panel Mon démarrage (nouveaux consultants) -->
@@ -3950,7 +3944,7 @@ async function onbMarkCalled(kind, docId) {
     onbSyncSummary();
   } catch (e) { alert('Enregistrement impossible : ' + e.message); }
 }
-// ----- Suivi de mes consultants (sponsor) : lit uniquement les synthèses « compteurs » des consultants dont il est l'upline direct -----
+// ----- Suivi de mes consultants (sponsor) : lit les synthèses « compteurs » des directs ; affiché depuis la Build 15.2 dans le tableau « Mes consultants » (Mon équipe) -----
 let onbTeam = [];
 async function onbSponsorLoad() {
   const u = pmCurrentUser; if (!u) return;
@@ -3961,42 +3955,6 @@ async function onbSponsorLoad() {
     list.sort(function (a, b) { return (b.dayN || 0) - (a.dayN || 0); });
     onbTeam = list;
   } catch (e) { onbTeam = []; console.log('Suivi consultants:', e.message); }
-  const btn = document.getElementById('menu-suivi-conso');
-  const bd = document.getElementById('suivi-conso-badge');
-  if (btn) btn.style.display = onbTeam.length ? 'block' : 'none';
-  if (bd) bd.textContent = onbTeam.length;
-}
-function onbTeamRender() {
-  const box = document.getElementById('suivi-conso-body'); if (!box) return;
-  const chk = function (ok, label) { return '<div style="font-size:12px;color:' + (ok ? '#16a34a' : '#6b7280') + ';font-weight:' + (ok ? '700' : '400') + ';">' + (ok ? '✅ ' : '⬜ ') + label + '</div>'; };
-  let h = '<div style="font-size:15px;font-weight:700;color:#1a1a1a;">👥 Suivi de mes consultants</div>'
-    + '<div style="font-size:12px;color:#6b7280;margin:2px 0 14px;">Nouveaux consultants de ton équipe directe (120 premiers jours). Tu vois leur progression et le nombre de prospects, jamais les coordonnées de leurs prospects.</div>';
-  if (!onbTeam.length) h += '<div style="font-size:13px;color:#9ca3af;">Aucun consultant en démarrage pour le moment.</div>';
-  onbTeam.forEach(function (r) {
-    const pqsOk = r.pqsValidated || r.pqsDeclared;
-    const bar = function (lbl, got, t) { return '<span style="display:inline-block;margin-right:10px;font-size:11px;color:' + (got >= t ? '#16a34a' : '#374151') + ';font-weight:' + (got >= t ? '700' : '400') + ';">' + lbl + ' ' + onbFmt(got || 0) + '/' + t + '</span>'; };
-    h += '<div style="border:1px solid #f0f0f0;border-radius:10px;padding:12px 14px;margin-bottom:10px;">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><div style="font-size:14px;font-weight:700;color:#1a1a1a;">' + escapeHtmlDocs(r.nom || r.consultantId) + '</div><div style="font-size:12px;font-weight:700;color:#f97316;">Jour ' + (r.dayN || '?') + '/' + ONB_DAYS + '</div></div>'
-      + chk(r.formations, 'Formations obligatoires My Smart')
-      + chk(r.success, 'Formation Success (Bruxelles)')
-      + chk(pqsOk, pqsOk ? (r.pqsValidated ? 'PQS validé' : 'PQS déclaré validé dans My Smart') : (r.pqsReached ? 'PQS : 12 ASP atteints (à valider)' : 'PQS en cours'))
-      + (pqsOk ? '' : '<div style="margin:2px 0 0 20px;">' + bar('📱', r.pqsMobile, ONB_PQS_TARGET.mobile) + bar('⚡', r.pqsEnergy, ONB_PQS_TARGET.energy) + bar('🌐', r.pqsInternet, ONB_PQS_TARGET.internet) + '</div>')
-      + '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #e5e7eb;font-size:12px;color:#374151;">🎯 Prospects consultants : <b>' + (r.coCount || 0) + '/5</b> encodés · <b>' + (r.coCalled || 0) + '</b> appelés<br>👥 Prospects clients : <b>' + (r.clCount || 0) + '</b> encodés · <b>' + (r.clContacted || 0) + '</b> contactés</div>'
-      + '</div>';
-  });
-  box.innerHTML = h;
-}
-function showSuiviConso(btn) {
-  document.querySelectorAll('.menu-item').forEach(function (b) { b.classList.remove('active-item'); });
-  if (btn) btn.classList.add('active-item');
-  document.getElementById('welcome-panel').style.display = 'none';
-  document.getElementById('iframe-panel').style.display = 'none';
-  document.getElementById('suivi-panel').style.display = 'none';
-  document.querySelectorAll('.script-panel').forEach(function (p) { p.style.display = 'none'; });
-  onbTeamRender();
-  document.getElementById('panel-suivi-conso').style.display = 'block';
-  document.body.classList.add('mobile-panel-open');
-  onbSponsorLoad().then(onbTeamRender);
 }
 function onbRefreshUi() {
   const btn = document.getElementById('menu-onboarding');
@@ -6845,7 +6803,7 @@ var PTS_MLM = [
 ];
 var PTS_C = { pts: '#f97316', evol: '#6366f1', mlm: '#9333ea', team: '#0d9488', gift: '#ec4899', voy: '#0ea5e9', exp: '#ca8a04', decl: '#475569' };
 var PTS_MOIS = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
-var _pts = { contracts: null, at: 0, last: null, teamAt: 0, teamData: null, sync: '', b2b: null, b2bLoaded: false, manualQ: {}, manualV: {}, claws: [], manualUpd: {}, net: {}, teamQ: {}, teamListHtml: '', edit: '' };
+var _pts = { contracts: null, at: 0, last: null, teamAt: 0, teamData: null, sync: '', b2b: null, b2bLoaded: false, manualQ: {}, manualV: {}, claws: [], manualUpd: {}, net: {}, teamQ: {}, teamListHtml: '', edit: '', cons: [], consUpd: '', consPanel: '', consRow: '', consPrev: null, consBusy: '', consTxt: '', teamById: {} };
 
 function ptsDate(c) {
   var d = new Date(c.dateContrat || c.date);
@@ -7305,22 +7263,28 @@ function ptsCheck(label, have, need, unit) {
   return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:2px 0;"><span>' + (ok ? '✅' : '⬜') + ' ' + label + '</span><span style="color:' + (ok ? '#16a34a' : '#374151') + ';"><b>' + ptsFmt(have) + '</b> / ' + ptsFmt(need) + (unit || '') + (ok ? '' : ' <span style="color:#b45309;">(encore ' + ptsFmt(need - have) + ')</span>') + '</span></div>';
 }
 // Mise à jour depuis My Smart (Build 15.1.1) : on recopie 2 chiffres du tableau, l'app déduit les points des consultants
+// Directs / consultants actifs déduits du tableau « Mes consultants » (Build 15.2)
+function ptsConsAutoRows() {
+  var n = ptsConsNet(), M = PTS_C.mlm, row = function (l, v) { return '<div style="display:flex;justify-content:space-between;gap:6px;border:1px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin-top:8px;background:#fff;font-size:12px;"><b>' + l + '</b><span><b style="font-size:16px;color:' + M + ';">' + v + '</b></span></div>'; };
+  return row('Frontline <span style="font-weight:400;color:#9ca3af;">(tes directs actifs)</span>', n.fr) + row('Consultants <span style="font-weight:400;color:#9ca3af;">(équipe, actifs)</span>', n.co)
+    + '<div style="font-size:10px;color:#9ca3af;margin-top:4px;">Calculés depuis « Mes consultants » (bloc Mon équipe) : importe une capture de My Smart pour les mettre à jour.</div>';
+}
 function ptsMsHtml(m, tot) {
-  var M = PTS_C.mlm, upd = ptsUpdLabel('n'), inp = 'width:100px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;';
+  var M = PTS_C.mlm, upd = ptsUpdLabel('n'), inp = 'width:100px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;', auto = ptsConsList().length > 0;
   return '<div style="margin-top:12px;border:1px solid ' + M + '55;background:#fff;border-radius:12px;padding:10px 12px;">'
     + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;"><div style="font-size:13px;font-weight:800;color:#111827;">📋 Mettre à jour depuis My Smart</div>'
     + '<div style="font-size:10px;color:#9ca3af;">' + (upd ? 'dernière mise à jour le ' + upd : 'pas encore fait') + '</div></div>'
-    + '<div style="font-size:11px;color:#6b7280;margin-top:2px;">Recopie les deux chiffres de ta ligne dans « Network members » sur My Smart. Pas de calcul : l\'app déduit les points de tes consultants.</div>'
+    + '<div style="font-size:11px;color:#6b7280;margin-top:2px;">' + (auto ? 'Recopie ton Personal smart points (My Smart, « Network members »). Les points de tes consultants viennent du tableau « Mes consultants ».' : 'Recopie les deux chiffres de ta ligne dans « Network members » sur My Smart. Pas de calcul : l\'app déduit les points de tes consultants.') + '</div>'
     + '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:8px;">'
     + '<label style="font-size:11px;color:#374151;font-weight:700;">Personal smart points<br><input id="pts-ms-p" type="number" min="0" step="0.5" value="' + (tot || '') + '" style="' + inp + '"></label>'
-    + '<label style="font-size:11px;color:#374151;font-weight:700;">Team smart points<br><input id="pts-ms-t" type="number" min="0" step="0.5" value="' + (m.pt || '') + '" style="' + inp + '"></label>'
+    + (auto ? '' : '<label style="font-size:11px;color:#374151;font-weight:700;">Team smart points<br><input id="pts-ms-t" type="number" min="0" step="0.5" value="' + (m.pt || '') + '" style="' + inp + '"></label>')
     + '<button onclick="ptsMsSave()" style="background:' + M + ';color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;">Mettre à jour</button></div>'
     + '<div style="font-size:10px;color:#9ca3af;margin-top:6px;">Consultants (déduit) : <b>' + ptsFmt(m.cp) + '</b> pts · Team = tes points + ceux de tes consultants.</div></div>';
 }
 window.ptsMsSave = async function () {
   var u = window.pmCurrentUser; if (!u || typeof pmGetTotalASP !== 'function') return;
-  var p = ptsParseNum((document.getElementById('pts-ms-p') || {}).value), t = ptsParseNum((document.getElementById('pts-ms-t') || {}).value);
-  if (isNaN(p) || isNaN(t)) { alert('Entre les deux nombres de My Smart.'); return; }
+  var p = ptsParseNum((document.getElementById('pts-ms-p') || {}).value), tEl = document.getElementById('pts-ms-t'), t = tEl ? ptsParseNum(tEl.value) : Math.round((p + ptsConsNet().cp) * 10) / 10;
+  if (isNaN(p) || isNaN(t)) { alert(tEl ? 'Entre les deux nombres de My Smart.' : 'Entre ton Personal smart points.'); return; }
   if (t < p) { alert('Le Team smart points ne peut pas être plus petit que tes Personal smart points. Vérifie les deux chiffres.'); return; }
   var m = ptsMlmState(), cp = Math.round((t - p) * 10) / 10;
   if (!confirm('ASP total : ' + ptsFmt(m.own) + ' → ' + ptsFmt(p) + '\nPoints de tes consultants : ' + ptsFmt(m.cp) + ' → ' + ptsFmt(cp) + '\nTeam smart points : ' + ptsFmt(t) + '\n\nOK = enregistrer\nAnnuler = corriger')) return;
@@ -7366,7 +7330,7 @@ function ptsRenderEvol(r) {
   if (m.cur.code !== 'BC' && (m.fr === m.cur.fr || m.co === m.cur.co))
     hn += '<div style="font-size:11px;color:#b45309;background:#fffbeb;border-radius:8px;padding:5px 8px;margin-top:6px;">⚠️ Aucune réserve : si un consultant part, tu repasses payé comme ' + PTS_MLM[Math.max(0, m.idx - 1)].code + '.</div>';
   hn += ptsHelp('Ton titre ne redescend pas, mais ce que tu touches en réseau dépend chaque jour de ton équipe : directs actifs, consultants actifs et points d\'équipe. Garde toujours une petite réserve.', M)
-    + ptsNumRow('nfr', r) + ptsNumRow('nco', r);
+    + (ptsConsList().length ? ptsConsAutoRows() : ptsNumRow('nfr', r) + ptsNumRow('nco', r));
   var ms = ptsMsHtml(m, tot);
   var how = '<details style="margin-top:12px;background:#eef2ff;border-radius:10px;padding:8px 12px;"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#3730a3;">ℹ️ Comment ça marche ?</summary>'
     + '<div style="font-size:12px;color:#312e81;line-height:1.55;margin-top:6px;">'
@@ -7388,38 +7352,13 @@ function ptsRenderTeamCard() {
   var C = PTS_C.team, h = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 12px;">' + ptsNumRow('trec', r) + ptsNumRow('tpqs', r, 'QS1') + ptsNumRow('tpts', r) + '</div>'
     + ptsHelp('Ces chiffres sont à déclarer à la main (tu les vois sur My Smart SN). Les points réseau s\'ajoutent à tes ASP pour tes gifts, et un QS1 te qualifie pour le trimestre.', C)
     + ptsExpertHtml(r, ['network'], '🌐 Network Expert', C) + '<div style="margin-top:2px;">' + ptsRecruitExpertHtml(r) + '</div>'
-    + (_pts.teamListHtml || '');
+    + ptsConsHtml();
   ptsPaint('pm-team-card', C, '#f0fdfa', '👥', 'Mon équipe', 'Trimestre ' + r.q.label + ' · tes chiffres réseau', h,
-    'recrues ' + ptsFmt(r.decl.rec) + ' · PQS ' + ptsFmt(r.decl.pqs) + ' · ' + ptsFmt(r.netPts) + ' pts');
+    ptsConsList().length ? ptsConsSummary() : 'recrues ' + ptsFmt(r.decl.rec) + ' · PQS ' + ptsFmt(r.decl.pqs) + ' · ' + ptsFmt(r.netPts) + ' pts');
 }
-// Liste (information) des filleuls directs qui utilisent l'app
+// Données des filleuls qui ont l'app (Build 15.2 : affichées dans le tableau « Mes consultants »)
 function ptsTeamRender(members, byId) {
-  var now = new Date(), cq = ptsQuarter(now), dq = ptsDaysLeft(cq.end);
-  if (!members.length) { _pts.teamListHtml = ''; ptsRenderTeamCard(); return; }
-  var rows = members.map(function (m) {
-    var r = byId[m.id], q = 0, flags = [];
-    if (r) {
-      q = r.qKey === cq.key ? (r.qAsp || 0) : 0;
-      if (q === 0 && dq <= 30) flags.push('Aucun ASP ce trimestre (risque de Cancelled)');
-      else if (q < PTS.QUALIF && dq <= 30) flags.push('Qualification en danger (' + ptsFmt(q) + '/' + PTS.QUALIF + ', ' + dq + ' j)');
-      if (r.pqsActive && r.pqsDeadline) { var dl = Math.ceil((new Date(r.pqsDeadline).getTime() - Date.now()) / 86400000); if (dl > 0 && dl <= 10) flags.push('PQS : ' + dl + ' j restants'); }
-    }
-    return { m: m, r: r, q: q, flags: flags };
-  });
-  var todo = rows.filter(function (x) { return x.flags.length; });
-  var h = '<details style="margin-top:12px;"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:' + PTS_C.team + ';">Mes directs qui utilisent l\'app (' + rows.length + ') ▾</summary><div style="margin-top:8px;">'
-    + '<div style="font-size:10px;color:#9ca3af;margin-bottom:6px;">Information seulement : tous tes consultants n\'ont pas l\'app, ces chiffres ne servent pas à calculer tes points.</div>';
-  if (todo.length) h += '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:12px;"><div style="font-weight:700;color:#b91c1c;margin-bottom:3px;">📞 À relancer</div>'
-    + todo.map(function (x) { return '<div>• <b>' + pcEsc(x.m.name || x.m.fullName || x.m.id) + '</b> — ' + pcEsc(x.flags.join(' · ')) + '</div>'; }).join('') + '</div>';
-  h += rows.map(function (x) {
-    var m = x.m, tel = String(m.phone || '').replace(/[^\d+]/g, ''), wa = tel.replace(/^\+/, '').replace(/^0/, '32');
-    var qCol = x.q >= PTS.QUALIF ? '#16a34a' : (dq <= 30 ? '#dc2626' : '#f97316');
-    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid #f0f0f0;border-radius:10px;padding:6px 10px;margin-bottom:5px;font-size:12px;">'
-      + '<div><b>' + pcEsc(m.name || m.fullName || m.id) + '</b>' + (x.r && x.r.niv ? ' <span style="font-size:10px;background:#f3f4f6;color:#6b7280;border-radius:99px;padding:1px 7px;">' + pcEsc(x.r.niv) + '</span>' : '')
-      + '<div style="font-size:11px;color:#6b7280;">' + (x.r ? 'Trimestre : <b style="color:' + qCol + ';">' + ptsFmt(x.q) + '</b> ASP' : 'Pas encore de données') + '</div></div>'
-      + '<div style="display:flex;gap:5px;">' + (tel ? '<a href="https://wa.me/' + wa + '" target="_blank" rel="noopener" style="background:#25d366;color:#fff;border-radius:99px;padding:3px 9px;font-size:11px;text-decoration:none;">💬</a><a href="tel:' + tel + '" style="background:#1a1a2e;color:#fff;border-radius:99px;padding:3px 9px;font-size:11px;text-decoration:none;">📞</a>' : '') + '</div></div>';
-  }).join('') + '</div></details>';
-  _pts.teamListHtml = h; ptsRenderTeamCard();
+  _pts.teamById = byId || {}; _pts.teamListHtml = ''; ptsRenderTeamCard();
 }
 
 // ----- Déclarer mes ASP (Build 14.158) : totaux saisis à la main + clawback -----
@@ -7579,7 +7518,7 @@ async function ptsLoadB2b(u) {
   _pts.b2bLoaded = true;
   try {
     var s = await window.getDoc(window.doc(window.db, 'pointsSuivi', u.id));
-    if (s && s.exists && s.exists()) { var d = s.data(); if (d.b2bQKey) _pts.b2b = { qKey: d.b2bQKey, asp: Number(d.b2bAsp) || 0 }; if (d.manualQ && typeof d.manualQ === 'object') _pts.manualQ = d.manualQ; if (d.manualV && typeof d.manualV === 'object') _pts.manualV = d.manualV; if (Array.isArray(d.claws)) _pts.claws = d.claws; if (d.manualUpd && typeof d.manualUpd === 'object') _pts.manualUpd = d.manualUpd; if (d.net && typeof d.net === 'object') _pts.net = d.net; if (d.teamQ && typeof d.teamQ === 'object') _pts.teamQ = d.teamQ; }
+    if (s && s.exists && s.exists()) { var d = s.data(); if (d.b2bQKey) _pts.b2b = { qKey: d.b2bQKey, asp: Number(d.b2bAsp) || 0 }; if (d.manualQ && typeof d.manualQ === 'object') _pts.manualQ = d.manualQ; if (d.manualV && typeof d.manualV === 'object') _pts.manualV = d.manualV; if (Array.isArray(d.claws)) _pts.claws = d.claws; if (d.manualUpd && typeof d.manualUpd === 'object') _pts.manualUpd = d.manualUpd; if (d.net && typeof d.net === 'object') _pts.net = d.net; if (d.teamQ && typeof d.teamQ === 'object') _pts.teamQ = d.teamQ; if (Array.isArray(d.cons)) { _pts.cons = d.cons; _pts.consUpd = d.consUpd || ''; ptsConsApplyNet(); } }
   } catch (e) { console.log('B2B illisible:', e.message); }
 }
 
@@ -7606,7 +7545,7 @@ function ptsDownline(meId) {
 }
 async function ptsLoadTeam(u) {
   var levels = ptsDownline(u.id), level1 = levels[0] || [];
-  if (!level1.length) { _pts.teamData = { level1: [], byId: {}, total: 0, net: { pts: 0, withData: 0, byLevel: [] } }; ptsTeamRender([], {}); ptsRenderExtras(); return; }
+  if (!level1.length) { _pts.teamData = { level1: [], byId: {}, total: 0, net: { pts: 0, withData: 0, byLevel: [] } }; try { await onbSponsorLoad(); } catch (e) {} ptsTeamRender([], {}); ptsRenderExtras(); return; }
   var byId = {}, all = [];
   levels.forEach(function (lv) { lv.forEach(function (x) { all.push(x); }); });
   try {
@@ -7630,6 +7569,7 @@ async function ptsLoadTeam(u) {
   });
   total = all.length;
   _pts.teamData = { level1: level1, byId: byId, total: total, net: { pts: Math.round(byLevel.reduce(function (a, b) { return a + b; }, 0) * 10) / 10, withData: withData, byLevel: byLevel } };
+  try { await onbSponsorLoad(); } catch (e) {}
   ptsTeamRender(level1, byId);
   ptsRenderExtras();
 }
@@ -7652,6 +7592,292 @@ async function ptsRefresh(force) {
     if (Date.now() - _pts.teamAt > 60000 || force) { _pts.teamAt = Date.now(); ptsLoadTeam(u); }
   } catch (e) { console.log('Mes points indisponibles:', e.message); }
 }
+// ----- Mes consultants (Build 15.2) : tableau de ton réseau, rempli par capture, collage ou à la main -----
+// Stocké uniquement dans TON suivi (pointsSuivi/{ton id}) : rien n'est écrit chez les autres consultants.
+var PTS_CONS_ST = ['Active', 'Pending', 'Cancelled', 'Inactive'];
+function ptsConsList() { return Array.isArray(_pts.cons) ? _pts.cons : []; }
+function ptsConsIsActive(x) { return /^active$/i.test(x.st || ''); }
+// Chiffres réseau déduits du tableau : directs actifs, consultants actifs, points de l'équipe (somme des Personal smart points)
+function ptsConsNet() {
+  var fr = 0, co = 0, cp = 0;
+  ptsConsList().forEach(function (x) { if (ptsConsIsActive(x)) { co++; if (Number(x.lv) === 1) fr++; } cp += Number(x.pp) || 0; });
+  return { fr: fr, co: co, cp: Math.round(cp * 10) / 10 };
+}
+function ptsConsApplyNet() {
+  if (!ptsConsList().length) return;
+  var n = ptsConsNet();
+  _pts.net = Object.assign({}, _pts.net || {}, { fr: n.fr, co: n.co, cpts: n.cp });
+}
+function ptsConsDmy(s) { var m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : ''; }
+function ptsConsDate(iso) { if (!iso) return null; var d = new Date(String(iso).length <= 10 ? iso + 'T12:00:00' : iso); return isNaN(d.getTime()) ? null : d; }
+function ptsConsDays(iso) { var d = ptsConsDate(iso); return d ? Math.floor((Date.now() - d.getTime()) / 86400000) : null; }
+function ptsConsFr(iso) { var d = ptsConsDate(iso); return d ? d.toLocaleDateString('fr-BE') : ''; }
+function ptsConsNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0; }
+function ptsConsAbbr(t) { var w = String(t || '').trim().split(/\s+/).filter(Boolean); return w.length > 1 ? w.map(function (x) { return x.charAt(0).toUpperCase(); }).join('') : String(t || ''); }
+function ptsConsNorm(o) {
+  var id = String(o.id || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (!/^[A-Z0-9]{3,20}$/.test(id) || !/[A-Z]/.test(id)) return null;
+  var st = String(o.st || 'Active').trim(), low = st.toLowerCase();
+  st = PTS_CONS_ST.filter(function (s) { return s.toLowerCase() === low; })[0] || st.slice(0, 20) || 'Active';
+  var lv = parseInt(o.lv, 10); if (!(lv >= 1 && lv <= 9)) lv = 1;
+  var sd = /^\d{4}-\d{2}-\d{2}$/.test(String(o.sd || '')) ? o.sd : ptsConsDmy(o.sd);
+  var pp = ptsConsNum(o.pp);
+  return {
+    id: id, nm: String(o.nm || '').replace(/\s+/g, ' ').trim().slice(0, 60), ti: String(o.ti || '').replace(/\s+/g, ' ').trim().slice(0, 40), st: st, sd: sd || '',
+    fl: parseInt(o.fl, 10) || 0, nc: parseInt(o.nc, 10) || 0, pp: pp, tp: (o.tp === undefined || o.tp === '' || o.tp === null) ? pp : ptsConsNum(o.tp),
+    sp: String(o.sp || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase(), lv: lv
+  };
+}
+// Lecture du tableau « Network members » copié depuis My Smart (colonnes séparées par des tabulations, ou par des espaces)
+function ptsConsParseText(txt) {
+  var out = [], re = /^\W*(?:\d+\s+)?([A-Za-z]{2,}\d{1,7})\s+(.+?)\s+((?:national master|prestige master|business|senior|expert|premium|master)\s+consultant)\s+(\S+)\s+(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d+)\s+(\d+)\s+([\d.,]+)\s+([\d.,]+)\s+([A-Za-z]{2,}\d{1,7})\s+(\d+)\s*$/i;
+  String(txt || '').split(/\r?\n/).forEach(function (ln) {
+    var t = ln.split('\t').map(function (s) { return s.trim(); }), i, o = null, m;
+    for (i = 0; i < t.length; i++) if (/^[A-Za-z]{2,}\d{1,7}$/.test(t[i])) break;
+    if (t.length >= 11 && i + 10 < t.length) o = { id: t[i], nm: t[i + 1], ti: t[i + 2], st: t[i + 3], sd: t[i + 4], fl: t[i + 5], nc: t[i + 6], pp: t[i + 7], tp: t[i + 8], sp: t[i + 9], lv: t[i + 10] };
+    else if ((m = ln.replace(/\s+/g, ' ').trim().match(re))) o = { id: m[1], nm: m[2], ti: m[3], st: m[4], sd: m[5], fl: m[6], nc: m[7], pp: m[8], tp: m[9], sp: m[10], lv: m[11] };
+    var n = o ? ptsConsNorm(o) : null; if (n) out.push(n);
+  });
+  return out;
+}
+// Lecture d'une capture d'écran du même tableau (service de lecture déjà utilisé pour les factures)
+async function ptsConsReadImage(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) throw new Error('Formats acceptés : capture JPG, PNG ou WebP.');
+  if (file.size > 10 * 1024 * 1024) throw new Error('Fichier trop lourd (10 Mo maximum).');
+  if (!window.geminiImportModel) throw new Error("Le service de lecture n'est pas encore prêt, réessaie dans un instant.");
+  var mime = file.type || (/\.png$/i.test(file.name) ? 'image/png' : 'image/jpeg');
+  var prompt = 'Cette image est le tableau « Network members » de My Smart SN. Lis chaque ligne visible et réponds UNIQUEMENT avec du JSON : '
+    + '{"rows":[{"smartId":"","name":"","title":"","status":"","signed":"jj/mm/aaaa","frontline":0,"consultants":0,"personal":0,"team":0,"sponsor":"","level":1}]}. '
+    + 'Colonnes du tableau : Smart id, Consultant, Title, Status, Signed date, Frontline consultants, Consultants, Personal smart points, Smart points, Sponsor, Relative level. '
+    + 'Règles : une entrée par ligne, n\'invente rien, ignore les lignes illisibles, nombres avec un point décimal (23,50 devient 23.5), date au format jj/mm/aaaa.';
+  var base64 = await ctrFileToBase64(file);
+  var res = await window.geminiImportModel.generateContent([{ inlineData: { mimeType: mime, data: base64 } }, { text: prompt }]);
+  var raw = res.response.text(), m = raw.match(/\{[\s\S]*\}/), data = JSON.parse(m ? m[0] : raw), out = [];
+  (Array.isArray(data.rows) ? data.rows : []).forEach(function (r) {
+    var n = ptsConsNorm({ id: r.smartId, nm: r.name, ti: r.title, st: r.status, sd: r.signed, fl: r.frontline, nc: r.consultants, pp: r.personal, tp: r.team, sp: r.sponsor, lv: r.level });
+    if (n) out.push(n);
+  });
+  return out;
+}
+// Fusion avec le tableau existant : mise à jour par Smart id, tes corrections d'étapes sont gardées, les absents sont conservés
+function ptsConsMerge(rows) {
+  var me = String((window.pmCurrentUser || {}).id || '').toLowerCase(), by = {}, seen = {}, add = 0, upd = 0, now = ptsTodayISO();
+  ptsConsList().forEach(function (x) { by[x.id] = x; });
+  rows.forEach(function (n) {
+    if (n.id.toLowerCase() === me || seen[n.id]) return;
+    seen[n.id] = 1;
+    var o = by[n.id];
+    if (o) { upd++; n.ed = o.ed || {}; n.pc = (Number(o.pp) !== n.pp) ? now : (o.pc || now); }
+    else { add++; n.ed = {}; n.pc = now; }
+    n.man = 0; by[n.id] = n;
+  });
+  var list = Object.keys(by).map(function (k) { return by[k]; }), absent = list.filter(function (x) { return !seen[x.id]; }).length;
+  list.sort(function (a, b) { return (a.lv - b.lv) || String(a.nm).localeCompare(String(b.nm)); });
+  return { list: list, add: add, upd: upd, absent: absent, total: Object.keys(seen).length };
+}
+function ptsConsUser(id) {
+  var k = String(id).toLowerCase(), ks = Object.keys(window.PM_USERS || PM_USERS || {});
+  for (var i = 0; i < ks.length; i++) if (ks[i].toLowerCase() === k) return PM_USERS[ks[i]];
+  return null;
+}
+function ptsConsApp(id) {
+  var k = String(id).toLowerCase(), l = (typeof onbTeam !== 'undefined' && onbTeam) || [];
+  for (var i = 0; i < l.length; i++) if (String(l[i].consultantId).toLowerCase() === k) return l[i];
+  return null;
+}
+// Valeur d'une étape : ta correction d'abord, sinon ce que le consultant a lui-même coché dans l'app
+function ptsConsStepVal(x, key) {
+  var ed = x.ed || {}, a = ptsConsApp(x.id);
+  if (ed[key] !== undefined && ed[key] !== null) return ed[key];
+  if (!a) return (key === 'fo' || key === 'su' || key === 'pq') ? false : 0;
+  if (key === 'fo') return !!a.formations;
+  if (key === 'su') return !!a.success;
+  if (key === 'pq') return !!(a.pqsValidated || a.pqsDeclared);
+  return Number(key === 'pm' ? a.pqsMobile : (key === 'pe' ? a.pqsEnergy : a.pqsInternet)) || 0;
+}
+function ptsConsHasSteps(x) {
+  if (Number(x.lv) !== 1 || !ptsConsIsActive(x)) return false;
+  var d = ptsConsDays(x.sd);
+  return !!ptsConsApp(x.id) || (d !== null && d <= ONB_DAYS) || Object.keys(x.ed || {}).length > 0;
+}
+function ptsConsFlags(x, cq, dq) {
+  var flags = [], d = ptsConsDays(x.sd), u = ptsConsUser(x.id), r = u && _pts.teamById ? _pts.teamById[u.id] : null;
+  var sdt = ptsConsDate(x.sd), amn = false;
+  if (sdt) amn = ((new Date().getFullYear() * 4 + Math.floor(new Date().getMonth() / 3)) - (sdt.getFullYear() * 4 + Math.floor(sdt.getMonth() / 3))) <= 2;
+  if (ptsConsIsActive(x) && !amn && dq <= 30) {
+    if (r) {
+      var q = r.qKey === cq.key ? (r.qAsp || 0) : 0;
+      if (q === 0) flags.push('Aucun ASP ce trimestre (risque de Cancelled)');
+      else if (q < PTS.QUALIF) flags.push('Qualification en danger (' + ptsFmt(q) + '/' + PTS.QUALIF + ', ' + dq + ' j)');
+    } else {
+      var dp = ptsConsDays(x.pc);
+      if (dp !== null && dp >= 30) flags.push('Aucun nouveau point depuis ' + dp + ' j (à vérifier sur My Smart)');
+    }
+  }
+  if (ptsConsIsActive(x) && Number(x.lv) === 1 && d !== null && d <= 60 && !ptsConsStepVal(x, 'pq')) {
+    var dl = 40 - d;
+    if (dl > 0 && dl <= 10) flags.push('PQS : ' + dl + ' j restants');
+    else if (dl <= 0) flags.push('PQS : délai de 40 j dépassé');
+  }
+  return { flags: flags, amn: amn, user: u };
+}
+async function ptsConsSave() {
+  ptsConsApplyNet();
+  _pts.consUpd = ptsTodayISO();
+  _pts.manualUpd = Object.assign({}, _pts.manualUpd || {}, { n: _pts.consUpd });
+  var ok = await ptsPersist({ cons: _pts.cons, consUpd: _pts.consUpd, net: _pts.net, manualUpd: _pts.manualUpd });
+  ptsRenderTeamCard();
+  if (_pts.last) { try { ptsRenderEvol(_pts.last); } catch (e) {} }
+  return ok;
+}
+function ptsConsInput(id, lbl, val, type, extra) {
+  return '<label style="font-size:11px;color:#374151;font-weight:700;">' + lbl + '<br><input id="' + id + '" type="' + (type || 'text') + '" value="' + pcEsc(String(val == null ? '' : val)).replace(/"/g, '&quot;') + '" ' + (extra || '') + ' style="width:' + (type === 'number' ? '90' : '150') + 'px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;margin-top:2px;"></label>';
+}
+function ptsConsFormHtml(x) {
+  var C = PTS_C.team, edit = !!x, x0 = x || { id: '', nm: '', st: 'Active', lv: 1, sd: '', pp: '' };
+  return '<div style="border:1px solid ' + C + '55;background:#fff;border-radius:12px;padding:10px 12px;margin-top:8px;">'
+    + '<div style="font-size:13px;font-weight:800;color:#111827;">' + (edit ? '✏️ Corriger ' + pcEsc(x0.nm || x0.id) : '➕ Ajouter un consultant à la main') + '</div>'
+    + '<div style="font-size:11px;color:#6b7280;margin:2px 0 8px;">' + (edit ? 'Au prochain import, les chiffres de My Smart auront le dernier mot.' : 'Pour un consultant de ton réseau qui n\'a pas l\'app. Prénom et Smart id suffisent, le reste est facultatif.') + '</div>'
+    + '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">'
+    + ptsConsInput('pts-cf-nm', 'Prénom (et nom)', x0.nm) + ptsConsInput('pts-cf-id', 'Smart id', x0.id, 'text', (edit ? 'readonly' : 'placeholder="LOTUS123"'))
+    + ptsConsInput('pts-cf-lv', 'Niveau', x0.lv || 1, 'number', 'min="1" max="9" step="1"')
+    + '<label style="font-size:11px;color:#374151;font-weight:700;">Statut<br><select id="pts-cf-st" style="padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;margin-top:2px;">'
+    + PTS_CONS_ST.map(function (s) { return '<option' + (s === x0.st ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label>'
+    + ptsConsInput('pts-cf-sd', 'Date de signature', x0.sd, 'date') + ptsConsInput('pts-cf-pp', 'Personal smart points', x0.pp, 'number', 'min="0" step="0.5"')
+    + '</div><div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">'
+    + '<button onclick="ptsConsFormSave(\'' + (edit ? x0.id : '') + '\')" style="background:' + C + ';color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;">Enregistrer</button>'
+    + '<button onclick="ptsConsPanel(\'\')" style="background:#f3f4f6;color:#374151;border:none;border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer;">Annuler</button></div></div>';
+}
+function ptsConsImportHtml() {
+  var C = PTS_C.team, pv = _pts.consPrev, h = '<div style="border:1px solid ' + C + '55;background:#fff;border-radius:12px;padding:10px 12px;margin-top:8px;">'
+    + '<div style="font-size:13px;font-weight:800;color:#111827;">📥 Importer mon réseau depuis My Smart</div>';
+  if (_pts.consBusy) return h + '<div style="font-size:12px;color:#6b7280;margin-top:8px;">⏳ ' + pcEsc(_pts.consBusy) + '</div></div>';
+  if (pv) {
+    var m = pv.m;
+    h += '<div style="font-size:12px;color:#374151;margin:6px 0;"><b>' + m.total + '</b> lignes lues : <b style="color:#16a34a;">' + m.add + '</b> nouvelle(s), <b>' + m.upd + '</b> mise(s) à jour'
+      + (m.absent ? ', <b style="color:#b45309;">' + m.absent + '</b> absente(s) de cette lecture (conservée(s))' : '') + '.</div>'
+      + '<div style="max-height:220px;overflow:auto;border:1px solid #f0f0f0;border-radius:8px;">'
+      + pv.rows.map(function (n) { return '<div style="display:flex;justify-content:space-between;gap:6px;font-size:11px;padding:4px 8px;border-bottom:1px solid #f5f5f5;"><span><b>' + pcEsc(n.nm || n.id) + '</b> · ' + pcEsc(n.id) + ' · ' + pcEsc(ptsConsAbbr(n.ti)) + ' · ' + pcEsc(n.st) + ' · N' + n.lv + '</span><span>' + ptsFmt(n.pp) + ' pts</span></div>'; }).join('') + '</div>'
+      + '<div style="font-size:11px;color:#6b7280;margin-top:6px;">Vérifie que les chiffres correspondent à My Smart avant d\'enregistrer.</div>'
+      + '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;"><button onclick="ptsConsImportOk()" style="background:' + C + ';color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;">✅ Enregistrer</button>'
+      + '<button onclick="ptsConsPanel(\'imp\')" style="background:#f3f4f6;color:#374151;border:none;border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer;">Recommencer</button></div></div>';
+    return h;
+  }
+  h += '<div style="font-size:11px;color:#6b7280;margin:2px 0 8px;">Dans My Smart, ouvre « Network members », puis envoie une capture du tableau, ou sélectionne les lignes, copie et colle-les ici.</div>'
+    + '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;">'
+    + '<label style="background:' + C + ';color:#fff;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;">📷 Choisir une capture<input type="file" accept="image/png,image/jpeg,image/webp" onchange="ptsConsPickImg(this)" style="display:none;"></label>'
+    + '<div style="flex:1 1 220px;"><textarea id="pts-cons-txt" oninput="ptsConsTxt(this)" placeholder="…ou colle ici les lignes copiées de My Smart" style="width:100%;min-height:70px;box-sizing:border-box;padding:6px 8px;border:1px solid #d1d5db;border-radius:8px;font-size:12px;font-family:Arial,sans-serif;">' + pcEsc(_pts.consTxt || '') + '</textarea>'
+    + '<button onclick="ptsConsReadTxt()" style="margin-top:4px;background:#fff;color:' + C + ';border:1px solid ' + C + ';border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">Lire le texte collé</button></div></div>'
+    + '<div style="margin-top:8px;"><a href="#" onclick="ptsConsPanel(\'\');return false;" style="font-size:12px;color:#6b7280;">Annuler</a></div></div>';
+  return h;
+}
+function ptsConsRowHtml(x, f) {
+  var C = PTS_C.team, open = _pts.consRow === x.id, dot = ptsConsIsActive(x) ? '#16a34a' : (/pending/i.test(x.st) ? '#f59e0b' : '#9ca3af'), a = ptsConsApp(x.id);
+  var chip = function (t, bg, fg) { return '<span style="font-size:10px;background:' + bg + ';color:' + fg + ';border-radius:99px;padding:1px 7px;white-space:nowrap;">' + t + '</span>'; };
+  var h = '<div style="border:1px solid ' + (f.flags.length ? '#fecaca' : '#e5e7eb') + ';border-radius:10px;margin-top:6px;background:#fff;">'
+    + '<div onclick="ptsConsToggle(\'' + x.id + '\')" style="cursor:pointer;display:flex;align-items:center;gap:6px;padding:7px 10px;flex-wrap:wrap;font-size:12px;">'
+    + '<span style="width:9px;height:9px;border-radius:50%;background:' + dot + ';flex-shrink:0;"></span><b>' + pcEsc(f.user ? (f.user.fullName || f.user.name || x.nm) : (x.nm || x.id)) + '</b>'
+    + (x.ti ? chip(pcEsc(ptsConsAbbr(x.ti)), '#f3f4f6', '#6b7280') : '') + chip('N' + x.lv, C + '1a', C) + (f.user ? '' : chip('hors app', '#f3f4f6', '#9ca3af'))
+    + (f.flags.length ? chip('⚠️ ' + f.flags.length, '#fef2f2', '#b91c1c') : '')
+    + '<span style="margin-left:auto;color:#6b7280;"><b style="color:#111827;">' + ptsFmt(x.pp) + '</b> pts ' + (open ? '▾' : '▸') + '</span></div>';
+  if (open) {
+    h += '<div style="padding:2px 10px 10px;border-top:1px dashed #e5e7eb;font-size:12px;color:#374151;">'
+      + '<div style="color:#6b7280;margin:6px 0;">' + pcEsc(x.id) + ' · ' + pcEsc(x.st) + (x.sd ? ' · signé le ' + ptsConsFr(x.sd) : '') + (x.sp ? ' · sponsor ' + pcEsc(x.sp) : '')
+      + ' · équipe ' + ptsFmt(x.tp) + ' pts' + (x.man ? ' · ajouté à la main' : '') + (f.amn ? ' · 🛡️ amnistie (3 premiers trimestres)' : '') + '</div>'
+      + f.flags.map(function (t) { return '<div style="color:#b91c1c;font-weight:700;">⚠️ ' + pcEsc(t) + '</div>'; }).join('');
+    if (ptsConsHasSteps(x)) {
+      var ed = x.ed || {}, mod = Object.keys(ed).length > 0;
+      var chk = function (k, lbl) { var v = ptsConsStepVal(x, k); return '<div onclick="ptsConsStep(\'' + x.id + '\',\'' + k + '\')" style="cursor:pointer;color:' + (v ? '#16a34a' : '#6b7280') + ';font-weight:' + (v ? '700' : '400') + ';padding:1px 0;">' + (v ? '✅ ' : '⬜ ') + lbl + '</div>'; };
+      var cnt = function (k, ic, t) { return '<label style="font-size:11px;margin-right:10px;">' + ic + ' <input type="number" min="0" step="1" value="' + ptsConsStepVal(x, k) + '" onchange="ptsConsCnt(\'' + x.id + '\',\'' + k + '\',this.value)" style="width:46px;padding:3px 5px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;"> /' + t + '</label>'; };
+      h += '<div style="margin-top:8px;"><div style="font-size:11px;font-weight:700;color:' + C + ';">Démarrage' + (mod ? ' <span style="font-weight:400;color:#9ca3af;">(modifié par toi)</span>' : '') + (a ? '' : ' <span style="font-weight:400;color:#9ca3af;">(tu le suis à la main)</span>') + '</div>'
+        + chk('fo', 'Formations obligatoires My Smart') + chk('su', 'Formation Success (Bruxelles)') + chk('pq', 'PQS validé')
+        + (ptsConsStepVal(x, 'pq') ? '' : '<div style="margin:3px 0 0 20px;">' + cnt('pm', '📱', ONB_PQS_TARGET.mobile) + cnt('pe', '⚡', ONB_PQS_TARGET.energy) + cnt('pi', '🌐', ONB_PQS_TARGET.internet) + '</div>') + '</div>';
+    }
+    if (a) h += '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #e5e7eb;font-size:12px;">🎯 Prospects consultants : <b>' + (a.coCount || 0) + '/5</b> encodés · <b>' + (a.coCalled || 0) + '</b> appelés<br>👥 Prospects clients : <b>' + (a.clCount || 0) + '</b> encodés · <b>' + (a.clContacted || 0) + '</b> contactés</div>';
+    var tel = f.user && f.user.phone ? String(f.user.phone).replace(/[^\d+]/g, '') : '', wa = tel.replace(/^\+/, '').replace(/^0/, '32');
+    h += '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">'
+      + (tel ? '<a href="https://wa.me/' + wa + '" target="_blank" rel="noopener" style="background:#25d366;color:#fff;border-radius:99px;padding:4px 10px;font-size:11px;text-decoration:none;">💬 WhatsApp</a><a href="tel:' + tel + '" style="background:#1a1a2e;color:#fff;border-radius:99px;padding:4px 10px;font-size:11px;text-decoration:none;">📞</a>' : '')
+      + '<button onclick="ptsConsPanel(\'edit:' + x.id + '\')" style="background:#f3f4f6;color:#374151;border:none;border-radius:99px;padding:4px 10px;font-size:11px;cursor:pointer;">✏️ Corriger</button>'
+      + '<button onclick="ptsConsDel(\'' + x.id + '\')" style="background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:99px;padding:4px 10px;font-size:11px;cursor:pointer;">🗑️ Retirer</button></div></div>';
+  }
+  return h + '</div>';
+}
+function ptsConsHtml() {
+  var C = PTS_C.team, l = ptsConsList(), cq = ptsQuarter(new Date()), dq = ptsDaysLeft(cq.end), n = ptsConsNet(), upd = ptsConsFr(_pts.consUpd);
+  var rows = l.map(function (x) { return { x: x, f: ptsConsFlags(x, cq, dq) }; }), todo = rows.filter(function (y) { return y.f.flags.length; });
+  var panel = _pts.consPanel || '', ed = /^edit:/.test(panel) ? l.filter(function (x) { return x.id === panel.slice(5); })[0] : null;
+  var h = '<div style="margin-top:14px;border-top:1px dashed #e5e7eb;padding-top:12px;">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><div><div style="font-size:14px;font-weight:800;color:#111827;">👥 Mes consultants' + (l.length ? ' <span style="font-weight:400;color:#6b7280;font-size:12px;">(' + l.length + ')</span>' : '') + '</div>'
+    + '<div style="font-size:10px;color:#9ca3af;">' + (upd ? 'mis à jour le ' + upd + ' · ' : '') + 'visible par toi seul, avec ou sans l\'app</div></div>'
+    + '<div style="display:flex;gap:6px;"><button onclick="ptsConsPanel(\'imp\')" style="background:' + C + ';color:#fff;border:none;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">📥 Importer</button>'
+    + '<button onclick="ptsConsPanel(\'add\')" style="background:#fff;color:' + C + ';border:1px solid ' + C + ';border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">➕ Ajouter</button></div></div>';
+  if (panel === 'imp') h += ptsConsImportHtml();
+  else if (panel === 'add') h += ptsConsFormHtml(null);
+  else if (ed) h += ptsConsFormHtml(ed);
+  if (!l.length) return h + '<div style="font-size:12px;color:#9ca3af;margin-top:8px;">Pas encore de tableau. Importe une capture de « Network members » (My Smart) : l\'app calcule alors tes directs actifs, tes consultants actifs et leurs points.</div></div>';
+  h += '<div style="font-size:11px;color:#6b7280;margin-top:8px;"><b>' + n.fr + '</b> directs actifs · <b>' + n.co + '</b> consultants actifs · <b>' + ptsFmt(n.cp) + '</b> pts d\'équipe <span style="color:#9ca3af;">(calculés depuis ce tableau)</span></div>';
+  if (todo.length) h += '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12px;"><div style="font-weight:700;color:#b91c1c;margin-bottom:3px;">📞 À relancer</div>'
+    + todo.map(function (y) { return '<div>• <b>' + pcEsc(y.x.nm || y.x.id) + '</b> : ' + pcEsc(y.f.flags.join(' · ')) + '</div>'; }).join('') + '</div>';
+  return h + rows.map(function (y) { return ptsConsRowHtml(y.x, y.f); }).join('') + '</div>';
+}
+function ptsConsSummary() {
+  var n = ptsConsNet(), c = ptsConsList().length, cq = ptsQuarter(new Date()), dq = ptsDaysLeft(cq.end), w = 0;
+  ptsConsList().forEach(function (x) { if (ptsConsFlags(x, cq, dq).flags.length) w++; });
+  return n.fr + ' directs · ' + n.co + ' actifs · ' + ptsFmt(n.cp) + ' pts' + (w ? ' · ⚠️ ' + w : '');
+}
+window.ptsConsPanel = function (k) { _pts.consPanel = k || ''; _pts.consPrev = null; _pts.consBusy = ''; ptsRenderTeamCard(); };
+window.ptsConsToggle = function (id) { _pts.consRow = _pts.consRow === id ? '' : id; ptsRenderTeamCard(); };
+window.ptsConsTxt = function (el) { _pts.consTxt = el.value; };
+window.ptsConsPreview = function (rows) {
+  if (!rows.length) { alert('Aucune ligne reconnue. Vérifie que la capture ou le texte contient bien le tableau « Network members » avec la colonne Smart id.'); _pts.consBusy = ''; ptsRenderTeamCard(); return; }
+  _pts.consBusy = ''; _pts.consPrev = { rows: rows, m: ptsConsMerge(rows) }; ptsRenderTeamCard();
+};
+window.ptsConsReadTxt = function () { ptsConsPreview(ptsConsParseText(_pts.consTxt || '')); };
+window.ptsConsPickImg = async function (inp) {
+  var f = inp && inp.files && inp.files[0]; if (!f) return;
+  _pts.consBusy = 'Lecture de la capture…'; ptsRenderTeamCard();
+  try { ptsConsPreview(await ptsConsReadImage(f)); }
+  catch (e) { _pts.consBusy = ''; ptsRenderTeamCard(); alert('Lecture impossible : ' + e.message + '\n\nTu peux aussi copier-coller les lignes du tableau.'); }
+};
+window.ptsConsImportOk = async function () {
+  var pv = _pts.consPrev; if (!pv) return;
+  _pts.cons = pv.m.list; _pts.consPrev = null; _pts.consPanel = ''; _pts.consTxt = '';
+  if (await ptsConsSave()) pcToast('✅ Réseau mis à jour : ' + ptsConsNet().co + ' consultants actifs');
+};
+window.ptsConsFormSave = async function (editId) {
+  var g = function (i) { var e = document.getElementById(i); return e ? e.value : ''; };
+  var nm = g('pts-cf-nm').trim(), id = (editId || g('pts-cf-id')).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (!nm) { alert('Entre un prénom.'); return; }
+  if (!/^[A-Z0-9]{3,20}$/.test(id) || !/[A-Z]/.test(id)) { alert('Entre un Smart id valide (par exemple LOTUS123).'); return; }
+  var list = ptsConsList().slice(), idx = -1; list.forEach(function (x, i) { if (x.id === id) idx = i; });
+  if (idx >= 0 && !editId) { alert('Ce Smart id est déjà dans ton tableau.'); return; }
+  var me = String((window.pmCurrentUser || {}).id || '').toLowerCase(); if (id.toLowerCase() === me) { alert('C\'est ton propre Smart id.'); return; }
+  var old = idx >= 0 ? list[idx] : null, pp = ptsConsNum(g('pts-cf-pp'));
+  var n = ptsConsNorm({ id: id, nm: nm, ti: old ? old.ti : '', st: g('pts-cf-st'), sd: g('pts-cf-sd'), fl: old ? old.fl : 0, nc: old ? old.nc : 0, pp: pp, tp: old ? Math.max(old.tp, pp) : pp, sp: old ? old.sp : String((window.pmCurrentUser || {}).id || ''), lv: g('pts-cf-lv') });
+  n.ed = old ? (old.ed || {}) : {}; n.man = old ? (old.man || 0) : 1; n.pc = (old && Number(old.pp) === pp) ? (old.pc || ptsTodayISO()) : ptsTodayISO();
+  if (idx >= 0) list[idx] = n; else list.push(n);
+  list.sort(function (a, b) { return (a.lv - b.lv) || String(a.nm).localeCompare(String(b.nm)); });
+  _pts.cons = list; _pts.consPanel = '';
+  if (await ptsConsSave()) pcToast('✅ ' + nm + ' enregistré');
+};
+window.ptsConsStep = async function (id, key) {
+  var x = ptsConsList().filter(function (y) { return y.id === id; })[0]; if (!x) return;
+  x.ed = Object.assign({}, x.ed || {}); x.ed[key] = !ptsConsStepVal(x, key);
+  await ptsConsSave();
+};
+window.ptsConsCnt = async function (id, key, val) {
+  var x = ptsConsList().filter(function (y) { return y.id === id; })[0]; if (!x) return;
+  x.ed = Object.assign({}, x.ed || {}); x.ed[key] = Math.max(0, parseInt(val, 10) || 0);
+  await ptsConsSave();
+};
+window.ptsConsDel = async function (id) {
+  var x = ptsConsList().filter(function (y) { return y.id === id; })[0]; if (!x) return;
+  if (!confirm('Retirer ' + (x.nm || x.id) + ' de ton tableau ?\n\nIl ne sera plus compté dans tes directs, tes consultants actifs et tes points d\'équipe. Il reviendra au prochain import s\'il est toujours dans My Smart.')) return;
+  _pts.cons = ptsConsList().filter(function (y) { return y.id !== id; });
+  if (_pts.consRow === id) _pts.consRow = '';
+  await ptsConsSave();
+};
+
 // ===== FIN MES POINTS + MON ÉQUIPE =====
 
 async function refreshAccueilMetrics(u) {
