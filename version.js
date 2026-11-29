@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "15.2.2 - Mes consultants";
+  scope.APP_VERSION = "15.3 - Changer l'ID";
 })();

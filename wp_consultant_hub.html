@@ -3826,7 +3826,7 @@ async function onbLoad() {
   } catch (e) { console.log('Mon démarrage : contrats illisibles:', e.message); }
   onb.d = d || {};
   onb.pqs = onbCalcPqs(contracts);
-  onb.recruited = Object.keys(PM_USERS || {}).some(function (k) { return PM_USERS[k].uplineId === u.id; });
+  onb.recruited = Object.keys(PM_USERS || {}).some(function (k) { return String(PM_USERS[k].uplineId || '').trim().toLowerCase() === String(u.id).toLowerCase(); });
   const ob = onb.d.onboarding || {};
   const startFR = onb.d.startDate || '';
   const steps = [
@@ -5692,7 +5692,7 @@ function buildMessageContacts() {
 
   // Mes BC : tout consultant actif dont l'upline déclaré, c'est moi.
   Object.values(PM_USERS)
-    .filter(u => u.uplineId === myId && !seen.has(u.id))
+    .filter(u => String(u.uplineId || '').trim().toLowerCase() === String(myId).toLowerCase() && !seen.has(u.id))
     .sort((a, b) => (a.fullName || a.name || '').localeCompare(b.fullName || b.name || ''))
     .forEach(u => {
       pmMessageContacts.push({ id: u.id, name: u.pseudo || u.fullName || u.name || u.id, role: 'Votre BC' });
@@ -7534,12 +7534,12 @@ async function ptsLoadContracts(u, force) {
 function ptsDownline(meId) {
   var users = Object.keys(PM_USERS || {}).map(function (k) { return PM_USERS[k]; });
   var seen = {}; seen[meId] = 1;
-  var levels = [], cur = [meId];
+  var levels = [], cur = [String(meId).toLowerCase()];
   for (var l = 1; l <= PTS.NET_LEVELS; l++) {
-    var nxt = users.filter(function (x) { return x.uplineId && cur.indexOf(x.uplineId) >= 0 && !seen[x.id]; });
+    var nxt = users.filter(function (x) { return x.uplineId && cur.indexOf(String(x.uplineId).trim().toLowerCase()) >= 0 && !seen[x.id]; });
     if (!nxt.length) break;
     nxt.forEach(function (x) { seen[x.id] = 1; });
-    levels.push(nxt); cur = nxt.map(function (x) { return x.id; });
+    levels.push(nxt); cur = nxt.map(function (x) { return String(x.id).toLowerCase(); });
   }
   return levels;
 }
@@ -15456,8 +15456,8 @@ function majLastSeen() {
   return v || MAJ_BASE_SEEN;
 }
 function majKey(n) {
-  var m = String(n.build || '').match(/(\d+)\.(\d+)/);
-  return (m ? parseInt(m[1], 10) * 100000 + parseInt(m[2], 10) : 0) * 1e6 + ((n.createdAt || 0) % 1e6);
+  var m = String(n.build || '').match(/(\d+)\.(\d+)(?:\.(\d+))?/);
+  return (m ? (parseInt(m[1], 10) * 100000 + parseInt(m[2], 10)) * 1000 + (parseInt(m[3], 10) || 0) : 0) * 1e3 + ((n.createdAt || 0) % 1e3);
 }
 function majEsc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 // Ligne « Dernière build » (haut du hub) : numéro + titre du dernier build publié dans « Les builds de Phil-Mobile »

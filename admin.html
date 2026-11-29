@@ -245,7 +245,7 @@
   <div class="header">
     <div>
       <h1>🧰 Admin Phil-Mobile</h1>
-      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 15.2.2 - Mes consultants : ajout automatique</div>
+      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 15.3 - Changer l'ID d'un consultant</div>
     </div>
     <button onclick="adminLogout()">🚪 Déconnexion</button>
   </div>
@@ -1776,7 +1776,7 @@ Summer Drink | 02/07/2026 | 20:00-22:00 | Événements"></textarea>
 <div class="modal-overlay" id="edit-modal">
   <div class="modal-box">
     <h3>✏️ Modifier le consultant</h3>
-    <div style="font-size:13px;color:#888;margin-bottom:14px;" id="edit-name-display"></div>
+    <div style="font-size:13px;color:#888;margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><span id="edit-name-display"></span><button type="button" class="btn btn-secondary" style="padding:3px 10px;font-size:12px;" onclick="changeConsultantId()">✏️ Changer l'ID</button></div>
 
     <div class="form-row">
       <label>Photo / logo du consultant</label>
@@ -2539,7 +2539,8 @@ const BN_PENDING = [
   { build: '15.1.1', title: "Mise à jour depuis My Smart (2 chiffres)", description: "- Mon évolution : nouveau formulaire « Mettre à jour depuis My Smart ». Tu recopies tes Personal smart points et tes Team smart points depuis la ligne de My Smart, sans aucun calcul.\n- L'app met ton ASP total au chiffre de My Smart et déduit toute seule les points de tes consultants (Team − Personal).\n- La date de dernière mise à jour s'affiche. Le champ « Points de mes consultants » n'est plus à saisir à la main." },
   { build: '15.2', title: "Mes consultants : ton réseau en un tableau", description: "- Mon équipe : nouveau tableau « Mes consultants ». Tu envoies une capture du tableau « Network members » de My Smart (ou tu copies-colles les lignes), l'app lit les lignes et te les montre avant d'enregistrer.\n- Les directs actifs, les consultants actifs et les points d'équipe sont calculés depuis ce tableau : plus rien à saisir à la main pour ton évolution en réseau.\n- Les consultants qui n'ont pas l'app comptent aussi. Tu peux en ajouter ou en corriger un à la main (prénom et Smart id suffisent).\n- Le suivi de démarrage (formations, PQS, prospects) rejoint chaque ligne. Si un consultant ne coche pas ses étapes, tu peux les cocher ou corriger ses compteurs PQS à sa place.\n- Alertes « À relancer » : pas d'ASP ce trimestre, PQS bientôt hors délai, aucun nouveau point depuis un mois (les 3 premiers trimestres d'amnistie sont respectés).\n- Le menu « Suivi de mes consultants » disparaît : tout est dans Mon équipe, repliable comme les autres blocs." },
   { build: '15.2.1', title: "Mes consultants : aperçu et rappel", description: "- Chaque ligne affiche maintenant, sans l'ouvrir, le statut, la date de signature, la fin de l'amnistie et la date avant laquelle le consultant doit se qualifier, plus l'avancement de son démarrage.\n- Nouveau rappel repliable « Qualification et amnistie » (3 premiers trimestres, 10 ASP / PQS / QS1, Not qualified, Pending, Cancelled), d'après le Smartplan.\n- Alertes corrigées : le dernier trimestre d'amnistie compte déjà pour la suite, et les consultants Not qualified ou Pending sont signalés (0,5 ASP suffit à éviter le Cancelled).\n- Les consultants Not qualified et Pending comptent dans tes consultants actifs, pas les Cancelled ni les New." },
-  { build: '15.2.2', title: "Mes consultants : ajout automatique", description: "- Les consultants qui ont l'app s'ajoutent tout seuls au tableau « Mes consultants », avec leur niveau déduit de la chaîne de sponsors (jusqu'au niveau 7), même s'ils ne se sont jamais connectés.\n- Ils portent la pastille « via l'app » et ne comptent dans tes directs, tes consultants actifs et tes points qu'après un import My Smart ou une correction de leur statut et de leurs points.\n- Si le même consultant est dans une capture importée, les deux lignes fusionnent via le Smart id. Tes corrections d'étapes de démarrage sont gardées.\n- Les comptes de test sont repérés par une pastille 🧪." }
+  { build: '15.2.2', title: "Mes consultants : ajout automatique", description: "- Les consultants qui ont l'app s'ajoutent tout seuls au tableau « Mes consultants », avec leur niveau déduit de la chaîne de sponsors (jusqu'au niveau 7), même s'ils ne se sont jamais connectés.\n- Ils portent la pastille « via l'app » et ne comptent dans tes directs, tes consultants actifs et tes points qu'après un import My Smart ou une correction de leur statut et de leurs points.\n- Si le même consultant est dans une capture importée, les deux lignes fusionnent via le Smart id. Tes corrections d'étapes de démarrage sont gardées.\n- Les comptes de test sont repérés par une pastille 🧪." },
+  { build: '15.3', title: "Changer l'ID d'un consultant", description: "- Nouveau bouton « ✏️ Changer l'ID » dans la fiche d'un consultant (admin) : tu corriges l'ID sans recréer le compte.\n- L'ID est vérifié (pas de doublon, majuscules ignorées), puis un récapitulatif te montre ce qui sera mis à jour avant de confirmer : clients, contrats, prospects, agenda, points, démarrage, recommandations et ID sponsor de la downline.\n- Dans le hub, les IDs sponsor sont comparés sans tenir compte des majuscules : un consultant encodé « Lotus580 » apparaît bien dans le bon niveau du réseau.\n- La ligne « Dernière build » classe maintenant correctement les versions du type 15.2.1 / 15.3." }
 ];
 function bnNormBuild(b) { return String(b || '').replace(/^\s*build\s*/i, '').trim(); }
 // Notes du code pas encore publiées (comparaison avec les builds publiés dans Firestore), de la plus ancienne à la plus récente
@@ -7017,6 +7018,65 @@ window.openEditModal = function (docId) {
   document.getElementById('e-accounttype').value = derivedType;
   acctApplyType('e', derivedType, { pay: acctPayOf(c, derivedType), lifetime: c.lifetime === true });
   document.getElementById('edit-modal').classList.add('open');
+};
+
+// ===== Changer l'ID d'un consultant (Build 15.3) =====
+const CID_COLLS = ['clients', 'contrats', 'prospectsClients', 'prospectsConsultants', 'referentsOrange', 'consultantsCrm', 'agendaEvents', 'usageDaily', 'commissions'];
+const CID_KEYED = ['pointsSuivi', 'demarrageSuivi', 'profilsPublics'];
+window.changeConsultantId = async function () {
+  const oldId = currentEditDocId;
+  const old = (window._consultantsCache || []).find(x => x.docId === oldId);
+  if (!old) return;
+  let nid = prompt('Nouvel ID pour ' + (old.fullName || old.name || oldId) + ' (actuel : ' + oldId + ')', oldId);
+  if (nid === null) return;
+  nid = nid.trim();
+  if (!nid || nid === oldId) return;
+  if (/[\/\s]/.test(nid) || nid.length < 3 || nid.length > 40) { alert('ID invalide : 3 à 40 caractères, sans espace ni « / ».'); return; }
+  const clash = (window._consultantsCache || []).find(x => x.docId !== oldId && String(x.docId).toLowerCase() === nid.toLowerCase());
+  if (clash) { alert('Cet ID existe déjà : ' + clash.docId + ' (' + (clash.fullName || clash.name || '') + ').'); return; }
+  try {
+    const low = oldId.toLowerCase();
+    const counts = {}; const toUpd = [];
+    for (const c of CID_COLLS) {
+      const snap = await getDocs(query(collection(db, c), where('consultantId', '==', oldId)));
+      if (snap.size) { counts[c] = snap.size; snap.forEach(d => toUpd.push([c, d.id, { consultantId: nid }])); }
+    }
+    const rec = await getDocs(query(collection(db, 'recommendations'), where('recommenderId', '==', oldId)));
+    if (rec.size) { counts.recommendations = rec.size; rec.forEach(d => toUpd.push(['recommendations', d.id, { recommenderId: nid }])); }
+    const downs = (window._consultantsCache || []).filter(x => x.docId !== oldId && String(x.uplineId || '').trim().toLowerCase() === low);
+    downs.forEach(x => toUpd.push(['consultants', x.docId, { uplineId: nid }]));
+    if (downs.length) counts['downline (upline ID)'] = downs.length;
+    const keyed = [];
+    for (const k of CID_KEYED) { const sn = await getDoc(doc(db, k, oldId)); if (sn.exists()) keyed.push([k, sn.data()]); }
+    const lines = Object.keys(counts).map(k => '• ' + k + ' : ' + counts[k]).join('\n') || '• aucun document lié';
+    const kl = keyed.map(k => k[0]).join(', ') || '—';
+    if (!confirm('Changer l\'ID ' + oldId + ' → ' + nid + ' ?\n\nDocuments mis à jour :\n' + lines + '\nFiches déplacées : ' + kl + '\n\nLes anciens messages (chat) restent liés à l\'ancien ID.\nContinuer ?')) return;
+    // 1) copie du consultant sous le nouvel ID
+    const csnap = await getDoc(doc(db, 'consultants', oldId));
+    if (!csnap.exists()) throw new Error('Consultant introuvable.');
+    await setDoc(doc(db, 'consultants', nid), Object.assign({}, csnap.data(), { id: nid }));
+    // 2) fiches indexées par ID
+    for (const [k, data] of keyed) {
+      const nd = Object.assign({}, data);
+      if ('consultantId' in nd) nd.consultantId = nid;
+      await setDoc(doc(db, k, nid), nd);
+    }
+    // 3) références
+    for (const [c, id, patch] of toUpd) await updateDoc(doc(db, c, id), patch);
+    // 4) uplineId dans les fiches des autres (points / démarrage)
+    for (const k of ['pointsSuivi', 'demarrageSuivi']) {
+      const sn = await getDocs(query(collection(db, k), where('uplineId', '==', oldId)));
+      for (const d of sn.docs) await updateDoc(doc(db, k, d.id), { uplineId: nid });
+    }
+    // 5) suppression des anciens documents en dernier
+    for (const [k] of keyed) await deleteDoc(doc(db, k, oldId));
+    await deleteDoc(doc(db, 'consultants', oldId));
+    closeEditModal();
+    showToast('✅ ID changé : ' + oldId + ' → ' + nid);
+    loadConsultants();
+  } catch (err) {
+    alert('Erreur pendant le changement d\'ID : ' + err.message + '\nVérifie la liste des consultants (l\'ancien compte n\'est supprimé qu\'à la fin).');
+  }
 };
 
 window.closeEditModal = function () {
