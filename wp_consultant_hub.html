@@ -2596,7 +2596,10 @@ async function loadPMUsers() {
         phone: c.phone || '',
         emailOffres: c.emailOffres || '',
         pseudo: c.pseudo || '',
-        photoURL: c.photoURL || ''
+        photoURL: c.photoURL || '',
+        mustChangePwd: c.mustChangePwd === true,
+        pwdChangedAt: c.pwdChangedAt || '',
+        pwdDeclared: c.pwdDeclared === true
       };
     });
   } catch(e) {
@@ -4622,9 +4625,9 @@ async function submitPasswordChange() {
     statusEl.textContent = '❌ Merci de remplir tous les champs.';
     return;
   }
-  if (next.length < 6) {
+  if (next.length < 8) {
     statusEl.style.color = '#E24B4A';
-    statusEl.textContent = '❌ Le nouveau mot de passe doit contenir au moins 6 caractères.';
+    statusEl.textContent = '❌ Le nouveau mot de passe doit contenir au moins 8 caractères.';
     return;
   }
   if (next !== confirmPwd) {
@@ -4640,6 +4643,7 @@ async function submitPasswordChange() {
     await window.changeMyPassword(current, next);
     statusEl.style.color = '#2E7D32';
     statusEl.textContent = '✅ Mot de passe modifié.';
+    try { pmPwdMark(false); } catch (e2) {}
     document.getElementById('mp-pwd-current').value = '';
     document.getElementById('mp-pwd-new').value = '';
     document.getElementById('mp-pwd-confirm').value = '';
@@ -6416,9 +6420,71 @@ function startExpirationWatcher(consultantId) {
   }, CHECK_INTERVAL_MS);
 }
 
+// ===== Mot de passe : question / changement obligatoire (Build 15.4) =====
+function pmPwdCheck(u) {
+  try {
+    if (!u || u.isAdmin || document.getElementById('pm-pwd-ov')) return;
+    if (u.mustChangePwd) pmPwdOpen('change', true);
+    else if (!u.pwdChangedAt && !u.pwdDeclared) pmPwdOpen('ask', false);
+  } catch (e) {}
+}
+function pmPwdOpen(mode, forced) {
+  var old = document.getElementById('pm-pwd-ov'); if (old) old.remove();
+  var ov = document.createElement('div');
+  ov.id = 'pm-pwd-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  var inp = 'width:100%;box-sizing:border-box;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;margin:4px 0 10px;';
+  var btn = 'padding:10px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;border:1px solid #f97316;';
+  var h = '<div style="background:#fff;border-radius:14px;max-width:380px;width:100%;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.3);font-family:inherit;">';
+  if (mode === 'ask') {
+    h += '<div style="font-size:17px;font-weight:800;margin-bottom:8px;">🔑 Ton mot de passe</div>' +
+      '<div style="font-size:13px;color:#444;line-height:1.5;margin-bottom:14px;">Avez-vous déjà changé le mot de passe d\'origine ?<br><span style="color:#777;">Pour ta sécurité, il vaut mieux choisir ton propre mot de passe.</span></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button style="' + btn + 'background:#f97316;color:#fff;" onclick="pmPwdYes()">Oui, déjà fait</button><button style="' + btn + 'background:#fff;color:#c2410c;" onclick="pmPwdOpen(\'change\', false)">Non, je le change</button></div>';
+  } else {
+    h += '<div style="font-size:17px;font-weight:800;margin-bottom:8px;">🔑 Choisis ton mot de passe</div>' +
+      '<div style="font-size:12px;color:#666;margin-bottom:10px;">' + (forced ? 'Pour ta sécurité, remplace ton mot de passe temporaire par le tien.' : 'Saisis ton mot de passe actuel puis ton nouveau mot de passe.') + ' (8 caractères minimum)</div>' +
+      '<input id="pm-pwd-cur" type="password" placeholder="Mot de passe actuel" autocomplete="current-password" style="' + inp + '">' +
+      '<input id="pm-pwd-new" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password" style="' + inp + '">' +
+      '<input id="pm-pwd-conf" type="password" placeholder="Confirmer le nouveau mot de passe" autocomplete="new-password" style="' + inp + '">' +
+      '<div id="pm-pwd-msg" style="font-size:12px;min-height:16px;color:#E24B4A;margin-bottom:8px;"></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button style="' + btn + 'background:#f97316;color:#fff;" onclick="pmPwdSave()">Enregistrer</button>' +
+      (forced ? '' : '<button style="' + btn + 'background:#fff;color:#666;border-color:#d1d5db;" onclick="pmPwdClose()">Plus tard</button>') + '</div>';
+  }
+  ov.innerHTML = h + '</div>';
+  document.body.appendChild(ov);
+}
+function pmPwdClose() { var o = document.getElementById('pm-pwd-ov'); if (o) o.remove(); }
+async function pmPwdMark(declared) {
+  var u = window.pmCurrentUser; if (!u) return;
+  var now = new Date().toISOString();
+  u.pwdChangedAt = now; u.pwdDeclared = !!declared; u.mustChangePwd = false;
+  if (PM_USERS && PM_USERS[u.id]) { PM_USERS[u.id].pwdChangedAt = now; PM_USERS[u.id].pwdDeclared = !!declared; PM_USERS[u.id].mustChangePwd = false; }
+  try { await window.updateDoc(window.doc(window.db, 'consultants', u.id), { pwdChangedAt: now, pwdDeclared: !!declared, mustChangePwd: false }); } catch (e) { console.log('Marquage mot de passe impossible:', e.message); }
+}
+window.pmPwdYes = async function () { await pmPwdMark(true); pmPwdClose(); };
+window.pmPwdSave = async function () {
+  var msg = document.getElementById('pm-pwd-msg');
+  var cur = document.getElementById('pm-pwd-cur').value, nw = document.getElementById('pm-pwd-new').value, cf = document.getElementById('pm-pwd-conf').value;
+  if (!cur || !nw || !cf) { msg.textContent = 'Merci de remplir tous les champs.'; return; }
+  if (nw.length < 8) { msg.textContent = 'Le nouveau mot de passe doit contenir au moins 8 caractères.'; return; }
+  if (nw !== cf) { msg.textContent = 'Les deux mots de passe ne correspondent pas.'; return; }
+  if (nw === cur) { msg.textContent = 'Le nouveau mot de passe doit être différent de l\'actuel.'; return; }
+  msg.style.color = '#6b7280'; msg.textContent = 'Modification en cours...';
+  try {
+    await window.changeMyPassword(cur, nw);
+    await pmPwdMark(false);
+    pmPwdClose();
+    if (typeof showToast === 'function') showToast('✅ Mot de passe modifié.');
+  } catch (e) {
+    msg.style.color = '#E24B4A';
+    msg.textContent = (e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') ? 'Mot de passe actuel incorrect.' : 'Erreur : ' + (e.message || 'modification impossible.');
+  }
+};
+
 function doUnlock(user) {
   pmCurrentUser = user;
   window.pmCurrentUser = user;
+  setTimeout(function () { pmPwdCheck(user); }, 1500);
   startExpirationWatcher(user.id);
   document.getElementById('rem-lock').style.display = 'none';
   document.getElementById('rem-error').style.display = 'none';
