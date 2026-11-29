@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Comparateur Energie — Phil-Mobile</title>
+<title>Simulateur Eneco — Phil-Mobile</title>
 <script src="version.js"></script>
 <script>
 // Vérifie en arrière-plan (sans bloquer l'affichage) si une version plus récente est en ligne,
@@ -19,807 +19,378 @@
 })();
 </script>
 <style>
+:root{
+  --navy:#0b2a5b; --navy2:#12397a; --green:#84BD00; --green-d:#5f8a00; --orange:#FF681D; --blue:#00A7FF;
+  --bg:#f3f6fb; --line:#e3e9f2; --txt:#1e2a3d; --mut:#6b7a90;
+}
 * { margin:0; padding:0; box-sizing:border-box; }
-body { background:#f0f4f8; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; padding:16px; }
+body { background:var(--bg); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; padding:16px; color:var(--txt); }
+.wrap { max-width:760px; margin:0 auto; }
 
-.header {
-  background:linear-gradient(135deg,#27ae60,#2ecc71);
-  color:white; border-radius:18px; padding:16px 20px;
-  display:flex; align-items:center; gap:14px; margin-bottom:16px;
-}
-.header img { width:50px; height:50px; background:white; border-radius:12px; padding:5px; object-fit:contain; }
-.header-title { font-size:20px; font-weight:700; }
-.header-sub { font-size:12px; opacity:0.85; margin-top:2px; }
+.header { background:var(--navy); color:#fff; border-radius:16px; padding:18px 20px; margin-bottom:16px; position:relative; overflow:hidden; }
+.header::after { content:""; position:absolute; left:0; right:0; bottom:0; height:5px; background:linear-gradient(90deg,var(--orange) 0 33%,var(--green) 33% 66%,var(--blue) 66% 100%); }
+.header-title { font-size:21px; font-weight:800; }
+.header-sub { font-size:12px; opacity:.85; margin-top:3px; }
+.pills { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.pill { display:inline-block; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3); border-radius:999px; padding:3px 11px; font-size:11px; font-weight:700; }
+.pill.warn { background:#fff3e0; color:#b45309; border-color:#f59e0b; }
 
-/* DONNÉES CLIENT */
-.section-title { font-size:13px; font-weight:700; color:#555; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px; }
-.card { background:white; border-radius:16px; padding:16px; margin-bottom:12px; box-shadow:0 2px 10px rgba(0,0,0,0.06); }
+.section-title { font-size:12px; font-weight:800; color:var(--navy); text-transform:uppercase; letter-spacing:.6px; margin-bottom:12px; padding-bottom:7px; border-bottom:2px solid var(--green); display:inline-block; }
+.card { background:#fff; border-radius:14px; padding:16px; margin-bottom:12px; box-shadow:0 1px 8px rgba(11,42,91,.07); border:1px solid var(--line); }
 
-label { display:block; font-size:12px; font-weight:600; color:#333; margin-bottom:4px; }
-input[type=number], select {
-  width:100%; padding:10px 12px; border-radius:10px;
-  border:1.5px solid #e0e0e0; font-size:14px; background:#fafafa;
-  outline:none; transition:border-color 0.2s;
-}
-input[type=number]:focus, select:focus { border-color:#27ae60; background:white; }
+label { display:block; font-size:12px; font-weight:600; color:#33415a; margin-bottom:4px; }
+input[type=number], input[type=text], select { width:100%; padding:10px 12px; border-radius:9px; border:1.5px solid #d5dde9; font-size:14px; background:#fafcff; outline:none; transition:border-color .2s; color:var(--txt); }
+input:focus, select:focus { border-color:var(--navy2); background:#fff; }
 .row { margin-bottom:12px; }
 .row-2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
-
-.switch { display:flex; align-items:center; gap:8px; margin-bottom:10px; cursor:pointer; }
-.switch input { width:auto; accent-color:#27ae60; width:18px; height:18px; }
+.hint { font-size:11px; color:var(--mut); margin-top:4px; line-height:1.4; }
+.switch { display:flex; align-items:center; gap:8px; margin:8px 0; cursor:pointer; }
+.switch input { width:18px; height:18px; accent-color:var(--green-d); }
 .switch label { margin:0; font-size:13px; font-weight:500; cursor:pointer; }
 
-/* BOUTON */
-.btn-calc {
-  width:100%; border:none; padding:14px; border-radius:14px;
-  background:linear-gradient(135deg,#27ae60,#2ecc71);
-  color:white; font-size:16px; font-weight:700; cursor:pointer;
-  margin-bottom:16px; letter-spacing:0.3px;
-}
-.btn-calc:active { opacity:0.9; }
+.btn-calc { width:100%; border:none; padding:15px; border-radius:12px; background:var(--navy); color:#fff; font-size:16px; font-weight:800; cursor:pointer; margin:4px 0 16px; letter-spacing:.3px; border-bottom:4px solid var(--green); }
+.btn-calc:active { opacity:.92; }
 
-/* RÉSULTATS */
-.results-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
-.result-card {
-  border-radius:16px; padding:16px; text-align:center;
-}
-.result-card.current { background:#fff3e0; border:2px solid #ff9800; }
-.result-card.flex { background:#e8f5e9; border:2px solid #27ae60; }
-.result-card.fixe { background:#e3f2fd; border:2px solid #2196f3; }
-.result-label { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px; }
-.result-label.current { color:#e65100; }
-.result-label.flex { color:#1b5e20; }
-.result-label.fixe { color:#0d47a1; }
-.result-amount { font-size:28px; font-weight:700; line-height:1; }
-.result-amount.current { color:#e65100; }
-.result-amount.flex { color:#27ae60; }
-.result-amount.fixe { color:#2196f3; }
-.result-sub { font-size:10px; color:#888; margin-top:4px; }
+/* Résultats */
+.offers { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:12px; }
+.offer { background:#fff; border:2px solid var(--line); border-radius:14px; padding:14px 10px; text-align:center; position:relative; }
+.offer.best { border-color:var(--green); box-shadow:0 2px 12px rgba(132,189,0,.25); }
+.offer .tag { position:absolute; top:-10px; left:50%; transform:translateX(-50%); background:var(--green); color:#fff; font-size:10px; font-weight:800; padding:2px 10px; border-radius:999px; white-space:nowrap; }
+.offer .nm { font-size:11px; font-weight:800; color:var(--navy); text-transform:uppercase; letter-spacing:.4px; min-height:28px; }
+.offer .amt { font-size:26px; font-weight:800; color:var(--navy); margin-top:4px; line-height:1; }
+.offer .per { font-size:11px; color:var(--mut); margin-top:3px; }
+.offer .yr { font-size:12px; color:#33415a; margin-top:6px; font-weight:600; }
+.offer .eco { margin-top:8px; font-size:11px; font-weight:800; padding:3px 6px; border-radius:7px; display:inline-block; }
+.eco.pos { background:#eaf6d3; color:#456b00; }
+.eco.neg { background:#fde8e8; color:#b42318; }
+.current { display:flex; justify-content:space-between; align-items:center; background:#fff7ed; border:1.5px solid var(--orange); border-radius:12px; padding:11px 14px; margin-bottom:12px; font-size:13px; }
+.current b { color:#c2410c; font-size:16px; }
 
-/* COMPARAISON */
-.compare-card { background:white; border-radius:16px; padding:16px; box-shadow:0 2px 10px rgba(0,0,0,0.06); }
-.compare-row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #f0f0f0; font-size:13px; }
-.compare-row:last-child { border:none; }
-.compare-label { color:#555; }
-.compare-val { font-weight:700; }
-.saving-pos { color:#27ae60; }
-.saving-neg { color:#e53935; }
-.saving-zero { color:#888; }
+table.det { width:100%; border-collapse:collapse; font-size:12px; }
+table.det th { background:var(--navy); color:#fff; padding:8px 6px; text-align:right; font-weight:700; font-size:11px; }
+table.det th:first-child { text-align:left; border-radius:8px 0 0 0; }
+table.det th:last-child { border-radius:0 8px 0 0; }
+table.det td { padding:8px 6px; text-align:right; border-bottom:1px solid var(--line); }
+table.det td:first-child { text-align:left; color:#33415a; }
+table.det tr.sub td { color:var(--green-d); }
+table.det tr.tot td { font-weight:800; color:var(--navy); background:#f1f5fb; border-bottom:none; }
+.note { font-size:11px; color:var(--mut); margin-top:10px; line-height:1.5; }
 
-.detail-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:10px; }
-.detail-cell { background:#f8f9fa; border-radius:8px; padding:8px; text-align:center; }
-.detail-cell .d-label { font-size:10px; color:#888; margin-bottom:2px; }
-.detail-cell .d-val { font-size:13px; font-weight:700; color:#333; }
-
-.badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700; margin-top:6px; }
-.badge-best { background:#e8f5e9; color:#1b5e20; }
-.badge-worst { background:#ffebee; color:#b71c1c; }
+.actbtn { width:100%; border:none; padding:13px; border-radius:12px; color:#fff; font-size:14px; font-weight:700; cursor:pointer; margin-bottom:8px; }
 
 /* Login */
-#login-screen{
-  max-width:360px;margin:80px auto;text-align:center;
-  background:#fff;border:2px solid #27ae60;border-radius:18px;padding:30px 24px;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-}
-#login-screen input{
-  width:100%;padding:11px 14px;font-size:14px;border:1px solid #27ae60;
-  border-radius:10px;margin-bottom:10px;box-sizing:border-box;text-align:center;
-}
-#login-screen button{
-  background:#27ae60;color:#fff;border:none;padding:11px 28px;
-  border-radius:14px;font-size:14px;font-weight:700;cursor:pointer;width:100%;
-}
+#login-screen{ max-width:360px;margin:80px auto;text-align:center; background:#fff;border:2px solid var(--navy);border-radius:16px;padding:30px 24px; }
+#login-screen input{ width:100%;padding:11px 14px;font-size:14px;border:1px solid #c5d0e0; border-radius:10px;margin-bottom:10px;box-sizing:border-box;text-align:center; }
+#login-screen button{ background:var(--navy);color:#fff;border:none;padding:11px 28px; border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;width:100%; }
 #login-error{color:#e53935;font-size:12px;margin-bottom:10px;display:none;}
 #app-content{display:none;}
+@media(max-width:520px){ .offers{grid-template-columns:1fr;} .offer .nm{min-height:0;} }
 </style>
 </head>
 <body>
 
-<div style="height:6px;width:100%;background:linear-gradient(90deg,#FF681D 0 33%,#84BD00 33% 66%,#00A7FF 66% 100%);margin-bottom:12px;"></div>
-
 <div id="login-screen">
-  <h2 style="color:#27ae60;margin-bottom:14px;">🔐 Simulateur Eneco</h2>
+  <h2 style="color:var(--navy);margin-bottom:14px;">🔐 Simulateur Eneco</h2>
   <div id="login-error">Email ou mot de passe incorrect.</div>
   <input type="email" id="login-email" placeholder="Email" autocomplete="email">
   <input type="password" id="login-password" placeholder="Mot de passe" autocomplete="current-password" onkeydown="if(event.key==='Enter') doLogin();">
   <button onclick="doLogin()">Connexion</button>
 </div>
 
-<div id="app-content">
+<div id="app-content"><div class="wrap">
 
-<div style="margin-bottom:24px;">
-
-  <div style="
-      font-size:28px;
-      font-weight:800;
-      color:#16a34a;
-      margin-bottom:8px;">
-      ⚡ Simulateur Eneco
+<div class="header">
+  <div class="header-title">⚡ Simulateur Eneco</div>
+  <div class="header-sub">Électricité &amp; gaz — Wallonie · prix TVA comprise</div>
+  <div class="pills">
+    <span class="pill">Version : <span id="app-version-1">…</span></span>
+    <span class="pill" id="tarifs-pill">Tarifs : …</span>
   </div>
-
-  <span style="
-      display:inline-block;
-      background:#ecfdf5;
-      color:#16a34a;
-      border:1px solid #16a34a;
-      border-radius:999px;
-      padding:4px 12px;
-      font-size:11px;
-      font-weight:700;">
-      Version stable : <span id="app-version-1">…</span>
-  </span>
-
 </div>
-<!-- INFOS CLIENT -->
+
 <div class="card">
-  <div class="section-title">👤 Informations client</div>
+  <div class="section-title">👤 Client</div>
+  <div class="row-2" style="margin-bottom:0;">
+    <div><label>Nom du client</label><input type="text" id="client-name" placeholder="ex: Jean Dupont"></div>
+    <div><label>Téléphone</label><input type="text" id="client-phone" placeholder="ex: 0475 24 02 05"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-title">🧾 Situation actuelle</div>
   <div class="row-2">
-    <div>
-      <label>Nom du client</label>
-      <input type="text" id="client-name" placeholder="ex: Jean Dupont">
-    </div>
-    <div>
-      <label>Téléphone</label>
-      <input type="text" id="client-phone" placeholder="ex: 0475 24 02 05">
-    </div>
+    <div><label>Mensualité élec facturée (€)</label><input type="number" id="mensElec" value="120" min="0"></div>
+    <div><label>Mensualité gaz facturée (€)</label><input type="number" id="mensGaz" value="0" min="0"></div>
   </div>
+  <div class="hint">Sert de comparaison. Pour un chiffre plus juste, utilise la facture de régularisation (total annuel ÷ 12) plutôt que la mensualité.</div>
 </div>
 
-<!-- FOURNISSEUR ACTUEL -->
 <div class="card">
-  <div class="section-title">⚡ Situation actuelle du client</div>
-
-  <div class="row">
-    <label>Fournisseur actuel</label>
-    <select id="fournisseur" onchange="updateTarifs()">
-      <option value="engie">Engie</option>
-      <option value="luminus">Luminus</option>
-      <option value="total">TotalEnergies / Total Énergie</option>
-      <option value="mega">Mega</option>
-      <option value="octa">Octa+</option>
-      <option value="voo">Voo</option>
-      <option value="autre">Autre / Inconnu</option>
-    </select>
+  <div class="section-title">📍 Gestionnaire de réseau</div>
+  <div class="row-2" style="margin-bottom:0;">
+    <div><label>Électricité</label><select id="grdElec"></select></div>
+    <div><label>Gaz</label><select id="grdGaz"></select></div>
   </div>
-
-  <div style="background:#fff8e1;border-radius:10px;padding:12px;margin-bottom:12px;border:1px solid #ffe082;">
-    <div style="font-size:12px;font-weight:700;color:#e65100;margin-bottom:8px;">📋 Tarifs actuels du fournisseur <span style="font-size:10px;font-weight:400;">(pré-remplis — vérifier sur la facture)</span></div>
-    <div class="row-2">
-      <div>
-        <label>Tarif élec (€/kWh)</label>
-        <input type="number" id="tarifElecActuel" value="0.2800" step="0.001" min="0">
-      </div>
-      <div>
-        <label>Tarif nuit (€/kWh)</label>
-        <input type="number" id="tarifNuitActuel" value="0.2200" step="0.001" min="0">
-      </div>
-    </div>
-    <div class="row-2">
-      <div>
-        <label>Tarif gaz (€/kWh)</label>
-        <input type="number" id="tarifGazActuel" value="0.0950" step="0.001" min="0">
-      </div>
-      <div>
-        <label>Abonnement réseau (€/an)</label>
-        <input type="number" id="aboActuel" value="65" min="0">
-      </div>
-    </div>
-    <div style="font-size:10px;color:#888;margin-top:4px;">💡 Ces tarifs permettent de recalculer le coût réel actuel avec les prix d'aujourd'hui</div>
-  </div>
-
-  <div style="font-size:12px;font-weight:700;color:#555;margin-bottom:8px;">OU entrer directement la mensualité facturée</div>
-  <div class="row-2">
-    <div>
-      <label>Mensualité élec facturée (€)</label>
-      <input type="number" id="mensElec" value="120" min="0">
-    </div>
-    <div>
-      <label>Mensualité gaz facturée (€)</label>
-      <input type="number" id="mensGaz" value="0" min="0">
-    </div>
-  </div>
-  <div style="font-size:10px;color:#888;margin-top:-8px;">⚠️ La mensualité peut être basée sur d'anciens tarifs — le recalcul par kWh est plus précis</div>
+  <div class="hint">Le gestionnaire (ORES, RESA…) se trouve sur la facture du client. Les frais de réseau en dépendent.</div>
 </div>
 
-<!-- CONSOMMATION -->
 <div class="card">
-  <div class="section-title">📊 Consommation annuelle</div>
-
+  <div class="section-title">📊 Consommation annuelle (kWh prélevés)</div>
   <div class="row">
-    <label>Type de compteur principal</label>
+    <label>Type de compteur</label>
     <select id="compteur" onchange="toggleCompteur()">
       <option value="simple">Simple (mono-horaire)</option>
-      <option value="double">Bi-horaire (jour/nuit)</option>
+      <option value="double">Bi-horaire (heures pleines / creuses)</option>
     </select>
   </div>
-
-  <div id="simpleBox">
-    <div class="row">
-      <label>Consommation électricité (kWh/an)</label>
-      <input type="number" id="simpleKwh" value="4500" min="0">
-    </div>
-  </div>
-
+  <div id="simpleBox"><div class="row"><label>Électricité (kWh/an)</label><input type="number" id="simpleKwh" value="4500" min="0"></div></div>
   <div id="doubleBox" style="display:none;">
     <div class="row-2">
-      <div>
-        <label>Consommation Jour (kWh/an)</label>
-        <input type="number" id="jour" value="3500" min="0">
-      </div>
-      <div>
-        <label>Consommation Nuit (kWh/an)</label>
-        <input type="number" id="nuit" value="1500" min="0">
-      </div>
+      <div><label>Heures pleines (kWh/an)</label><input type="number" id="jour" value="3000" min="0"></div>
+      <div><label>Heures creuses (kWh/an)</label><input type="number" id="nuit" value="1500" min="0"></div>
     </div>
+  </div>
+  <div class="switch"><input type="checkbox" id="hasExclusifNuit" onchange="toggleBox('hasExclusifNuit','exclusifNuitBox')"><label for="hasExclusifNuit">+ Compteur exclusif nuit <span style="font-size:11px;color:var(--mut);">(chauffe-eau, chauffage…)</span></label></div>
+  <div id="exclusifNuitBox" style="display:none;"><div class="row"><label>Exclusif nuit (kWh/an)</label><input type="number" id="nuitKwh" value="3000" min="0"></div></div>
+
+  <div class="switch"><input type="checkbox" id="solaire" onchange="toggleBox('solaire','injectBox')"><label for="solaire">Panneaux solaires</label></div>
+  <div id="injectBox" style="display:none;">
+    <div class="row"><label>Injection sur le réseau (kWh/an)</label><input type="number" id="inject" value="2400" min="0"></div>
+    <div class="hint">Énergie injectée relevée au compteur. Elle est rémunérée par Eneco au prix d'injection de chaque offre, et la consommation ci-dessus est celle prélevée sur le réseau.</div>
   </div>
 
-  <!-- COMPTEUR EXCLUSIF NUIT SÉPARÉ -->
-  <div style="border-top:1px solid #f0f0f0;margin-top:10px;padding-top:10px;">
-    <div class="switch">
-      <input type="checkbox" id="hasExclusifNuit" onchange="toggleExclusifNuit()">
-      <label for="hasExclusifNuit">+ Compteur exclusif nuit séparé <span style="font-size:10px;color:#888;">(chauffe-eau, chauffage...)</span></label>
-    </div>
-    <div id="exclusifNuitBox" style="display:none;margin-top:8px;">
-      <div class="row">
-        <label>Consommation exclusif nuit (kWh/an)</label>
-        <input type="number" id="nuitKwh" value="3000" min="0">
-      </div>
-      <div style="font-size:11px;color:#888;margin-top:-6px;margin-bottom:4px;">Tarif nuit Eneco Flex : 0.098 €/kWh · Fixe : 0.118 €/kWh</div>
-    </div>
-  </div>
-
-  <div class="switch">
-    <input type="checkbox" id="solaire" onchange="toggleSolaire()">
-    <label for="solaire">Panneaux solaires</label>
-  </div>
-
-  <div id="injectBox" style="display:none; margin-top:10px;">
-    <div class="row-2">
-      <div>
-        <label>Production totale (kWh/an)</label>
-        <input type="number" id="production" value="4000" min="0" oninput="updateInjection()">
-      </div>
-      <div>
-        <label>Autoconsommation (%)</label>
-        <input type="number" id="autoconsom" value="40" min="0" max="100" oninput="updateInjection()">
-      </div>
-    </div>
-    <div class="row">
-      <label>Injection estimée (kWh/an) <span style="color:#27ae60;font-weight:700;" id="inject-calc">— kWh</span></label>
-      <input type="number" id="inject" value="2400" min="0">
-    </div>
-    <div class="switch">
-      <input type="checkbox" id="batterie" onchange="toggleBatterie()">
-      <label for="batterie">Batterie de stockage</label>
-    </div>
-    <div id="batterieBox" style="display:none; margin-top:8px;">
-      <div class="row">
-        <label>Capacité batterie (kWh)</label>
-        <input type="number" id="battCap" value="10" min="0">
-      </div>
-      <div style="font-size:11px;color:#888;">La batterie réduit l'injection en stockant l'excédent</div>
-    </div>
-    <div class="row" style="margin-top:10px;">
-      <label>💰 Prix de rachat Eneco (€/kWh) <span style="font-size:10px;color:#e65100;">— à vérifier avant chaque simulation</span></label>
-      <input type="number" id="prixRachat" value="0.049" step="0.001" min="0">
-      <div style="font-size:11px;color:#888;margin-top:4px;">Flex: variable chaque mois · Fixe: garanti sur la durée</div>
-    </div>
-  </div>
+  <div class="switch"><input type="checkbox" id="gazCheck" onchange="toggleBox('gazCheck','gazBox')"><label for="gazCheck">Le client a du gaz naturel</label></div>
+  <div id="gazBox" style="display:none;"><div class="row"><label>Gaz (kWh/an)</label><input type="number" id="gaz" value="12000" min="0"></div></div>
 </div>
 
-<!-- GAZ -->
-<div class="card">
-  <div class="section-title">🔥 Gaz naturel</div>
-  <div class="switch">
-    <input type="checkbox" id="gazCheck" onchange="toggleGaz()">
-    <label for="gazCheck">Le client a du gaz naturel</label>
-  </div>
-  <div id="gazBox" style="display:none; margin-top:10px;">
-    <div class="row">
-      <label>Consommation gaz (kWh/an)</label>
-      <input type="number" id="gaz" value="12000" min="0">
-    </div>
-  </div>
-</div>
-
-<!-- TRANSPORT (réseau) -->
-<div class="card">
-  <div class="section-title">🔌 Coûts de transport réseau</div>
-  <div class="row-2">
-    <div>
-      <label>Transport électricité (€/an)</label>
-      <input type="number" id="transportElec" value="380" min="0">
-    </div>
-    <div>
-      <label>Transport gaz (€/an)</label>
-      <input type="number" id="transportGaz" value="0" min="0">
-    </div>
-  </div>
-  <div style="font-size:11px;color:#888;margin-top:-6px;">Visible sur vos factures (réseau de distribution)</div>
-</div>
-
-<!-- BOUTON -->
 <button class="btn-calc" onclick="comparer()">🔍 Comparer les offres</button>
 
-<!-- RÉSULTATS -->
 <div id="results" style="display:none;">
-
-  <div class="section-title" style="margin-bottom:10px;">📊 Résultats de la comparaison</div>
-
-  <div class="results-grid">
-    <div class="result-card current">
-      <div class="result-label current">Fournisseur actuel</div>
-      <div class="result-amount current" id="res-current">—</div>
-      <div class="result-sub">€/mois (tarifs actuels)</div>
-      <div id="res-current-sub" style="font-size:9px;color:#e65100;margin-top:4px;"></div>
-    </div>
-    <div style="display:grid;gap:8px;">
-      <div class="result-card flex">
-        <div class="result-label flex">Eneco Flex</div>
-        <div class="result-amount flex" id="res-flex">—</div>
-        <div class="result-sub">€/mois</div>
-      </div>
-      <div class="result-card fixe">
-        <div class="result-label fixe">Eneco Fixe</div>
-        <div class="result-amount fixe" id="res-fixe">—</div>
-        <div class="result-sub">€/mois</div>
-      </div>
-    </div>
+  <div class="section-title">📊 Résultat de la comparaison</div>
+  <div id="res-current"></div>
+  <div class="offers" id="res-offers"></div>
+  <div class="card">
+    <div class="section-title" style="font-size:11px;">Détail annuel</div>
+    <div id="res-detail"></div>
+    <div class="note" id="res-note"></div>
   </div>
-
-  <!-- DÉTAIL -->
-  <div class="compare-card" style="margin-bottom:12px;">
-    <div style="font-size:13px;font-weight:700;color:#333;margin-bottom:10px;">📋 Détail mensuel</div>
-    <div class="compare-row">
-      <span class="compare-label">Énergie (fourniture)</span>
-      <span style="display:flex;gap:10px;">
-        <span class="compare-val" style="color:#27ae60;" id="det-flex-energy">—</span>
-        <span class="compare-val" style="color:#2196f3;" id="det-fixe-energy">—</span>
-      </span>
-    </div>
-    <div class="compare-row">
-      <span class="compare-label">Abonnement réseau</span>
-      <span class="compare-val" id="det-abo">—</span>
-    </div>
-    <div class="compare-row">
-      <span class="compare-label">Transport réseau</span>
-      <span class="compare-val" id="det-transport">—</span>
-    </div>
-    <div id="det-inject-row" class="compare-row" style="display:none;">
-      <span class="compare-label">☀️ Économie autoconsommation</span>
-      <span class="compare-val" style="color:#27ae60;" id="det-inject">—</span>
-    </div>
-    <div id="det-rachat-row" class="compare-row" style="display:none;">
-      <span class="compare-label">💰 Revenu rachat injection</span>
-      <span class="compare-val" style="color:#e67e22;font-weight:700;" id="det-rachat">—</span>
-    </div>
-    <div id="det-gaz-row" class="compare-row" style="display:none;">
-      <span class="compare-label">Gaz (fourniture)</span>
-      <span style="display:flex;gap:10px;">
-        <span class="compare-val" style="color:#27ae60;" id="det-flex-gaz">—</span>
-        <span class="compare-val" style="color:#2196f3;" id="det-fixe-gaz">—</span>
-      </span>
-    </div>
-  </div>
-
-  <!-- ÉCONOMIES -->
-  <div class="compare-card">
-    <div style="font-size:13px;font-weight:700;color:#333;margin-bottom:10px;">💰 Économies vs fournisseur actuel</div>
-    <div class="compare-row">
-      <span class="compare-label">Avec Eneco Flex</span>
-      <span>
-        <span class="compare-val" id="eco-flex-mois">—</span>/mois
-        <span class="compare-val" id="eco-flex-an" style="margin-left:8px;font-size:12px;"></span>/an
-        <span class="badge" id="badge-flex"></span>
-      </span>
-    </div>
-    <div class="compare-row">
-      <span class="compare-label">Avec Eneco Fixe</span>
-      <span>
-        <span class="compare-val" id="eco-fixe-mois">—</span>/mois
-        <span class="compare-val" id="eco-fixe-an" style="margin-left:8px;font-size:12px;"></span>/an
-        <span class="badge" id="badge-fixe"></span>
-      </span>
-    </div>
-    <div class="compare-row" style="border:none;padding-top:12px;">
-      <span class="compare-label" style="font-weight:700;">🏆 Meilleure offre</span>
-      <span class="compare-val" id="best-offer" style="color:#27ae60;">—</span>
-    </div>
-  </div>
-
-  <button onclick="shareWhatsApp()" style="width:100%;border:none;padding:13px;border-radius:14px;background:#25D366;color:white;font-size:14px;font-weight:700;cursor:pointer;margin-top:14px;margin-bottom:8px;">📲 Envoyer sur WhatsApp</button>
-  <button onclick="copyResume()" style="width:100%;border:none;padding:13px;border-radius:14px;background:#2196f3;color:white;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:8px;">📋 Copier le résumé</button>
-  <button onclick="generateClientOffer()" style="width:100%;border:none;padding:13px;border-radius:14px;background:linear-gradient(135deg,#27ae60,#2ecc71);color:white;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:16px;">📄 Générer Offre Client</button>
-
+  <button class="actbtn" style="background:#25D366;" onclick="shareWhatsApp()">📲 Envoyer sur WhatsApp</button>
+  <button class="actbtn" style="background:var(--blue);" onclick="copyResume()">📋 Copier le résumé</button>
+  <button class="actbtn" style="background:var(--navy);border-bottom:4px solid var(--green);margin-bottom:16px;" onclick="generateClientOffer()">📄 Générer l'offre client</button>
 </div>
 
-</div>
+</div></div>
 
 <script>
+// Tarifs Eneco par défaut (cartes de novembre 2026). Remplacés par les tarifs publiés dans l'admin (Firestore settings/enecoTarifs).
+var ENECO_DEFAULT = {"month":"2026-11","label":"novembre 2026","version":"012611","source":"Cartes tarifaires Eneco novembre 2026 (Wallonie, TVA 6 % comprise)","elec":{"products":[{"id":"flex","name":"Soleil & Vent Flex","fixe":65,"simple":22.81,"hp":22.81,"hc":22.81,"excl":22.81,"inj":10.24},{"id":"flexone","name":"Soleil & Vent Flex One","fixe":50,"simple":19.99,"hp":19.99,"hc":19.99,"excl":19.99,"inj":10.24},{"id":"fixone","name":"Soleil & Vent Fix One","fixe":65,"simple":24.89,"hp":28.39,"hc":21.9,"excl":21.9,"inj":8.89}],"grd":[{"id":"ores","name":"ORES (7 zones)","dist":11.98,"hp":13.27,"hc":7.39,"excl":7.39,"transport":2.74,"data":14.1},{"id":"resa","name":"Tecteo RESA (Liège)","dist":11.06,"hp":12.2,"hc":7.01,"excl":7.01,"transport":2.74,"data":26.5},{"id":"wavre","name":"Régie de Wavre","dist":12.48,"hp":13.78,"hc":7.84,"excl":7.84,"transport":2.74,"data":26.44},{"id":"aieg","name":"AIEG","dist":10.87,"hp":12.05,"hc":6.66,"excl":6.66,"transport":2.74,"data":19.49},{"id":"aiesh","name":"AIESH","dist":13.64,"hp":15.17,"hc":8.21,"excl":8.21,"transport":2.74,"data":17.92}],"taxes":{"accise":4.4732,"cv":3.34,"racc":0.075,"admin":124.63}},"gaz":{"products":[{"id":"flex","name":"Gaz Naturel Flex","fixe":65,"prix":10.5},{"id":"flexone","name":"Gaz Naturel Flex One","fixe":50,"prix":9.6},{"id":"fixone","name":"Gaz Naturel Fix One","fixe":65,"prix":10.45}],"grd":[{"id":"ores","name":"ORES (Brabant wallon, Hainaut, Luxembourg, Mouscron, Namur)","t1fixe":31.91,"t1var":4.29,"t2fixe":140.93,"t2var":2.21},{"id":"resa","name":"Tecteo RESA (Liège)","t1fixe":34.59,"t1var":4.64,"t2fixe":122.05,"t2var":2.53}],"taxes":{"acciseLow":1.0929,"acciseHigh":1.183,"transport":0.165,"racc":0.0075}}};
+var T = ENECO_DEFAULT;
+var LAST = null;
+
+function $(id){ return document.getElementById(id); }
+function num(id){ return parseFloat(($(id)||{}).value) || 0; }
+function eur(n){ return (Math.round(n*100)/100).toLocaleString('fr-BE',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €'; }
+function eur0(n){ return Math.round(n).toLocaleString('fr-BE') + ' €'; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+
 function toggleCompteur(){
-  const v = document.getElementById('compteur').value;
-  document.getElementById('simpleBox').style.display = v==='simple'?'block':'none';
-  document.getElementById('doubleBox').style.display = v==='double'?'block':'none';
+  var v = $('compteur').value;
+  $('simpleBox').style.display = v==='simple'?'block':'none';
+  $('doubleBox').style.display = v==='double'?'block':'none';
+}
+function toggleBox(cb, box){ $(box).style.display = $(cb).checked ? 'block' : 'none'; }
+
+function fillSelects(){
+  var ge = $('grdElec'), gg = $('grdGaz'), ce = ge.value, cg = gg.value;
+  ge.innerHTML = T.elec.grd.map(function(g){ return '<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>'; }).join('');
+  gg.innerHTML = T.gaz.grd.map(function(g){ return '<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>'; }).join('');
+  if (ce) ge.value = ce; if (cg) gg.value = cg;
+}
+function showTarifsPill(){
+  var p = $('tarifs-pill'); if (!p) return;
+  var now = new Date(), cur = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+  var old = T.month && T.month < cur;
+  p.textContent = 'Tarifs Eneco : ' + (T.label || T.month || '—') + (old ? ' ⚠️ à vérifier' : '');
+  p.className = 'pill' + (old ? ' warn' : '');
 }
 
-function toggleExclusifNuit(){
-  document.getElementById('exclusifNuitBox').style.display = 
-    document.getElementById('hasExclusifNuit').checked ? 'block' : 'none';
-}
-function toggleSolaire(){
-  document.getElementById('injectBox').style.display = document.getElementById('solaire').checked?'block':'none';
-}
-function toggleGaz(){
-  document.getElementById('gazBox').style.display = document.getElementById('gazCheck').checked?'block':'none';
-  document.getElementById('transportGaz').closest('.row-2').querySelector('div:last-child').style.opacity = document.getElementById('gazCheck').checked ? '1':'0.4';
-}
-
-var currentMode = 'annuelle'; // mode par défaut
-
-function setMode(mode){
-  currentMode = mode;
-  document.getElementById('mode-annuelle').style.display = mode==='annuelle'?'block':'none';
-  document.getElementById('mode-mensuelle').style.display = mode==='mensuelle'?'block':'none';
-  document.getElementById('btn-annuelle').style.background = mode==='annuelle'?'#27ae60':'#f0f0f0';
-  document.getElementById('btn-annuelle').style.color = mode==='annuelle'?'white':'#555';
-  document.getElementById('btn-mensuelle').style.background = mode==='mensuelle'?'#27ae60':'#f0f0f0';
-  document.getElementById('btn-mensuelle').style.color = mode==='mensuelle'?'white':'#555';
-}
-
-function calcMensFromAnnuel(){
-  const elec = parseFloat(document.getElementById('totalAnnuelElec').value)||0;
-  const gaz = parseFloat(document.getElementById('totalAnnuelGaz').value)||0;
-  if(elec > 0){
-    const m = (elec/12).toFixed(2);
-    document.getElementById('mensElec').value = m;
-    document.getElementById('mens-auto-elec').textContent = '→ '+m+' €/mois';
+// Calcul annuel pour une formule (flex / flexone / fixone). Prix en c€/kWh, redevances en €/an.
+function calcFormule(fid, inp){
+  var pe = T.elec.products.filter(function(p){ return p.id===fid; })[0];
+  var pg = T.gaz.products.filter(function(p){ return p.id===fid; })[0];
+  var ge = T.elec.grd.filter(function(g){ return g.id===inp.grdElec; })[0] || T.elec.grd[0];
+  var gg = T.gaz.grd.filter(function(g){ return g.id===inp.grdGaz; })[0] || T.gaz.grd[0];
+  var r = { id:fid, name:pe.name.replace(/^Soleil & Vent /,''), eEnergie:0, eFixe:pe.fixe, eReseau:0, eTaxes:0, gEnergie:0, gFixe:0, gReseau:0, gTaxes:0, inj:0 };
+  var kwhE = 0;
+  if (inp.compteur==='simple'){
+    kwhE = inp.simple;
+    r.eEnergie = inp.simple*pe.simple/100;
+    r.eReseau  = inp.simple*ge.dist/100;
+  } else {
+    kwhE = inp.jour + inp.nuit;
+    r.eEnergie = (inp.jour*pe.hp + inp.nuit*pe.hc)/100;
+    r.eReseau  = (inp.jour*ge.hp + inp.nuit*ge.hc)/100;
   }
-  if(gaz > 0){
-    const m = (gaz/12).toFixed(2);
-    document.getElementById('mensGaz').value = m;
-    document.getElementById('mens-auto-gaz').textContent = '→ '+m+' €/mois';
+  if (inp.excl>0){ kwhE += inp.excl; r.eEnergie += inp.excl*pe.excl/100; r.eReseau += inp.excl*ge.excl/100; }
+  r.eReseau += kwhE*ge.transport/100 + ge.data;
+  var tx = T.elec.taxes;
+  r.eTaxes = kwhE*tx.accise/100 + kwhE*tx.cv/100 + Math.max(0,kwhE-100)*tx.racc/100 + tx.admin;
+  r.inj = inp.inject>0 ? inp.inject*pe.inj/100 : 0;
+  if (inp.gaz>0 && pg){
+    r.gEnergie = inp.gaz*pg.prix/100; r.gFixe = pg.fixe;
+    var t2 = inp.gaz>5000;
+    r.gReseau = (t2 ? gg.t2fixe + inp.gaz*gg.t2var/100 : gg.t1fixe + inp.gaz*gg.t1var/100) + inp.gaz*T.gaz.taxes.transport/100;
+    r.gTaxes = inp.gaz*(inp.gaz>12000 ? T.gaz.taxes.acciseHigh : T.gaz.taxes.acciseLow)/100 + inp.gaz*T.gaz.taxes.racc/100;
   }
+  r.total = r.eEnergie + r.eFixe + r.eReseau + r.eTaxes + r.gEnergie + r.gFixe + r.gReseau + r.gTaxes - r.inj;
+  r.mois = r.total/12;
+  return r;
 }
 
-function syncTarifs(){
-  // Synchroniser les champs tarifs entre les deux modes
-  const v = document.getElementById('tarifElecActuel2').value;
-  if(document.getElementById('tarifElecActuel')) document.getElementById('tarifElecActuel').value = v;
-}
-
-// Tarifs moyens 2025 par fournisseur (à mettre à jour régulièrement)
-const TARIFS_FOURNISSEURS = {
-  engie:   { elec: 0.2950, nuit: 0.2300, gaz: 0.1020 },
-  luminus: { elec: 0.2820, nuit: 0.2180, gaz: 0.0980 },
-  total:   { elec: 0.2750, nuit: 0.2100, gaz: 0.0960 },
-  mega:    { elec: 0.2600, nuit: 0.2000, gaz: 0.0900 },
-  octa:    { elec: 0.2550, nuit: 0.1980, gaz: 0.0880 },
-  voo:     { elec: 0.2800, nuit: 0.2200, gaz: 0.0950 },
-  totalenergie: { elec: 0.2750, nuit: 0.2100, gaz: 0.0960 },
-  autre:   { elec: 0.2800, nuit: 0.2200, gaz: 0.0950 }
-};
-
-function updateTarifs(){
-  const f = document.getElementById('fournisseur').value;
-  const t = TARIFS_FOURNISSEURS[f];
-  document.getElementById('tarifElecActuel').value = t.elec.toFixed(4);
-  document.getElementById('tarifNuitActuel').value = t.nuit.toFixed(4);
-  document.getElementById('tarifGazActuel').value = t.gaz.toFixed(4);
-  document.getElementById('tarifElecActuel2').value = t.elec.toFixed(4);
-  document.getElementById('tarifNuitActuel2').value = t.nuit.toFixed(4);
-  document.getElementById('tarifGazActuel2').value = t.gaz.toFixed(4);
-}
-
-function updateInjection(){
-  const prod = parseFloat(document.getElementById('production').value)||0;
-  const auto = parseFloat(document.getElementById('autoconsom').value)||40;
-  const inject = Math.round(prod * (1 - auto/100));
-  document.getElementById('inject').value = inject;
-  document.getElementById('inject-calc').textContent = inject+' kWh injectés';
-}
-
-function toggleBatterie(){
-  document.getElementById('batterieBox').style.display = document.getElementById('batterie').checked?'block':'none';
+function readInputs(){
+  return {
+    compteur: $('compteur').value,
+    simple: num('simpleKwh'), jour: num('jour'), nuit: num('nuit'),
+    excl: $('hasExclusifNuit').checked ? num('nuitKwh') : 0,
+    inject: $('solaire').checked ? num('inject') : 0,
+    gaz: $('gazCheck').checked ? num('gaz') : 0,
+    grdElec: $('grdElec').value, grdGaz: $('grdGaz').value
+  };
 }
 
 function comparer(){
-  const compteur = document.getElementById('compteur').value;
-  const hasSolaire = document.getElementById('solaire').checked;
-  const hasGaz = document.getElementById('gazCheck').checked;
+  var inp = readInputs();
+  var kwhTot = (inp.compteur==='simple'?inp.simple:inp.jour+inp.nuit) + inp.excl;
+  if (kwhTot<=0 && inp.gaz<=0){ alert('Indique une consommation (électricité ou gaz).'); return; }
+  var res = ['flex','flexone','fixone'].map(function(f){ return calcFormule(f, inp); });
+  var cur = (num('mensElec') + (inp.gaz>0 ? num('mensGaz') : 0));
+  var best = res.reduce(function(a,b){ return b.total<a.total?b:a; });
+  LAST = { inp:inp, res:res, cur:cur, best:best, label:T.label||T.month||'' };
 
-  // Consommation élec
-  let kwhElec = 0;
-  if(compteur==='simple'){
-    kwhElec = parseFloat(document.getElementById('simpleKwh').value)||0;
-  } else {
-    kwhElec = (parseFloat(document.getElementById('jour').value)||0) + (parseFloat(document.getElementById('nuit').value)||0);
-  }
-  // Compteur exclusif nuit séparé
-  const hasExclusifNuit = document.getElementById('hasExclusifNuit').checked;
-  const kwhExclusifNuit = hasExclusifNuit ? (parseFloat(document.getElementById('nuitKwh').value)||0) : 0;
+  $('res-current').innerHTML = cur>0 ? '<div class="current"><span>Facturation actuelle du client</span><span><b>'+eur(cur)+'</b> /mois · '+eur0(cur*12)+' /an</span></div>' : '';
+  $('res-offers').innerHTML = res.map(function(r){
+    var d = cur>0 ? (cur*12 - r.total) : null;
+    var eco = d===null ? '' : '<div class="eco '+(d>=0?'pos':'neg')+'">'+(d>=0?'Économie ':'Plus cher ')+eur0(Math.abs(d))+' /an</div>';
+    return '<div class="offer'+(r===best?' best':'')+'">'+(r===best?'<div class="tag">🏆 La moins chère</div>':'')
+      + '<div class="nm">'+esc(r.name)+'</div><div class="amt">'+eur(r.mois)+'</div><div class="per">par mois</div>'
+      + '<div class="yr">'+eur0(r.total)+' /an</div>'+eco+'</div>';
+  }).join('');
 
-  // Injection
-  const inject = hasSolaire ? (parseFloat(document.getElementById('inject').value)||0) : 0;
-
-  // Gaz
-  const kwhGaz = hasGaz ? (parseFloat(document.getElementById('gaz').value)||0) : 0;
-
-  // Transport
-  const transElec = parseFloat(document.getElementById('transportElec').value)||0;
-  const transGaz = hasGaz ? (parseFloat(document.getElementById('transportGaz').value)||0) : 0;
-  const totalTrans = (transElec + transGaz) / 12;
-
-  // Abonnement réseau fixe Eneco
-  const aboElec = 65/12;
-  const aboExclusifNuit = hasExclusifNuit ? 30/12 : 0; // abonnement réduit 2ème compteur
-  const aboGaz = hasGaz ? 65/12 : 0;
-  const totalAbo = aboElec + aboExclusifNuit + aboGaz;
-
-  // TARIFS ENECO
-  const tarifsElec = {
-    flex: compteur==='simple' ? 0.1406 : { jour:0.1406, nuit:0.1406 },
-    fixe: compteur==='simple' ? 0.1690 : { jour:0.1872, nuit:0.1532 }
-  };
-  const tarifsExclusifNuit = { flex: 0.0980, fixe: 0.1180 };
-  const tarifsGaz = { flex: 0.057, fixe: 0.0662 };
-  const creditInject = 0.049;
-
-  // CALCUL ENECO
-  const prixRachatVal = hasSolaire ? (parseFloat(document.getElementById('prixRachat').value)||0.049) : 0;
-
-  function calcEneco(tarif){
-    let elec = 0;
-    if(compteur==='simple'){
-      elec = kwhElec * tarifsElec[tarif];
-    } else {
-      const j = parseFloat(document.getElementById('jour').value)||0;
-      const n = parseFloat(document.getElementById('nuit').value)||0;
-      elec = j * tarifsElec[tarif].jour + n * tarifsElec[tarif].nuit;
-    }
-    // Ajouter compteur exclusif nuit si présent
-    if(hasExclusifNuit){
-      elec += kwhExclusifNuit * tarifsExclusifNuit[tarif];
-    }
-    if(hasSolaire) elec -= inject * creditInject;
-    const gaz = hasGaz ? kwhGaz * tarifsGaz[tarif] : 0;
-    const annuel = elec + gaz;
-    // Déduire revenu rachat injection
-    const rachatMensuel = hasSolaire ? (inject * prixRachatVal) / 12 : 0;
-    return { energy: annuel/12, gaz: hasGaz ? (kwhGaz*tarifsGaz[tarif])/12 : 0, total: annuel/12 + totalAbo + totalTrans - rachatMensuel };
-  }
-
-  const flex = calcEneco('flex');
-  const fixe = calcEneco('fixe');
-
-  // Détecter le mode actif via variable globale
-  const modeAnnuelle = (currentMode === 'annuelle');
-  const tarifElecActuel = parseFloat(document.getElementById(modeAnnuelle?'tarifElecActuel':'tarifElecActuel2').value)||0.28;
-  const tarifNuitActuel = parseFloat(document.getElementById(modeAnnuelle?'tarifNuitActuel':'tarifNuitActuel2').value)||0.22;
-  const tarifGazActuel = parseFloat(document.getElementById(modeAnnuelle?'tarifGazActuel':'tarifGazActuel2').value)||0.095;
-  const aboActuel = parseFloat(document.getElementById(modeAnnuelle?'aboActuel':'aboActuel2').value)||65;
-
-  // Calcul recalculé avec consommation réelle × tarifs actuels
-  let currentElecRecalc = 0;
-  if(compteur==='simple'){
-    currentElecRecalc = kwhElec * tarifElecActuel;
-  } else {
-    const j = parseFloat(document.getElementById('jour').value)||0;
-    const n = parseFloat(document.getElementById('nuit').value)||0;
-    currentElecRecalc = j * tarifElecActuel + n * tarifNuitActuel;
-  }
-  if(hasExclusifNuit) currentElecRecalc += kwhExclusifNuit * tarifNuitActuel;
-  if(hasSolaire) currentElecRecalc -= (inject * 0.049); // crédit injection estimé
-
-  const currentGazRecalc = hasGaz ? kwhGaz * tarifGazActuel : 0;
-  const currentRecalc = (currentElecRecalc + currentGazRecalc + aboActuel) / 12 + totalTrans;
-
-  // Mensualité selon le mode
-  const mensElec = parseFloat(document.getElementById(modeAnnuelle?'mensElec':'mensElecM').value)||0;
-  const mensGaz = parseFloat(document.getElementById(modeAnnuelle?'mensGaz':'mensGazM').value)||0;
-  const currentFacture = mensElec + mensGaz;
-
-  // On utilise le recalculé si > 0, sinon la mensualité
-  const current = currentRecalc > 0 ? currentRecalc : currentFacture;
-
-  // AFFICHAGE
-  document.getElementById('res-current').textContent = current.toFixed(2)+' €';
-  // Ajouter sous-texte si recalculé
-  const subEl = document.getElementById('res-current-sub');
-  if(subEl && currentFacture > 0 && currentRecalc > 0){
-    subEl.textContent = 'Facturé: '+currentFacture.toFixed(2)+' € · Recalculé: '+currentRecalc.toFixed(2)+' €';
-  }
-  document.getElementById('res-flex').textContent = flex.total.toFixed(2)+' €';
-  document.getElementById('res-fixe').textContent = fixe.total.toFixed(2)+' €';
-
-  document.getElementById('det-flex-energy').textContent = 'Flex: '+flex.energy.toFixed(2)+' €';
-  document.getElementById('det-fixe-energy').textContent = 'Fixe: '+fixe.energy.toFixed(2)+' €';
-  document.getElementById('det-abo').textContent = totalAbo.toFixed(2)+' €';
-  document.getElementById('det-transport').textContent = totalTrans.toFixed(2)+' €';
-
-  // Prix rachat
-  const prixRachat = hasSolaire ? (parseFloat(document.getElementById('prixRachat').value)||0.049) : 0;
-  const revenuInjectAnnuel = hasSolaire ? inject * prixRachat : 0;
-  const revenuInjectMensuel = revenuInjectAnnuel / 12;
-
-  if(hasSolaire){
-    document.getElementById('det-inject-row').style.display='flex';
-    document.getElementById('det-inject').textContent = '-'+((inject*creditInject)/12).toFixed(2)+' € (autoconso)';
-    // Afficher revenu rachat
-    document.getElementById('det-rachat-row').style.display='flex';
-    document.getElementById('det-rachat').textContent = '+'+revenuInjectMensuel.toFixed(2)+' €/mois ('+revenuInjectAnnuel.toFixed(0)+' €/an)';
-  }
-  if(hasGaz){
-    document.getElementById('det-gaz-row').style.display='flex';
-    document.getElementById('det-flex-gaz').textContent = 'Flex: '+flex.gaz.toFixed(2)+' €';
-    document.getElementById('det-fixe-gaz').textContent = 'Fixe: '+fixe.gaz.toFixed(2)+' €';
-  }
-
-  // ÉCONOMIES
-  function ecoDisplay(id_mois, id_an, id_badge, eneco){
-    const diff = current - eneco;
-    const el_m = document.getElementById(id_mois);
-    const el_a = document.getElementById(id_an);
-    const el_b = document.getElementById(id_badge);
-    el_m.textContent = (diff>=0?'+':'')+diff.toFixed(2)+' €';
-    el_a.textContent = '('+((diff*12)>=0?'+':'')+(diff*12).toFixed(0)+' €)';
-    el_m.className = 'compare-val '+(diff>0?'saving-pos':diff<0?'saving-neg':'saving-zero');
-    el_a.style.color = diff>0?'#27ae60':diff<0?'#e53935':'#888';
-    el_b.textContent = diff>0?'Économie':'Moins cher';
-    el_b.className = 'badge '+(diff>0?'badge-best':'badge-worst');
-  }
-  ecoDisplay('eco-flex-mois','eco-flex-an','badge-flex', flex.total);
-  ecoDisplay('eco-fixe-mois','eco-fixe-an','badge-fixe', fixe.total);
-
-  const best = flex.total < fixe.total ? 'Eneco Flex' : 'Eneco Fixe';
-  const bestDiff = Math.abs(flex.total - fixe.total);
-  document.getElementById('best-offer').textContent = best+' (diff: '+bestDiff.toFixed(2)+' €/mois)';
-
-  document.getElementById('results').style.display='block';
-  document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
-}
-
-function shareWhatsApp(){
-  const txt = buildEnecoResume();
-  window.open('https://wa.me/?text=' + encodeURIComponent(txt),'_blank');
-}
-
-function copyResume(){
-  const txt = buildEnecoResume();
-  navigator.clipboard.writeText(txt);
-  alert('Résumé copié dans le presse-papiers');
+  var rows = [
+    ['Énergie électricité', function(r){return r.eEnergie;}],
+    ['Redevance fixe électricité', function(r){return r.eFixe;}],
+    ['Réseau électricité', function(r){return r.eReseau;}],
+    ['Taxes & redevances électricité', function(r){return r.eTaxes;}]
+  ];
+  if (inp.gaz>0) rows = rows.concat([
+    ['Énergie gaz + redevance', function(r){return r.gEnergie + r.gFixe;}],
+    ['Réseau gaz', function(r){return r.gReseau;}],
+    ['Taxes gaz', function(r){return r.gTaxes;}]
+  ]);
+  var h = '<table class="det"><tr><th>€ / an</th>'+res.map(function(r){return '<th>'+esc(r.name)+'</th>';}).join('')+'</tr>';
+  rows.forEach(function(x){ h += '<tr><td>'+x[0]+'</td>'+res.map(function(r){return '<td>'+eur(x[1](r))+'</td>';}).join('')+'</tr>'; });
+  if (inp.inject>0) h += '<tr class="sub"><td>☀️ Rachat de l\'injection</td>'+res.map(function(r){return '<td>− '+eur(r.inj)+'</td>';}).join('')+'</tr>';
+  h += '<tr class="tot"><td>Total par an</td>'+res.map(function(r){return '<td>'+eur(r.total)+'</td>';}).join('')+'</tr>';
+  h += '<tr class="tot"><td>Total par mois</td>'+res.map(function(r){return '<td>'+eur(r.mois)+'</td>';}).join('')+'</tr></table>';
+  $('res-detail').innerHTML = h;
+  $('res-note').innerHTML = 'Prix des cartes tarifaires Eneco de '+esc(LAST.label)+' (Wallonie, TVA comprise), frais de réseau du gestionnaire choisi, accises et redevances incluses. Simulation indicative, non contractuelle : les prix changent chaque mois. Offre Dynamique (compteur numérique, indexée sur le Belpex) non simulée.';
+  $('results').style.display = 'block';
+  $('results').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 function buildEnecoResume(){
-  const client = document.getElementById('client-name')?.value || '';
-  const phone = document.getElementById('client-phone')?.value || '';
-  const ci = window.consultantInfo || { name: 'Phil-Mobile', phone: '0475 24 02 05', email: 'infos@phil-mobile.be' };
-
-  return (
-`================================
-COMPARATIF ÉNERGIE ENECO
-================================
-
-Client : ${client}
-Téléphone : ${phone}
-
-⚡ Fournisseur actuel : ${document.getElementById('res-current').textContent}/mois
-🟢 Eneco Flex : ${document.getElementById('res-flex').textContent}/mois
-🔵 Eneco Fixe : ${document.getElementById('res-fixe').textContent}/mois
-
-🏆 Offre recommandée : ${document.getElementById('best-offer').textContent}
-
-${ci.name}
-${ci.phone}
-${ci.email}`
-  );
+  var client = $('client-name').value || '', phone = $('client-phone').value || '';
+  var ci = window.consultantInfo || { name:'Phil-Mobile', phone:'0475 24 02 05', email:'infos@phil-mobile.be' };
+  if (!LAST) return '';
+  var L = '================================\nCOMPARATIF ÉNERGIE ENECO — '+LAST.label+'\n================================\n\nClient : '+client+'\nTéléphone : '+phone+'\n\n';
+  if (LAST.cur>0) L += '⚡ Facturation actuelle : '+eur(LAST.cur)+'/mois\n';
+  LAST.res.forEach(function(r){ L += (r===LAST.best?'🏆 ':'• ')+'Eneco '+r.name+' : '+eur(r.mois)+'/mois ('+eur0(r.total)+'/an)\n'; });
+  L += '\nOffre la moins chère : Eneco '+LAST.best.name+'\n\n'+ci.name+'\n'+ci.phone+'\n'+ci.email;
+  return L;
 }
+function shareWhatsApp(){ window.open('https://wa.me/?text=' + encodeURIComponent(buildEnecoResume()),'_blank'); }
+function copyResume(){ navigator.clipboard.writeText(buildEnecoResume()); alert('Résumé copié dans le presse-papiers'); }
 
 function generateClientOffer(){
-  const client = document.getElementById('client-name')?.value || 'Client';
-  const phone = document.getElementById('client-phone')?.value || '';
-  const ref = 'PM-' + Date.now();
-  const today = new Date().toLocaleDateString('fr-BE');
-  const ci = window.consultantInfo || { name: 'Phil-Mobile', phone: '0475 24 02 05', email: 'infos@phil-mobile.be', logoUrl: window.pmDefaultLogoUrl || 'https://app.phil-mobile.be/images/logo.png' };
+  if (!LAST) return;
+  var client = $('client-name').value || 'Client', phone = $('client-phone').value || '';
+  var ref = 'PM-' + Date.now(), today = new Date().toLocaleDateString('fr-BE');
+  var ci = window.consultantInfo || { name:'Phil-Mobile', phone:'0475 24 02 05', email:'infos@phil-mobile.be', logoUrl: window.pmDefaultLogoUrl || 'https://app.phil-mobile.be/images/logo.png' };
+  var fallbackLogo = (window.pmDefaultLogoUrl||'https://app.phil-mobile.be/images/logo.png').replace(/'/g,"\\'");
+  var inp = LAST.inp, res = LAST.res;
+  var lines = [
+    ['Énergie électricité', function(r){return r.eEnergie;}],
+    ['Redevance fixe électricité', function(r){return r.eFixe;}],
+    ['Réseau électricité', function(r){return r.eReseau;}],
+    ['Taxes & redevances électricité', function(r){return r.eTaxes;}]
+  ];
+  if (inp.gaz>0) lines = lines.concat([['Gaz (énergie + redevance)', function(r){return r.gEnergie+r.gFixe;}],['Réseau gaz', function(r){return r.gReseau;}],['Taxes gaz', function(r){return r.gTaxes;}]]);
+  var detail = '<tr><th style="text-align:left;">€ / an</th>' + res.map(function(r){return '<th>'+esc(r.name)+'</th>';}).join('') + '</tr>';
+  lines.forEach(function(x){ detail += '<tr><td>'+x[0]+'</td>'+res.map(function(r){return '<td class="r">'+eur(x[1](r))+'</td>';}).join('')+'</tr>'; });
+  if (inp.inject>0) detail += '<tr><td>Rachat de l\'injection (solaire)</td>'+res.map(function(r){return '<td class="r">− '+eur(r.inj)+'</td>';}).join('')+'</tr>';
+  detail += '<tr class="tot"><td>Total par an</td>'+res.map(function(r){return '<td class="r">'+eur(r.total)+'</td>';}).join('')+'</tr>';
+  detail += '<tr class="tot"><td>Total par mois</td>'+res.map(function(r){return '<td class="r">'+eur(r.mois)+'</td>';}).join('')+'</tr>';
+  if (LAST.cur>0) detail += '<tr class="eco"><td>Économie par an vs facturation actuelle ('+eur(LAST.cur)+'/mois)</td>'+res.map(function(r){var d=LAST.cur*12-r.total;return '<td class="r" style="color:'+(d>=0?'#456b00':'#b42318')+'">'+(d>=0?'+ ':'− ')+eur(Math.abs(d))+'</td>';}).join('')+'</tr>';
+  var kwhTxt = (inp.compteur==='simple' ? inp.simple+' kWh (simple)' : inp.jour+' kWh HP + '+inp.nuit+' kWh HC') + (inp.excl>0 ? ' + '+inp.excl+' kWh exclusif nuit' : '') + (inp.gaz>0 ? ' · gaz '+inp.gaz+' kWh' : '') + (inp.inject>0 ? ' · injection '+inp.inject+' kWh' : '');
 
-  const current = document.getElementById('res-current').textContent;
-  const flex = document.getElementById('res-flex').textContent;
-  const fixe = document.getElementById('res-fixe').textContent;
-  const bestOffer = document.getElementById('best-offer').textContent;
-  const ecoFlexMois = document.getElementById('eco-flex-mois').textContent;
-  const ecoFlexAn = document.getElementById('eco-flex-an').textContent;
-  const ecoFixeMois = document.getElementById('eco-fixe-mois').textContent;
-  const ecoFixeAn = document.getElementById('eco-fixe-an').textContent;
-
-  const w = window.open('', '_blank');
+  var w = window.open('', '_blank');
   w.document.write(`
-<html><head><title>Offre Client</title>
+<html><head><title>Offre Eneco</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"><\/script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>
 <style>
-body{font-family:Arial,sans-serif;max-width:900px;margin:auto;padding:30px;color:#222}
-.box{border:1px solid #ddd;border-radius:10px;padding:15px;margin-bottom:15px;page-break-inside:avoid;break-inside:avoid;}
-h1{color:#27ae60;text-align:center}
-.btn{background:#27ae60;color:#fff;border:none;padding:12px 20px;border-radius:10px;cursor:pointer}
-table{width:100%;border-collapse:collapse;}
-td{padding:8px;border-bottom:1px solid #eee;}
-.best{background:#e8f5e9;font-weight:700;}
+body{font-family:Arial,sans-serif;max-width:900px;margin:auto;padding:24px;color:#1e2a3d;background:#fff}
+.hd{background:#0b2a5b;color:#fff;border-radius:12px;padding:18px 22px;position:relative}
+.hd h1{margin:0;font-size:22px}.hd p{margin:4px 0 0;font-size:12px;opacity:.85}
+.bar{height:5px;border-radius:0 0 12px 12px;background:linear-gradient(90deg,#FF681D 0 33%,#84BD00 33% 66%,#00A7FF 66% 100%);margin-bottom:16px}
+.box{border:1px solid #e3e9f2;border-radius:10px;padding:14px 16px;margin-bottom:14px;page-break-inside:avoid;break-inside:avoid;font-size:13px;line-height:1.6}
+h3{color:#0b2a5b;margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #84BD00;display:inline-block;padding-bottom:4px}
+.btn{background:#0b2a5b;color:#fff;border:none;padding:12px 20px;border-radius:10px;cursor:pointer;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#0b2a5b;color:#fff;padding:7px;text-align:right}
+td{padding:7px;border-bottom:1px solid #eef2f8}.r{text-align:right}
+tr.tot td{font-weight:700;background:#f1f5fb;color:#0b2a5b}
+.best{background:#eaf6d3;border-color:#84BD00;color:#2f4a00;font-weight:700;font-size:14px}
+.small{font-size:11px;color:#6b7a90}
 </style></head><body>
 <div id="pdf-content">
-<div style="text-align:center">
-<h1>OFFRE ÉNERGIE ENECO</h1>
-</div>
-
+<div class="hd"><h1>OFFRE ÉNERGIE ENECO</h1><p>Électricité &amp; gaz · tarifs de ${esc(LAST.label)}</p></div><div class="bar"></div>
 <div class="box">
-<b>Référence :</b> ${ref}<br>
-<b>Date :</b> ${today}<br>
-<b>Client :</b> ${client}<br>
-<b>Téléphone :</b> ${phone}
+<b>Référence :</b> ${ref} &nbsp;·&nbsp; <b>Date :</b> ${today}<br>
+<b>Client :</b> ${esc(client)} &nbsp;·&nbsp; <b>Téléphone :</b> ${esc(phone)}<br>
+<span class="small">Consommation : ${esc(kwhTxt)}</span>
 </div>
-
-<div class="box">
-<h3>💰 Comparatif mensuel</h3>
-<table>
-<tr><td>⚡ Fournisseur actuel</td><td style="text-align:right;">${current}/mois</td></tr>
-<tr><td>🟢 Eneco Flex</td><td style="text-align:right;">${flex}/mois (économie : ${ecoFlexMois}/mois soit ${ecoFlexAn}/an)</td></tr>
-<tr><td>🔵 Eneco Fixe</td><td style="text-align:right;">${fixe}/mois (économie : ${ecoFixeMois}/mois soit ${ecoFixeAn}/an)</td></tr>
-</table>
-</div>
-
-<div class="box best">
-🏆 Offre recommandée : ${bestOffer}
-</div>
-
+<div class="box"><h3>Comparatif annuel</h3><table>${detail}</table></div>
+<div class="box best">🏆 Offre la moins chère : Eneco ${esc(LAST.best.name)} — ${eur(LAST.best.mois)} par mois (${eur0(LAST.best.total)} par an)</div>
+<div class="box small">Simulation indicative, non contractuelle, basée sur les cartes tarifaires Eneco de ${esc(LAST.label)} (Wallonie, TVA comprise), les frais de réseau du gestionnaire choisi, les accises et redevances. Les prix évoluent chaque mois.</div>
 <div class="box" style="text-align:center;">
-<img src="${ci.logoUrl}" crossorigin="anonymous" width="90" onerror="this.onerror=null;this.removeAttribute('crossorigin');this.src='${(window.pmDefaultLogoUrl||'https://app.phil-mobile.be/images/logo.png').replace(/'/g,"\\'")}'" style="display:block;margin:0 auto 10px;"><br>
-<b>${ci.name.toUpperCase()}</b><br>
-${ci.phone}<br>
-${ci.email}
+<img src="${ci.logoUrl}" crossorigin="anonymous" width="90" onerror="this.onerror=null;this.removeAttribute('crossorigin');this.src='${fallbackLogo}'" style="display:block;margin:0 auto 10px;"><br>
+<b>${esc(ci.name.toUpperCase())}</b><br>${esc(ci.phone)}<br>${esc(ci.email)}
 </div>
 </div>
-
 <button class="btn" onclick="downloadOffrePDF()" id="pdf-download-btn">📄 Télécharger le PDF</button>
 <script>
-// Génère un PDF à UNE seule page, dont la hauteur s'ajuste exactement au contenu.
 async function downloadOffrePDF(){
   const btn=document.getElementById('pdf-download-btn');
-  btn.disabled=true;
-  btn.textContent='⏳ Génération en cours...';
+  btn.disabled=true; btn.textContent='⏳ Génération en cours...';
   const el=document.getElementById('pdf-content');
-
-  const genereAndSave=async()=>{
+  const go=async()=>{
     try{
       const scale=2;
       const canvas=await html2canvas(el,{scale:scale,useCORS:true});
       const imgData=canvas.toDataURL('image/jpeg',0.98);
-      const mmPerPx=25.4/(96*scale);
-      const marginMm=10;
-      const pdfWidth=canvas.width*mmPerPx+marginMm*2;
-      const pdfHeight=canvas.height*mmPerPx+marginMm*2;
+      const mm=25.4/(96*scale), mg=10;
+      const W=canvas.width*mm+mg*2, H=canvas.height*mm+mg*2;
       const { jsPDF }=window.jspdf;
-      const pdf=new jsPDF({unit:'mm',format:[pdfWidth,pdfHeight],orientation:'portrait'});
-      pdf.addImage(imgData,'JPEG',marginMm,marginMm,canvas.width*mmPerPx,canvas.height*mmPerPx);
+      const pdf=new jsPDF({unit:'mm',format:[W,H],orientation:'portrait'});
+      pdf.addImage(imgData,'JPEG',mg,mg,canvas.width*mm,canvas.height*mm);
       pdf.save('Offre-Eneco-${client.replace(/[^a-zA-Z0-9]/g,'_')}-${ref}.pdf');
-    } finally {
-      btn.disabled=false;
-      btn.textContent='📄 Télécharger le PDF';
-    }
+    } finally { btn.disabled=false; btn.textContent='📄 Télécharger le PDF'; }
   };
-
-  // Attend que le logo soit VRAIMENT chargé (avec ses vraies dimensions) avant de générer le PDF.
-  const logoImg=document.querySelector('#pdf-content img');
-  if(logoImg){
-    const attendreLogo=()=>new Promise(resolve=>{
-      const debut=Date.now();
-      const verifier=()=>{
-        if((logoImg.complete && logoImg.naturalWidth>0) || Date.now()-debut>4000) resolve();
-        else setTimeout(verifier,50);
-      };
-      verifier();
-    });
-    attendreLogo().then(genereAndSave);
-  } else {
-    genereAndSave();
-  }
+  const logo=document.querySelector('#pdf-content img');
+  if(logo){
+    new Promise(res=>{const t=Date.now();(function v(){ if((logo.complete&&logo.naturalWidth>0)||Date.now()-t>4000) res(); else setTimeout(v,50); })();}).then(go);
+  } else go();
 }
 <\/script>
 </body></html>`);
@@ -828,26 +399,14 @@ async function downloadOffrePDF(){
 </script>
 <script>
 const appVersionNumberOnly = (window.APP_VERSION || '?').split(' - ')[0];
-document.querySelectorAll('[id^="app-version"]').forEach(el => {
-  el.textContent = appVersionNumberOnly;
-});
+document.querySelectorAll('[id^="app-version"]').forEach(el => { el.textContent = appVersionNumberOnly; });
+fillSelects(); showTarifsPill();
 </script>
 
 <script type="module">
-import { initializeApp }
-from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
-import {
-  getAuth,
-  signInWithEmailAndPassword,
-  onAuthStateChanged
-}
-from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
-import {
-  getFirestore,
-  doc,
-  getDoc
-}
-from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDagghvP8ujE0fdUcYsOfmLaXps2ZSUexo",
@@ -875,63 +434,52 @@ window.doLogin = async function () {
   }
 };
 
-// Accès restreint : tant que l'utilisateur n'est pas connecté (compte consultant Firebase),
-// le contenu du comparateur reste masqué. Session partagée avec le hub (même domaine).
+// Tarifs Eneco publiés dans l'admin (settings/enecoTarifs) : remplacent les tarifs intégrés si valides.
+async function loadEnecoTarifs(){
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'enecoTarifs'));
+    if (snap.exists()) {
+      const d = snap.data();
+      if (d && d.elec && d.elec.products && d.elec.grd && d.elec.taxes && d.gaz && d.gaz.products && d.gaz.grd && d.gaz.taxes) {
+        window.T = d; T = d;
+        fillSelects(); showTarifsPill();
+      }
+    }
+  } catch (e) { console.log('Tarifs Eneco intégrés utilisés :', e.message); }
+}
+
+// Accès restreint : le contenu reste masqué tant que l'utilisateur n'est pas connecté.
 onAuthStateChanged(auth, (user) => {
   document.getElementById('login-screen').style.display = user ? 'none' : 'block';
   document.getElementById('app-content').style.display = user ? 'block' : 'none';
+  if (user) loadEnecoTarifs();
 });
 
-// Infos par défaut (fallback si aucun consultant identifié dans l'URL)
-window.consultantInfo = {
-  id: null,
-  name: 'Phil-Mobile',
-  phone: '0475 24 02 05',
-  email: 'infos@phil-mobile.be',
-  logoUrl: 'https://app.phil-mobile.be/images/logo.png'
-};
+window.consultantInfo = { id: null, name: 'Phil-Mobile', phone: '0475 24 02 05', email: 'infos@phil-mobile.be', logoUrl: 'https://app.phil-mobile.be/images/logo.png' };
 
 (async function loadConsultantInfo(){
-  // Logo par défaut de l'app, configurable depuis l'admin (Firestore settings/app.logoUrl).
-  // images/logo.png reste l'ultime filet de sécurité si Firebase est injoignable.
   try {
     const settingsSnap = await getDoc(doc(db, 'settings', 'app'));
     if (settingsSnap.exists() && settingsSnap.data().logoUrl) {
       window.pmDefaultLogoUrl = settingsSnap.data().logoUrl;
       window.consultantInfo.logoUrl = window.pmDefaultLogoUrl;
     }
-  } catch(e) {
-    console.log('Lecture logo par défaut impossible:', e.message);
-  }
+  } catch(e) { console.log('Lecture logo par défaut impossible:', e.message); }
 
   const params = new URLSearchParams(window.location.search);
   const consultantId = params.get('consultantId');
   const consultantName = params.get('consultantName');
   const consultantEmail = params.get('consultantEmail');
-
   if (consultantId) {
     window.consultantInfo.id = consultantId;
     window.consultantInfo.name = consultantName || window.consultantInfo.name;
     window.consultantInfo.email = consultantEmail || window.consultantInfo.email;
     window.consultantInfo.logoUrl = `https://app.phil-mobile.be/images/${consultantId}.png`;
-
-    // Attendre que Firebase confirme une éventuelle session déjà ouverte (même domaine que le hub) avant de lire Firestore
-    await new Promise(resolve => {
-      const unsubscribe = onAuthStateChanged(auth, () => {
-        unsubscribe();
-        resolve();
-      });
-    });
-
-    // Récupérer le téléphone depuis Firestore (pas transmis dans l'URL)
+    await new Promise(resolve => { const unsubscribe = onAuthStateChanged(auth, () => { unsubscribe(); resolve(); }); });
     try {
       const snap = await getDoc(doc(db, 'consultants', consultantId));
-      if (snap.exists() && snap.data().phone) {
-        window.consultantInfo.phone = snap.data().phone;
-      }
-    } catch(e) {
-      console.log('Lecture téléphone consultant impossible:', e.message);
-    }
+      if (snap.exists() && snap.data().phone) window.consultantInfo.phone = snap.data().phone;
+    } catch(e) { console.log('Lecture téléphone consultant impossible:', e.message); }
   }
 })();
 </script>

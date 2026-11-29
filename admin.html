@@ -245,7 +245,7 @@
   <div class="header">
     <div>
       <h1>🧰 Admin Phil-Mobile</h1>
-      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 15.4 - Mot de passe des consultants</div>
+      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 16.0 - Tarifs Eneco & simulateur</div>
     </div>
     <button onclick="adminLogout()">🚪 Déconnexion</button>
   </div>
@@ -352,6 +352,7 @@
           <button onclick="showAdminPanel('panel-orange-banners', this)" class="menu-item" id="menu-orange-banners">🎨 Textes &amp; couleurs</button>
           <button onclick="showAdminPanel('panel-orange-section-order', this)" class="menu-item" id="menu-orange-section-order">↕️ Ordre des blocs</button>
           <button onclick="showAdminPanel('panel-commissions', this)" class="menu-item" id="menu-commissions">💰 Gestion des commissions</button>
+          <button onclick="showAdminPanel('panel-eneco-tarifs', this)" class="menu-item" id="menu-eneco-tarifs">⚡ Tarifs Eneco</button>
         </div>
 
         <div style="border-top:1px solid #e5e5e5; margin:14px 4px;"></div>
@@ -819,6 +820,27 @@
             Change l'ordre d'affichage des 4 blocs produits (Internet, TV, Mobile, Options) dans le simulateur — par exemple pour démarrer par Mobile plutôt que par Internet.
           </div>
           <div id="orange-section-order-content"><div class="empty">Chargement...</div></div>
+        </div>
+
+        <div class="admin-panel" id="panel-eneco-tarifs">
+          <div class="section-title">⚡ Tarifs Eneco (simulateur &amp; résumé des prix)</div>
+          <div style="font-size:11px;color:#888;margin-bottom:12px;">
+            Les prix du mois alimentent le simulateur Eneco et le résumé PDF « Eneco – Liste des prix ». Chaque mois : dépose les cartes tarifaires Eneco (PDF), vérifie l'aperçu, enregistre, puis génère le résumé.
+          </div>
+          <div id="eneco-status" style="margin-bottom:12px;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <label class="btn btn-primary" style="cursor:pointer;margin:0;">📥 Importer les cartes Eneco (PDF)<input type="file" id="eneco-files" accept="application/pdf" multiple style="display:none;" onchange="enecoImport(this)"></label>
+            <button class="btn btn-secondary" onclick="enecoUseDefaults()">🌱 Tarifs de novembre 2026 (intégrés)</button>
+            <button class="btn btn-secondary" onclick="enecoToggleJson()">✏️ Modifier (avancé)</button>
+            <button class="btn btn-secondary" id="eneco-pdf-btn" onclick="enecoGeneratePdf()">📄 Générer le résumé PDF</button>
+          </div>
+          <div id="eneco-msg" style="font-size:12px;margin-bottom:10px;"></div>
+          <div id="eneco-draft" style="display:none;border:2px solid #84BD00;border-radius:12px;padding:12px;margin-bottom:14px;background:#fbfef3;"></div>
+          <div id="eneco-json-box" style="display:none;margin-bottom:14px;">
+            <textarea id="eneco-json" rows="14" style="width:100%;font-family:monospace;font-size:11px;padding:8px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;"></textarea>
+            <div style="margin-top:6px;"><button class="btn btn-primary" onclick="enecoJsonApply()">Appliquer à l'aperçu</button></div>
+          </div>
+          <div id="eneco-current"></div>
         </div>
 
         <div class="admin-panel" id="panel-commissions">
@@ -1989,6 +2011,8 @@ import {
   deleteObject
 }
 from "https://www.gstatic.com/firebasejs/12.1.0/firebase-storage.js";
+import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app-check.js";
+import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-ai.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDagghvP8ujE0fdUcYsOfmLaXps2ZSUexo",
@@ -2004,6 +2028,12 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
+// Lecture IA des cartes tarifaires Eneco (même service que le hub)
+try {
+  initializeAppCheck(app, { provider: new ReCaptchaV3Provider("6LfMXVYtAAAAAJgXbh8X_e9Bgfx5ZBTkdA9gT0Rx"), isTokenAutoRefreshEnabled: true });
+  const ai = getAI(app, { backend: new GoogleAIBackend() });
+  window.geminiImportModel = getGenerativeModel(ai, { model: "gemini-3.5-flash", generationConfig: { responseMimeType: "application/json", temperature: 0 } });
+} catch (e) { console.warn("Lecture IA indisponible :", e); }
 
 window.db = db;
 window.doc = doc;
@@ -2306,6 +2336,7 @@ window.showAdminPanel = function (panelId, btn) {
   if (panelId === 'panel-invoices') renderInvoices();
   if (panelId === 'panel-blogsmart-list') loadBlogSmartAdmin();
   if (panelId === 'panel-blogphil-list') loadBlogPhilAdmin();
+  if (panelId === 'panel-eneco-tarifs') loadEnecoAdmin();
   document.querySelectorAll('.admin-menu .menu-item').forEach(b => b.classList.remove('active-item'));
   document.querySelectorAll('.fav-btn').forEach(b => b.classList.remove('active-item'));
   if (btn) {
@@ -2543,7 +2574,8 @@ const BN_PENDING = [
   { build: '15.3', title: "Changer l'ID d'un consultant", description: "- Nouveau bouton « ✏️ Changer l'ID » dans la fiche d'un consultant (admin) : tu corriges l'ID sans recréer le compte.\n- L'ID est vérifié (pas de doublon, majuscules ignorées), puis un récapitulatif te montre ce qui sera mis à jour avant de confirmer : clients, contrats, prospects, agenda, points, démarrage, recommandations et ID sponsor de la downline.\n- Dans le hub, les IDs sponsor sont comparés sans tenir compte des majuscules : un consultant encodé « Lotus580 » apparaît bien dans le bon niveau du réseau.\n- La ligne « Dernière build » classe maintenant correctement les versions du type 15.2.1 / 15.3." },
   { build: '15.3.1', title: "Changer l'ID : fiche seule possible", description: "- Après le récapitulatif, « Changer l'ID » demande si les données liées (clients, contrats, prospects, points, sponsors) doivent suivre le nouvel ID.\n- Réponse « Annuler » : seule la fiche du consultant change d'ID et les données restent sur l'ancien ID. Utile quand un ID a été repris par erreur à un autre consultant." },
   { build: '15.3.2', title: "Recréer une fiche consultant (compte existant)", description: "- Création d'un consultant : si l'e-mail a déjà un compte de connexion, l'admin propose de recréer seulement la fiche avec l'ID saisi.\n- Le mot de passe et l'accès du consultant ne changent pas, et l'admin reste connecté (pas de reconnexion).\n- Refusé si l'ID est déjà utilisé par une fiche existante." },
-  { build: '15.4', title: "Mot de passe des consultants + sponsors normalisés", description: "- Nouveaux comptes : changement du mot de passe temporaire obligatoire à la première connexion.\n- Comptes existants : un popup demande « Avez-vous déjà changé le mot de passe d'origine ? ». Oui : plus jamais de popup. Non : fenêtre de changement du mot de passe.\n- Admin : pastille 🔑 dans la liste (changé le…, déclaré, changement demandé, pas confirmé) et bouton « 🔑 Demander un nouveau mot de passe » par compte, avec message au consultant. Les comptes administrateur sont exclus.\n- Mot de passe : 8 caractères minimum.\n- Admin : les ID sponsor saisis sont corrigés automatiquement (majuscules/minuscules) et un bouton « 🔠 Normaliser les sponsors » corrige les fiches existantes." }
+  { build: '15.4', title: "Mot de passe des consultants + sponsors normalisés", description: "- Nouveaux comptes : changement du mot de passe temporaire obligatoire à la première connexion.\n- Comptes existants : un popup demande « Avez-vous déjà changé le mot de passe d'origine ? ». Oui : plus jamais de popup. Non : fenêtre de changement du mot de passe.\n- Admin : pastille 🔑 dans la liste (changé le…, déclaré, changement demandé, pas confirmé) et bouton « 🔑 Demander un nouveau mot de passe » par compte, avec message au consultant. Les comptes administrateur sont exclus.\n- Mot de passe : 8 caractères minimum.\n- Admin : les ID sponsor saisis sont corrigés automatiquement (majuscules/minuscules) et un bouton « 🔠 Normaliser les sponsors » corrige les fiches existantes." },
+  { build: '16.0', title: "Tarifs Eneco dans l'admin + nouveau simulateur Eneco", description: "- Nouveau menu admin « ⚡ Tarifs Eneco » : tu déposes les cartes tarifaires Eneco du mois (PDF), l'app lit les prix, te montre les changements à valider, puis les enregistre.\n- Bouton « 📄 Générer le résumé PDF » : le document « Eneco – Liste des prix » est regénéré et remplace l'ancien dans les documents, avec les mêmes chiffres que le simulateur.\n- Simulateur Eneco reconstruit sur ces tarifs : produits Flex, Flex One et Fix One, électricité et gaz, frais de réseau selon le gestionnaire (ORES, RESA, Wavre, AIEG, AIESH), accises, certificats verts et redevances.\n- Solaire corrigé : l'injection est rémunérée au prix de chaque offre, sans double comptage.\n- Nouveau design, résultats plus clairs (meilleure offre, économie annuelle) et offre client PDF avec le détail du calcul et le mois de validité des prix." }
 ];
 function bnNormBuild(b) { return String(b || '').replace(/^\s*build\s*/i, '').trim(); }
 // Notes du code pas encore publiées (comparaison avec les builds publiés dans Firestore), de la plus ancienne à la plus récente
@@ -7040,6 +7072,266 @@ window.openEditModal = function (docId) {
   document.getElementById('edit-modal').classList.add('open');
 };
 
+// ===== Tarifs Eneco (Build 16.0) : settings/enecoTarifs, import des cartes par lecture IA, résumé PDF =====
+const ENECO_DEFAULT = {"month":"2026-11","label":"novembre 2026","version":"012611","source":"Cartes tarifaires Eneco novembre 2026 (Wallonie, TVA 6 % comprise)","elec":{"products":[{"id":"flex","name":"Soleil & Vent Flex","fixe":65,"simple":22.81,"hp":22.81,"hc":22.81,"excl":22.81,"inj":10.24},{"id":"flexone","name":"Soleil & Vent Flex One","fixe":50,"simple":19.99,"hp":19.99,"hc":19.99,"excl":19.99,"inj":10.24},{"id":"fixone","name":"Soleil & Vent Fix One","fixe":65,"simple":24.89,"hp":28.39,"hc":21.9,"excl":21.9,"inj":8.89}],"grd":[{"id":"ores","name":"ORES (7 zones)","dist":11.98,"hp":13.27,"hc":7.39,"excl":7.39,"transport":2.74,"data":14.1},{"id":"resa","name":"Tecteo RESA (Liège)","dist":11.06,"hp":12.2,"hc":7.01,"excl":7.01,"transport":2.74,"data":26.5},{"id":"wavre","name":"Régie de Wavre","dist":12.48,"hp":13.78,"hc":7.84,"excl":7.84,"transport":2.74,"data":26.44},{"id":"aieg","name":"AIEG","dist":10.87,"hp":12.05,"hc":6.66,"excl":6.66,"transport":2.74,"data":19.49},{"id":"aiesh","name":"AIESH","dist":13.64,"hp":15.17,"hc":8.21,"excl":8.21,"transport":2.74,"data":17.92}],"taxes":{"accise":4.4732,"cv":3.34,"racc":0.075,"admin":124.63}},"gaz":{"products":[{"id":"flex","name":"Gaz Naturel Flex","fixe":65,"prix":10.5},{"id":"flexone","name":"Gaz Naturel Flex One","fixe":50,"prix":9.6},{"id":"fixone","name":"Gaz Naturel Fix One","fixe":65,"prix":10.45}],"grd":[{"id":"ores","name":"ORES (Brabant wallon, Hainaut, Luxembourg, Mouscron, Namur)","t1fixe":31.91,"t1var":4.29,"t2fixe":140.93,"t2var":2.21},{"id":"resa","name":"Tecteo RESA (Liège)","t1fixe":34.59,"t1var":4.64,"t2fixe":122.05,"t2var":2.53}],"taxes":{"acciseLow":1.0929,"acciseHigh":1.183,"transport":0.165,"racc":0.0075}}};
+let enecoCur = null, enecoDraft = null;
+const enecoNum = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Number(v);
+const enecoFmt = (v, d) => (v === null || v === undefined) ? '—' : Number(v).toLocaleString('fr-BE', { minimumFractionDigits: d === undefined ? 2 : d, maximumFractionDigits: d === undefined ? 2 : d });
+function enecoMonthLabel(m) {
+  const mo = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  const p = String(m || '').split('-'); return p.length === 2 && mo[Number(p[1]) - 1] ? mo[Number(p[1]) - 1] + ' ' + p[0] : (m || '');
+}
+function enecoValidate(d) {
+  if (!d || typeof d !== 'object') return 'Données vides.';
+  if (!/^\d{4}-\d{2}$/.test(String(d.month || ''))) return 'Le mois doit être au format AAAA-MM (ex. 2026-12).';
+  const need = (o, ks, w) => { for (const k of ks) if (enecoNum(o[k]) === null) return w + ' : « ' + k + ' » manquant ou invalide.'; return null; };
+  if (!d.elec || !Array.isArray(d.elec.products) || !Array.isArray(d.elec.grd) || !d.elec.taxes) return 'Bloc électricité incomplet.';
+  if (!d.gaz || !Array.isArray(d.gaz.products) || !Array.isArray(d.gaz.grd) || !d.gaz.taxes) return 'Bloc gaz incomplet.';
+  for (const id of ['flex', 'flexone', 'fixone']) {
+    const pe = d.elec.products.find(p => p.id === id), pg = d.gaz.products.find(p => p.id === id);
+    if (!pe) return 'Produit électricité « ' + id + ' » absent.';
+    if (!pg) return 'Produit gaz « ' + id + ' » absent.';
+    let e = need(pe, ['fixe', 'simple', 'hp', 'hc', 'excl', 'inj'], pe.name || id) || need(pg, ['fixe', 'prix'], 'Gaz ' + (pg.name || id));
+    if (e) return e;
+  }
+  if (!d.elec.grd.length || !d.gaz.grd.length) return 'Aucun gestionnaire de réseau.';
+  for (const g of d.elec.grd) { const e = need(g, ['dist', 'hp', 'hc', 'excl', 'transport', 'data'], g.name || g.id); if (e) return e; }
+  for (const g of d.gaz.grd) { const e = need(g, ['t1fixe', 't1var', 't2fixe', 't2var'], 'Gaz ' + (g.name || g.id)); if (e) return e; }
+  let e = need(d.elec.taxes, ['accise', 'cv', 'racc', 'admin'], 'Taxes électricité') || need(d.gaz.taxes, ['acciseLow', 'acciseHigh', 'transport', 'racc'], 'Taxes gaz');
+  return e;
+}
+function enecoFlat(d) {
+  const o = {};
+  if (!d) return o;
+  ((d.elec || {}).products || []).forEach(p => ['fixe','simple','hp','hc','excl','inj'].forEach(k => o['Élec ' + p.name + ' · ' + k] = p[k]));
+  ((d.elec || {}).grd || []).forEach(g => ['dist','hp','hc','excl','transport','data'].forEach(k => o['Réseau élec ' + g.name + ' · ' + k] = g[k]));
+  Object.keys((d.elec || {}).taxes || {}).forEach(k => o['Taxes élec · ' + k] = d.elec.taxes[k]);
+  ((d.gaz || {}).products || []).forEach(p => ['fixe','prix'].forEach(k => o['Gaz ' + p.name + ' · ' + k] = p[k]));
+  ((d.gaz || {}).grd || []).forEach(g => ['t1fixe','t1var','t2fixe','t2var'].forEach(k => o['Réseau gaz ' + g.name + ' · ' + k] = g[k]));
+  Object.keys((d.gaz || {}).taxes || {}).forEach(k => o['Taxes gaz · ' + k] = d.gaz.taxes[k]);
+  return o;
+}
+function enecoTables(d) {
+  const th = 'background:#0b2a5b;color:#fff;padding:5px 6px;font-size:11px;text-align:right;', td = 'padding:5px 6px;font-size:12px;text-align:right;border-bottom:1px solid #eef2f8;';
+  const tbl = (head, rows) => '<div style="overflow-x:auto;margin-bottom:12px;"><table style="width:100%;border-collapse:collapse;"><tr>' + head.map((h, i) => '<th style="' + th + (i === 0 ? 'text-align:left;' : '') + '">' + h + '</th>').join('') + '</tr>' +
+    rows.map(r => '<tr>' + r.map((c, i) => '<td style="' + td + (i === 0 ? 'text-align:left;font-weight:700;color:#0b2a5b;' : '') + '">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';
+  const h = t => '<div style="font-size:12px;font-weight:800;color:#0b2a5b;margin:8px 0 6px;">' + t + '</div>';
+  return h('Électricité — prix de l\'énergie (c€/kWh, redevance en €/an)') +
+    tbl(['Produit', 'Redevance', 'Simple', 'HP', 'HC', 'Excl. nuit', 'Injection'], d.elec.products.map(p => [escapeHtml(p.name), enecoFmt(p.fixe), enecoFmt(p.simple), enecoFmt(p.hp), enecoFmt(p.hc), enecoFmt(p.excl), enecoFmt(p.inj)])) +
+    h('Électricité — frais de réseau (c€/kWh, données en €/an)') +
+    tbl(['Gestionnaire', 'Distrib.', 'HP', 'HC', 'Excl.', 'Transport', 'Données'], d.elec.grd.map(g => [escapeHtml(g.name), enecoFmt(g.dist), enecoFmt(g.hp), enecoFmt(g.hc), enecoFmt(g.excl), enecoFmt(g.transport), enecoFmt(g.data)])) +
+    h('Électricité — taxes') +
+    tbl(['Accise (c€/kWh)', 'Certificats verts', 'Raccordement', 'Coût admin. (€/an)'], [[enecoFmt(d.elec.taxes.accise, 4), enecoFmt(d.elec.taxes.cv), enecoFmt(d.elec.taxes.racc, 3), enecoFmt(d.elec.taxes.admin)]]) +
+    h('Gaz — prix de l\'énergie (c€/kWh, redevance en €/an)') +
+    tbl(['Produit', 'Redevance', 'Prix'], d.gaz.products.map(p => [escapeHtml(p.name), enecoFmt(p.fixe), enecoFmt(p.prix)])) +
+    h('Gaz — frais de réseau') +
+    tbl(['Gestionnaire', 'T1 fixe €/an', 'T1 var.', 'T2 fixe €/an', 'T2 var.'], d.gaz.grd.map(g => [escapeHtml(g.name), enecoFmt(g.t1fixe), enecoFmt(g.t1var), enecoFmt(g.t2fixe), enecoFmt(g.t2var)])) +
+    h('Gaz — taxes et transport (c€/kWh)') +
+    tbl(['Accise ≤ 12 000 kWh', 'Accise > 12 000 kWh', 'Transport', 'Raccordement'], [[enecoFmt(d.gaz.taxes.acciseLow, 4), enecoFmt(d.gaz.taxes.acciseHigh, 4), enecoFmt(d.gaz.taxes.transport, 3), enecoFmt(d.gaz.taxes.racc, 4)]]);
+}
+window.loadEnecoAdmin = async function () {
+  const st = document.getElementById('eneco-status'), cur = document.getElementById('eneco-current');
+  if (!st) return;
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'enecoTarifs'));
+    enecoCur = snap.exists() ? snap.data() : null;
+  } catch (e) { enecoCur = null; st.innerHTML = '<div style="color:#b91c1c;">Lecture impossible : ' + escapeHtml(e.message) + '</div>'; }
+  if (!enecoCur) {
+    st.innerHTML = '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:10px;font-size:12px;">Aucun tarif publié pour l\'instant : le simulateur utilise les tarifs intégrés de novembre 2026. Importe les cartes du mois ou clique sur « Tarifs de novembre 2026 ».</div>';
+    cur.innerHTML = ''; return;
+  }
+  const now = new Date(), cm = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  const old = enecoCur.month && enecoCur.month < cm;
+  st.innerHTML = '<div style="background:' + (old ? '#fff7ed' : '#f1f8e4') + ';border:1px solid ' + (old ? '#fdba74' : '#a3d34a') + ';border-radius:10px;padding:10px;font-size:12px;">' +
+    '<b>Tarifs publiés : ' + escapeHtml(enecoCur.label || enecoMonthLabel(enecoCur.month)) + '</b>' + (enecoCur.version ? ' · version ' + escapeHtml(enecoCur.version) : '') +
+    (enecoCur.updatedAt ? ' · enregistrés le ' + escapeHtml(new Date(enecoCur.updatedAt).toLocaleDateString('fr-BE')) : '') +
+    (old ? '<br>⚠️ Ces tarifs ne sont pas ceux du mois en cours : pense à importer les nouvelles cartes.' : '') + '</div>';
+  cur.innerHTML = '<details><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#0b2a5b;">Voir les tarifs publiés</summary><div style="margin-top:8px;">' + enecoTables(enecoCur) + '</div></details>';
+};
+function enecoShowDraft(d, changes, note) {
+  enecoDraft = d;
+  const box = document.getElementById('eneco-draft');
+  const err = enecoValidate(d);
+  box.style.display = 'block';
+  box.innerHTML = '<div style="font-weight:800;color:#0b2a5b;margin-bottom:6px;">Aperçu à valider' + (note ? ' — ' + escapeHtml(note) : '') + '</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:8px;">' +
+    '<div><label style="font-size:11px;">Mois (AAAA-MM)</label><input type="text" id="eneco-d-month" value="' + escapeHtml(d.month || '') + '" style="width:110px;"></div>' +
+    '<div><label style="font-size:11px;">Version des cartes</label><input type="text" id="eneco-d-version" value="' + escapeHtml(d.version || '') + '" style="width:110px;"></div></div>' +
+    (err ? '<div style="color:#b91c1c;font-size:12px;margin-bottom:8px;">⚠️ ' + escapeHtml(err) + ' (corrige via « Modifier (avancé) » avant d\'enregistrer)</div>' : '') +
+    (changes && changes.length ? '<div style="font-size:12px;margin-bottom:8px;"><b>' + changes.length + ' valeur(s) modifiée(s) :</b><br>' + changes.slice(0, 25).map(c => '• ' + escapeHtml(c)).join('<br>') + (changes.length > 25 ? '<br>…' : '') + '</div>' : (changes ? '<div style="font-size:12px;margin-bottom:8px;">Aucune valeur modifiée par rapport aux tarifs publiés.</div>' : '')) +
+    '<details><summary style="cursor:pointer;font-size:12px;font-weight:700;">Voir toutes les valeurs</summary>' + (err ? '' : enecoTables(d)) + '</details>' +
+    '<div style="margin-top:10px;display:flex;gap:8px;"><button class="btn btn-primary" onclick="enecoSave()">✅ Enregistrer ces tarifs</button><button class="btn btn-secondary" onclick="enecoCancel()">Annuler</button></div>';
+  document.getElementById('eneco-json').value = JSON.stringify(d, null, 2);
+}
+window.enecoCancel = function () { enecoDraft = null; document.getElementById('eneco-draft').style.display = 'none'; };
+window.enecoToggleJson = function () {
+  const b = document.getElementById('eneco-json-box');
+  b.style.display = b.style.display === 'none' ? 'block' : 'none';
+  if (b.style.display === 'block' && !document.getElementById('eneco-json').value) document.getElementById('eneco-json').value = JSON.stringify(enecoDraft || enecoCur || ENECO_DEFAULT, null, 2);
+};
+window.enecoJsonApply = function () {
+  try { const d = JSON.parse(document.getElementById('eneco-json').value); enecoShowDraft(d, null, 'modification manuelle'); }
+  catch (e) { alert('JSON invalide : ' + e.message); }
+};
+window.enecoUseDefaults = function () { enecoShowDraft(JSON.parse(JSON.stringify(ENECO_DEFAULT)), null, 'tarifs intégrés de novembre 2026'); };
+window.enecoSave = async function () {
+  if (!enecoDraft) return;
+  const mEl = document.getElementById('eneco-d-month'), vEl = document.getElementById('eneco-d-version');
+  const d = JSON.parse(JSON.stringify(enecoDraft));
+  if (mEl) d.month = mEl.value.trim();
+  if (vEl) d.version = vEl.value.trim();
+  const err = enecoValidate(d);
+  if (err) { alert(err); return; }
+  d.label = enecoMonthLabel(d.month);
+  d.updatedAt = new Date().toISOString();
+  try {
+    await setDoc(doc(db, 'settings', 'enecoTarifs'), d);
+    enecoDraft = null; document.getElementById('eneco-draft').style.display = 'none';
+    showToast('✅ Tarifs Eneco de ' + d.label + ' enregistrés. Le simulateur les utilise déjà.');
+    loadEnecoAdmin();
+  } catch (e) { alert('Erreur : ' + e.message); }
+};
+function enecoFileToBase64(file) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('Lecture du fichier impossible.')); r.readAsDataURL(file); });
+}
+function enecoMerge(base, inc) {
+  const out = JSON.parse(JSON.stringify(base));
+  const mergeList = (a, b, keys) => (Array.isArray(b) ? b : []).forEach(it => {
+    if (!it || !it.id) return;
+    let t = a.find(x => x.id === it.id);
+    if (!t) { t = { id: it.id, name: it.name || it.id }; a.push(t); }
+    if (it.name && !t.name) t.name = it.name;
+    keys.forEach(k => { const v = enecoNum(it[k]); if (v !== null) t[k] = v; });
+  });
+  const mergeObj = (a, b) => Object.keys(a).concat(Object.keys(b || {})).forEach(k => { const v = enecoNum((b || {})[k]); if (v !== null) a[k] = v; });
+  if (inc.elec) { mergeList(out.elec.products, inc.elec.products, ['fixe','simple','hp','hc','excl','inj']); mergeList(out.elec.grd, inc.elec.grd, ['dist','hp','hc','excl','transport','data']); mergeObj(out.elec.taxes, inc.elec.taxes); }
+  if (inc.gaz) { mergeList(out.gaz.products, inc.gaz.products, ['fixe','prix']); mergeList(out.gaz.grd, inc.gaz.grd, ['t1fixe','t1var','t2fixe','t2var']); mergeObj(out.gaz.taxes, inc.gaz.taxes); }
+  if (/^\d{4}-\d{2}$/.test(String(inc.month || ''))) out.month = inc.month;
+  if (inc.version) out.version = String(inc.version);
+  return out;
+}
+window.enecoImport = async function (input) {
+  const files = Array.from(input.files || []);
+  input.value = '';
+  if (!files.length) return;
+  const msg = document.getElementById('eneco-msg');
+  if (!window.geminiImportModel) { msg.style.color = '#b91c1c'; msg.textContent = "Le service de lecture n'est pas disponible. Utilise « Modifier (avancé) » pour saisir les tarifs."; return; }
+  msg.style.color = '#6b7280'; msg.textContent = '⏳ Lecture de ' + files.length + ' document(s)…';
+  try {
+    const parts = [];
+    for (const f of files) parts.push({ inlineData: { mimeType: 'application/pdf', data: await enecoFileToBase64(f) } });
+    const prompt = 'Ces documents sont les cartes tarifaires Eneco (clients particuliers, Wallonie) d\'un mois : électricité Soleil & Vent, injection, gaz naturel, frais de réseau et taxes. Réponds UNIQUEMENT avec du JSON de cette forme : ' +
+      '{"month":"AAAA-MM","version":"","elec":{"products":[{"id":"flex","name":"Soleil & Vent Flex","fixe":0,"simple":0,"hp":0,"hc":0,"excl":0,"inj":0}],"grd":[{"id":"ores","name":"ORES","dist":0,"hp":0,"hc":0,"excl":0,"transport":0,"data":0}],"taxes":{"accise":0,"cv":0,"racc":0,"admin":0}},' +
+      '"gaz":{"products":[{"id":"flex","name":"Gaz Naturel Flex","fixe":0,"prix":0}],"grd":[{"id":"ores","name":"ORES","t1fixe":0,"t1var":0,"t2fixe":0,"t2var":0}],"taxes":{"acciseLow":0,"acciseHigh":0,"transport":0,"racc":0}}}. ' +
+      'Règles : id produit = flex (Flex), flexone (Flex One), fixone (Fix One) ; ignore Dynamique. Prix de l\'énergie en c€/kWh TVA 6 % comprise, tarif mensuel du mois ; fixe = redevance fixe en €/an ; simple, hp (heures pleines), hc (heures creuses), excl (exclusif nuit) ; inj = prix d\'injection mensuel en c€/kWh. ' +
+      'Réseau électricité : dist (distribution compteur simple), hp, hc, excl en c€/kWh, transport en c€/kWh, data = gestion des données en €/an ; ids gestionnaires : ores, resa, wavre, aieg, aiesh. Taxes électricité : accise (c€/kWh), cv = certificats verts (c€/kWh), racc = redevance de raccordement (c€/kWh), admin = coût administratif en €/an. ' +
+      'Gaz : prix en c€/kWh (prix mensuel), fixe en €/an ; réseau gaz : t1fixe (€/an, 0 à 5 000 kWh), t1var (c€/kWh), t2fixe (€/an, 5 001 à 150 000 kWh), t2var (c€/kWh) pour ores et resa ; taxes gaz : acciseLow (0 à 12 000 kWh), acciseHigh (plus de 12 000 kWh), transport (Fluxys), racc (raccordement), en c€/kWh. ' +
+      'Mets null pour une valeur absente des documents, n\'invente rien, nombres avec un point décimal. month = mois de validité (AAAA-MM), version = numéro de version de la carte si indiqué.';
+    parts.push({ text: prompt });
+    const res = await window.geminiImportModel.generateContent(parts);
+    const raw = res.response.text(), m = raw.match(/\{[\s\S]*\}/), inc = JSON.parse(m ? m[0] : raw);
+    const base = enecoCur || ENECO_DEFAULT;
+    const merged = enecoMerge(base, inc);
+    const a = enecoFlat(base), b = enecoFlat(merged), changes = [];
+    Object.keys(b).forEach(k => { if (a[k] !== b[k]) changes.push(k + ' : ' + enecoFmt(a[k], 4).replace(/,?0+$/, '') + ' → ' + enecoFmt(b[k], 4).replace(/,?0+$/, '')); });
+    msg.textContent = '';
+    enecoShowDraft(merged, changes, files.length + ' document(s) lu(s)');
+  } catch (e) {
+    console.error(e); msg.style.color = '#b91c1c'; msg.textContent = 'Lecture impossible : ' + (e.message || e) + ' — tu peux saisir les tarifs via « Modifier (avancé) ».';
+  }
+};
+// Résumé PDF (2 pages A4) au format « Eneco – Liste des prix » à partir des tarifs publiés
+async function enecoLoadLib(test, src) {
+  if (test()) return;
+  await new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Chargement impossible : ' + src)); document.head.appendChild(s); });
+}
+function enecoPageHtml(d, page, logo) {
+  const NAVY = '#0b2a5b', GREEN = '#84BD00';
+  const mois = (d.label || enecoMonthLabel(d.month)), MOIS = mois.toUpperCase();
+  const f = (v, n) => enecoFmt(v, n);
+  const tbl = (head, rows, hi) => '<table style="width:100%;border-collapse:separate;border-spacing:0;font-size:11.5px;margin:6px 0 4px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #e3e9f2;">' +
+    '<tr>' + head.map((h, i) => '<th style="background:' + NAVY + ';color:#fff;padding:8px 6px;font-size:10.5px;text-align:' + (i ? 'center' : 'left') + ';">' + h + '</th>').join('') + '</tr>' +
+    rows.map((r, ri) => '<tr style="background:' + (hi && ri === hi ? '#eef6dc' : '#fff') + ';">' + r.map((c, i) => '<td style="padding:7px 6px;border-bottom:1px solid #eef2f8;text-align:' + (i ? 'center' : 'left') + ';' + (i === 0 ? 'font-weight:700;color:' + NAVY + ';' : '') + '">' + c + '</td>').join('') + '</tr>').join('') + '</table>';
+  const h2 = t => '<div style="font-size:15px;font-weight:800;color:' + NAVY + ';margin:16px 0 2px;">' + t + '<div style="width:34px;height:3px;background:#FF681D;margin-top:3px;border-radius:2px;"></div></div>';
+  const head = '<div style="background:' + NAVY + ';color:#fff;padding:20px 28px 16px;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;"><span>PHIL-MOBILE | ENECO ' + escapeHtml(MOIS) + '</span><span style="display:flex;align-items:center;gap:12px;"><span style="font-weight:400;">' + (page === 1 ? 'ÉLECTRICITÉ | 1/2' : 'GAZ NATUREL | 2/2') + '</span>' + (logo ? '<img src="' + logo + '" style="height:46px;width:46px;object-fit:contain;background:#fff;border-radius:50%;padding:3px;">' : '') + '</span></div>' +
+    '<div style="height:6px;background:linear-gradient(90deg,#FF681D 0 33%,' + GREEN + ' 33% 66%,#00A7FF 66% 100%);width:68%;"></div>';
+  const foot = '<div style="position:absolute;left:28px;right:28px;bottom:16px;border-top:1px solid #dfe6f1;padding-top:8px;display:flex;justify-content:space-between;font-size:9.5px;color:#6b7a90;"><span>Phil-Mobile | Votre conseiller en télécom &amp; énergie</span><span>Extrait de http://app.phil-mobile.be</span></div>';
+  let body;
+  if (page === 1) {
+    const cheapest = d.elec.products.slice().sort((a, b) => a.simple - b.simple);
+    body = '<div style="font-size:30px;font-weight:800;color:' + NAVY + ';margin-top:20px;">Électricité Soleil &amp; Vent – ' + escapeHtml(mois) + '</div>' +
+      '<div style="font-size:10.5px;color:#6b7a90;margin:6px 0 12px;">Résumé des prix Eneco particuliers, Wallonie – valables en ' + escapeHtml(mois) + '.</div>' +
+      '<div style="font-size:11.5px;color:#33415a;line-height:1.5;">Prix en c€/kWh, TVA 6 % comprise, tarif mensuel de ' + escapeHtml(mois) + '. Les cartes couvrent la Flandre et la Wallonie : Bruxelles n’y figure pas.</div>' +
+      h2('Le prix de l’énergie par produit') +
+      tbl(['Produit', 'Redevance fixe €/an', 'Compteur simple', 'Double heures pleines', 'Double heures creuses', 'Exclusif nuit', 'Injection (mensuel)'], d.elec.products.map(p => [escapeHtml(p.name), f(p.fixe), f(p.simple), f(p.hp), f(p.hc), f(p.excl), f(p.inj)]), 1) +
+      '<div style="font-size:9.5px;color:#6b7a90;">Offre Dynamique (compteur numérique uniquement) : tarif indexé sur le Belpex, non repris dans ce résumé.</div>' +
+      h2('Frais de réseau wallons (identiques pour tous les produits)') +
+      tbl(['Gestionnaire (GRD)', 'Distribution simple', 'Heures pleines', 'Heures creuses', 'Exclusif nuit', 'Transport', 'Gestion données €/an'], d.elec.grd.map(g => [escapeHtml(g.name), f(g.dist), f(g.hp), f(g.hc), f(g.excl), f(g.transport), f(g.data)])) +
+      h2('Taxes et redevances wallonnes') +
+      tbl(['Élément', 'Valeur', 'Remarque'], [['Accise fédérale + spéciale', f(d.elec.taxes.accise, 4) + ' c€/kWh', 'consommation totale'], ['Certificats verts (Wallonie)', f(d.elec.taxes.cv) + ' c€/kWh', 'fixé par les autorités'], ['Redevance de raccordement', f(d.elec.taxes.racc, 3) + ' c€/kWh', 'pas sur les 100 premiers kWh'], ['Coût administratif (partage d’énergie)', f(d.elec.taxes.admin) + ' €/an/EAN', '21 % TVA comprise']]) +
+      '<div style="background:#eef6dc;border-radius:12px;padding:12px 16px;margin-top:14px;font-size:11.5px;color:#33415a;line-height:1.5;"><div style="font-size:10px;font-weight:800;color:#5f8a00;margin-bottom:4px;">MOINS CHER (ÉNERGIE SEULE, COMPTEUR SIMPLE)</div>' + cheapest.map(p => escapeHtml(p.name.replace('Soleil & Vent ', '')) + ' ' + f(p.simple)).join(' &lt; ') + ' c€/kWh. Les frais de réseau et les taxes sont identiques pour tous les produits : seuls l’énergie et la redevance fixe changent.</div>';
+  } else {
+    const cheapest = d.gaz.products.slice().sort((a, b) => a.prix - b.prix);
+    body = '<div style="font-size:30px;font-weight:800;color:' + NAVY + ';margin-top:20px;">Gaz naturel – ' + escapeHtml(mois) + '</div>' +
+      '<div style="font-size:10.5px;color:#6b7a90;margin:6px 0 12px;">Résumé des prix Eneco particuliers, Wallonie – valables en ' + escapeHtml(mois) + '.</div>' +
+      '<div style="font-size:11.5px;color:#33415a;line-height:1.5;">Prix en c€/kWh, TVA 6 % comprise, identiques en Flandre et en Wallonie. La carte ne contient pas de prix pour Bruxelles.</div>' +
+      h2('Le prix de l’énergie par produit') +
+      tbl(['Produit', 'Redevance fixe €/an', 'Prix mensuel c€/kWh'], d.gaz.products.map(p => [escapeHtml(p.name), f(p.fixe), f(p.prix)]), 1) +
+      h2('Frais de réseau wallons (identiques pour tous les produits)') +
+      tbl(['Gestionnaire (GRD)', 'T1 fixe €/an (0–5 000 kWh)', 'T1 variable c€/kWh', 'T2 fixe €/an (5 001–150 000)', 'T2 variable c€/kWh'], d.gaz.grd.map(g => [escapeHtml(g.name), f(g.t1fixe), f(g.t1var), f(g.t2fixe), f(g.t2var)])) +
+      h2('Taxes et transport') +
+      tbl(['Élément', 'Valeur', 'Remarque'], [['Accise fédérale, 0 à 12 000 kWh', f(d.gaz.taxes.acciseLow, 4) + ' c€/kWh', 'par an'], ['Accise fédérale, plus de 12 000 kWh', f(d.gaz.taxes.acciseHigh, 4) + ' c€/kWh', 'par an'], ['Transport Fluxys (indicatif)', f(d.gaz.taxes.transport, 3) + ' c€/kWh', 'TVA comprise'], ['Redevance de raccordement (Wallonie)', f(d.gaz.taxes.racc, 4) + ' c€/kWh', 'non soumise à la TVA']]) +
+      '<div style="background:#eef6dc;border-radius:12px;padding:12px 16px;margin-top:14px;font-size:11.5px;color:#33415a;line-height:1.5;"><div style="font-size:10px;font-weight:800;color:#5f8a00;margin-bottom:4px;">MOINS CHER (ÉNERGIE SEULE)</div>' + cheapest.map(p => escapeHtml(p.name.replace('Gaz Naturel ', '')) + ' ' + f(p.prix)).join(' &lt; ') + ' c€/kWh.</div>' +
+      '<div style="background:#e6f4fd;border-radius:12px;padding:12px 16px;margin-top:10px;font-size:11.5px;color:#33415a;line-height:1.5;"><div style="font-size:10px;font-weight:800;color:#0284c7;margin-bottom:4px;">À RETENIR</div>Source : cartes tarifaires Eneco ' + escapeHtml(mois) + (d.version ? ' (version ' + escapeHtml(d.version) + ')' : '') + '. Les prix changent chaque mois : vérifiez la carte du mois sur eneco.be avant de conseiller un client.</div>';
+  }
+  return '<div style="width:794px;height:1123px;background:#f3f7fd;position:relative;overflow:hidden;font-family:Arial,Helvetica,sans-serif;">' + head + '<div style="padding:0 28px;">' + body + '</div>' + foot + '</div>';
+}
+window.enecoGeneratePdf = async function () {
+  const btn = document.getElementById('eneco-pdf-btn'), msg = document.getElementById('eneco-msg');
+  if (!enecoCur) { alert('Enregistre d\'abord les tarifs du mois (import des cartes ou tarifs intégrés).'); return; }
+  const d = enecoCur, err = enecoValidate(d);
+  if (err) { alert('Tarifs incomplets : ' + err); return; }
+  if (!confirm('Générer le résumé PDF « Eneco – ' + (d.label || d.month) + ' » et remplacer l\'ancien document dans la bibliothèque ?')) return;
+  btn.disabled = true; msg.style.color = '#6b7280'; msg.textContent = '⏳ Génération du PDF…';
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:fixed;left:-10000px;top:0;';
+  try {
+    await enecoLoadLib(() => window.jspdf && window.jspdf.jsPDF, 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    await enecoLoadLib(() => window.html2canvas, 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    let logo = '';
+    try { const s = await getDoc(doc(db, 'settings', 'app')); if (s.exists() && s.data().logoUrl) logo = s.data().logoUrl; } catch (e) {}
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+    for (let p = 1; p <= 2; p++) {
+      holder.innerHTML = enecoPageHtml(d, p, '');
+      document.body.appendChild(holder);
+      let canvas;
+      if (logo) {
+        holder.innerHTML = enecoPageHtml(d, p, logo);
+        try { canvas = await window.html2canvas(holder.firstChild, { scale: 2, useCORS: true }); } catch (e) { canvas = null; }
+      }
+      if (!canvas) { holder.innerHTML = enecoPageHtml(d, p, ''); canvas = await window.html2canvas(holder.firstChild, { scale: 2, useCORS: true }); }
+      if (p > 1) pdf.addPage();
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
+    }
+    const blob = pdf.output('blob');
+    const mo = enecoMonthLabel(d.month).split(' '), fileName = 'Eneco - Resume prix ' + (mo[0] ? mo[0].charAt(0).toUpperCase() + mo[0].slice(1) : '') + ' ' + (mo[1] || '') + ' - Phil-Mobile.pdf';
+    const snap = await getDocs(collection(db, 'documents'));
+    let target = null;
+    snap.forEach(x => { const t = String(x.data().titre || ''); if (!target && /eneco/i.test(t) && /prix/i.test(t)) target = { id: x.id, ...x.data() }; });
+    if (!target) { pdf.save(fileName); msg.style.color = '#b45309'; msg.textContent = 'Aucun document « Eneco … prix » trouvé dans la bibliothèque : le PDF a été téléchargé, ajoute-le manuellement.'; return; }
+    const path = 'documents/' + target.categorie + '/' + target.id + '_' + fileName;
+    const sRef = window.storageRef(window.storage, path);
+    await window.uploadBytes(sRef, blob, { contentType: 'application/pdf' });
+    const url = await window.getDownloadURL(sRef);
+    await updateDoc(doc(db, 'documents', target.id), { url, storagePath: path, fileName, dateAjout: new Date().toISOString() });
+    if (target.storagePath && target.storagePath !== path) { try { await deleteObject(window.storageRef(window.storage, target.storagePath)); } catch (e) {} }
+    msg.style.color = '#2e7d32'; msg.textContent = '✅ Résumé PDF généré et document « ' + (target.titre || '') + ' » remplacé.';
+    showToast('✅ Résumé Eneco ' + (d.label || '') + ' mis à jour dans les documents.');
+  } catch (e) {
+    console.error(e); msg.style.color = '#b91c1c'; msg.textContent = 'Erreur : ' + (e.message || e);
+  } finally { holder.remove(); btn.disabled = false; }
+};
+
 // ===== Sponsors normalisés + demande de mot de passe (Build 15.4) =====
 function cidResolve(v) {
   v = String(v || '').trim();
@@ -10230,6 +10522,7 @@ const FAV_ITEMS = {
   'menu-orange-banners':       { label: '🎨 Textes & couleurs',            panelId: 'panel-orange-banners' },
   'menu-orange-section-order': { label: '↕️ Ordre des blocs',              panelId: 'panel-orange-section-order' },
   'menu-commissions':          { label: '💰 Commissions',                  panelId: 'panel-commissions' },
+  'menu-eneco-tarifs':         { label: '⚡ Tarifs Eneco',                  panelId: 'panel-eneco-tarifs' },
   'menu-documents':            { label: '📄 Gestion des documents',         panelId: 'panel-documents' },
   'menu-liens':                { label: '🌐 Gestion des liens',            panelId: 'panel-liens' },
   'menu-scripts':              { label: '📜 Gestion des Scripts',          panelId: 'panel-scripts' },
