@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "15.3.1 - Changer l'ID";
+  scope.APP_VERSION = "15.3.2 - Recréer une fiche";
 })();

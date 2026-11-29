@@ -245,7 +245,7 @@
   <div class="header">
     <div>
       <h1>🧰 Admin Phil-Mobile</h1>
-      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 15.3.1 - Changer l'ID : fiche seule</div>
+      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 15.3.2 - Recréer une fiche (compte existant)</div>
     </div>
     <button onclick="adminLogout()">🚪 Déconnexion</button>
   </div>
@@ -2541,7 +2541,8 @@ const BN_PENDING = [
   { build: '15.2.1', title: "Mes consultants : aperçu et rappel", description: "- Chaque ligne affiche maintenant, sans l'ouvrir, le statut, la date de signature, la fin de l'amnistie et la date avant laquelle le consultant doit se qualifier, plus l'avancement de son démarrage.\n- Nouveau rappel repliable « Qualification et amnistie » (3 premiers trimestres, 10 ASP / PQS / QS1, Not qualified, Pending, Cancelled), d'après le Smartplan.\n- Alertes corrigées : le dernier trimestre d'amnistie compte déjà pour la suite, et les consultants Not qualified ou Pending sont signalés (0,5 ASP suffit à éviter le Cancelled).\n- Les consultants Not qualified et Pending comptent dans tes consultants actifs, pas les Cancelled ni les New." },
   { build: '15.2.2', title: "Mes consultants : ajout automatique", description: "- Les consultants qui ont l'app s'ajoutent tout seuls au tableau « Mes consultants », avec leur niveau déduit de la chaîne de sponsors (jusqu'au niveau 7), même s'ils ne se sont jamais connectés.\n- Ils portent la pastille « via l'app » et ne comptent dans tes directs, tes consultants actifs et tes points qu'après un import My Smart ou une correction de leur statut et de leurs points.\n- Si le même consultant est dans une capture importée, les deux lignes fusionnent via le Smart id. Tes corrections d'étapes de démarrage sont gardées.\n- Les comptes de test sont repérés par une pastille 🧪." },
   { build: '15.3', title: "Changer l'ID d'un consultant", description: "- Nouveau bouton « ✏️ Changer l'ID » dans la fiche d'un consultant (admin) : tu corriges l'ID sans recréer le compte.\n- L'ID est vérifié (pas de doublon, majuscules ignorées), puis un récapitulatif te montre ce qui sera mis à jour avant de confirmer : clients, contrats, prospects, agenda, points, démarrage, recommandations et ID sponsor de la downline.\n- Dans le hub, les IDs sponsor sont comparés sans tenir compte des majuscules : un consultant encodé « Lotus580 » apparaît bien dans le bon niveau du réseau.\n- La ligne « Dernière build » classe maintenant correctement les versions du type 15.2.1 / 15.3." },
-  { build: '15.3.1', title: "Changer l'ID : fiche seule possible", description: "- Après le récapitulatif, « Changer l'ID » demande si les données liées (clients, contrats, prospects, points, sponsors) doivent suivre le nouvel ID.\n- Réponse « Annuler » : seule la fiche du consultant change d'ID et les données restent sur l'ancien ID. Utile quand un ID a été repris par erreur à un autre consultant." }
+  { build: '15.3.1', title: "Changer l'ID : fiche seule possible", description: "- Après le récapitulatif, « Changer l'ID » demande si les données liées (clients, contrats, prospects, points, sponsors) doivent suivre le nouvel ID.\n- Réponse « Annuler » : seule la fiche du consultant change d'ID et les données restent sur l'ancien ID. Utile quand un ID a été repris par erreur à un autre consultant." },
+  { build: '15.3.2', title: "Recréer une fiche consultant (compte existant)", description: "- Création d'un consultant : si l'e-mail a déjà un compte de connexion, l'admin propose de recréer seulement la fiche avec l'ID saisi.\n- Le mot de passe et l'accès du consultant ne changent pas, et l'admin reste connecté (pas de reconnexion).\n- Refusé si l'ID est déjà utilisé par une fiche existante." }
 ];
 function bnNormBuild(b) { return String(b || '').replace(/^\s*build\s*/i, '').trim(); }
 // Notes du code pas encore publiées (comparaison avec les builds publiés dans Firestore), de la plus ancienne à la plus récente
@@ -6479,12 +6480,25 @@ window.confirmActivate = async function () {
   }
 
   let adminUserEmail;
+  let ficheSeule = false;
   suspendAuthCheck = true;
 
   // Étapes critiques : création du compte + du profil
   try {
     adminUserEmail = auth.currentUser.email;
-    await createUserWithEmailAndPassword(auth, email, password);
+    try {
+      await createUserWithEmailAndPassword(auth, email, password);
+    } catch (e) {
+      if (e && e.code === 'auth/email-already-in-use') {
+        // Compte de connexion déjà existant : on peut recréer uniquement la fiche (l'admin reste connecté)
+        const ex = await getDoc(doc(db, 'consultants', id));
+        if (ex.exists()) throw new Error('L\'ID ' + id + ' est déjà utilisé par une fiche existante.');
+        if (!confirm('Le compte de connexion de ' + email + ' existe déjà.\n\nRecréer seulement la fiche consultant avec l\'ID ' + id + ' ?\n(Son mot de passe et son accès ne changent pas.)')) {
+          suspendAuthCheck = false; return;
+        }
+        ficheSeule = true;
+      } else throw e;
+    }
 
     // Petite pause pour laisser Firestore stabiliser sa session après le changement d'utilisateur
     await new Promise(r => setTimeout(r, 600));
@@ -6520,9 +6534,10 @@ window.confirmActivate = async function () {
 
   // Fermer le modal d'activation tout de suite : le consultant est créé à ce stade
   closeActivateModal();
-  showToast('✅ Consultant créé avec succès !');
+  showToast(ficheSeule ? '✅ Fiche recréée (compte de connexion inchangé).' : '✅ Consultant créé avec succès !');
   loadConsultants();
   loadMessagesAdmin();
+  if (ficheSeule) { suspendAuthCheck = false; return; }
 
   // 4. Se reconnecter en tant qu'admin (la création du compte t'a déconnecté)
   pendingAdminEmail = adminUserEmail;
