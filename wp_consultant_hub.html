@@ -7250,7 +7250,6 @@ async function ptsSaveB2b(val) {
 var PTS_NUM = {
   nfr:  { grp: 'n',  f: 'fr',  lbl: 'Frontline <span style="font-weight:400;color:#9ca3af;">(tes directs actifs)</span>', unit: '' },
   nco:  { grp: 'n',  f: 'co',  lbl: 'Consultants <span style="font-weight:400;color:#9ca3af;">(équipe niv. 1 à 7, actifs)</span>', unit: '' },
-  npts: { grp: 'n',  f: 'cpts', lbl: 'Points de mes consultants <span style="font-weight:400;color:#9ca3af;">(équipe niv. 1 à 7, sans les tiens)</span>', unit: 'pts' },
   trec: { grp: 't',  f: 'rec', lbl: 'Recrues ce trimestre', unit: '' },
   tpqs: { grp: 't',  f: 'pqs', lbl: 'PQS réussis (QS1) ce trimestre', unit: '' },
   tpts: { grp: 't',  f: 'pts', lbl: 'Points réseau du trimestre <span style="font-weight:400;color:#9ca3af;">(PQS + promotions)</span>', unit: 'pts' }
@@ -7305,6 +7304,33 @@ function ptsCheck(label, have, need, unit) {
   var ok = have >= need;
   return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:2px 0;"><span>' + (ok ? '✅' : '⬜') + ' ' + label + '</span><span style="color:' + (ok ? '#16a34a' : '#374151') + ';"><b>' + ptsFmt(have) + '</b> / ' + ptsFmt(need) + (unit || '') + (ok ? '' : ' <span style="color:#b45309;">(encore ' + ptsFmt(need - have) + ')</span>') + '</span></div>';
 }
+// Mise à jour depuis My Smart (Build 15.1.1) : on recopie 2 chiffres du tableau, l'app déduit les points des consultants
+function ptsMsHtml(m, tot) {
+  var M = PTS_C.mlm, upd = ptsUpdLabel('n'), inp = 'width:100px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;';
+  return '<div style="margin-top:12px;border:1px solid ' + M + '55;background:#fff;border-radius:12px;padding:10px 12px;">'
+    + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;"><div style="font-size:13px;font-weight:800;color:#111827;">📋 Mettre à jour depuis My Smart</div>'
+    + '<div style="font-size:10px;color:#9ca3af;">' + (upd ? 'dernière mise à jour le ' + upd : 'pas encore fait') + '</div></div>'
+    + '<div style="font-size:11px;color:#6b7280;margin-top:2px;">Recopie les deux chiffres de ta ligne dans « Network members » sur My Smart. Pas de calcul : l\'app déduit les points de tes consultants.</div>'
+    + '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:8px;">'
+    + '<label style="font-size:11px;color:#374151;font-weight:700;">Personal smart points<br><input id="pts-ms-p" type="number" min="0" step="0.5" value="' + (tot || '') + '" style="' + inp + '"></label>'
+    + '<label style="font-size:11px;color:#374151;font-weight:700;">Team smart points<br><input id="pts-ms-t" type="number" min="0" step="0.5" value="' + (m.pt || '') + '" style="' + inp + '"></label>'
+    + '<button onclick="ptsMsSave()" style="background:' + M + ';color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;">Mettre à jour</button></div>'
+    + '<div style="font-size:10px;color:#9ca3af;margin-top:6px;">Consultants (déduit) : <b>' + ptsFmt(m.cp) + '</b> pts · Team = tes points + ceux de tes consultants.</div></div>';
+}
+window.ptsMsSave = async function () {
+  var u = window.pmCurrentUser; if (!u || typeof pmGetTotalASP !== 'function') return;
+  var p = ptsParseNum((document.getElementById('pts-ms-p') || {}).value), t = ptsParseNum((document.getElementById('pts-ms-t') || {}).value);
+  if (isNaN(p) || isNaN(t)) { alert('Entre les deux nombres de My Smart.'); return; }
+  if (t < p) { alert('Le Team smart points ne peut pas être plus petit que tes Personal smart points. Vérifie les deux chiffres.'); return; }
+  var m = ptsMlmState(), cp = Math.round((t - p) * 10) / 10;
+  if (!confirm('ASP total : ' + ptsFmt(m.own) + ' → ' + ptsFmt(p) + '\nPoints de tes consultants : ' + ptsFmt(m.cp) + ' → ' + ptsFmt(cp) + '\nTeam smart points : ' + ptsFmt(t) + '\n\nOK = enregistrer\nAnnuler = corriger')) return;
+  try { await ptsSetTotal(p); } catch (e) { alert('Enregistrement impossible : ' + e.message); return; }
+  _pts.net = Object.assign({}, _pts.net || {}); _pts.net.cpts = cp;
+  _pts.manualUpd = Object.assign({}, _pts.manualUpd || {}); _pts.manualUpd.n = ptsTodayISO();
+  if (!(await ptsPersist({ net: _pts.net, manualUpd: _pts.manualUpd }))) return;
+  pcToast('✅ Mis à jour depuis My Smart');
+  if (typeof renderDashboard === 'function') renderDashboard(); else ptsRefresh(false);
+};
 function ptsRenderEvol(r) {
   var el = document.getElementById('pm-evol-card'), u = window.pmCurrentUser; if (!el || !u || typeof pmGetTotalASP !== 'function') return;
   var tot = pmGetTotalASP(u.agent), cur = pmGetNiveau(tot), next = pmGetNextNiveau(tot), C = PTS_C.evol;
@@ -7340,7 +7366,8 @@ function ptsRenderEvol(r) {
   if (m.cur.code !== 'BC' && (m.fr === m.cur.fr || m.co === m.cur.co))
     hn += '<div style="font-size:11px;color:#b45309;background:#fffbeb;border-radius:8px;padding:5px 8px;margin-top:6px;">⚠️ Aucune réserve : si un consultant part, tu repasses payé comme ' + PTS_MLM[Math.max(0, m.idx - 1)].code + '.</div>';
   hn += ptsHelp('Ton titre ne redescend pas, mais ce que tu touches en réseau dépend chaque jour de ton équipe : directs actifs, consultants actifs et points d\'équipe. Garde toujours une petite réserve.', M)
-    + ptsNumRow('nfr', r) + ptsNumRow('nco', r) + ptsNumRow('npts', r);
+    + ptsNumRow('nfr', r) + ptsNumRow('nco', r);
+  var ms = ptsMsHtml(m, tot);
   var how = '<details style="margin-top:12px;background:#eef2ff;border-radius:10px;padding:8px 12px;"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#3730a3;">ℹ️ Comment ça marche ?</summary>'
     + '<div style="font-size:12px;color:#312e81;line-height:1.55;margin-top:6px;">'
     + '<p style="margin:0 0 6px;">Dans le Smartplan, tu évolues de <b>deux façons</b> : par tes ventes (services) et par ton équipe (réseau).</p>'
@@ -7351,7 +7378,7 @@ function ptsRenderEvol(r) {
   ptsPaint('pm-evol-card', C, '#eef2ff', '📈', 'Mon évolution', 'Ton titre en services et ton éligibilité en réseau',
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;">'
     + '<div style="border:1px solid ' + C + '44;border-top:4px solid ' + C + ';border-radius:12px;padding:10px 12px;background:' + C + '0d;">' + hs + '</div>'
-    + '<div style="border:1px solid ' + M + '44;border-top:4px solid ' + M + ';border-radius:12px;padding:10px 12px;background:' + M + '0d;">' + hn + '</div></div>' + how,
+    + '<div style="border:1px solid ' + M + '44;border-top:4px solid ' + M + ';border-radius:12px;padding:10px 12px;background:' + M + '0d;">' + hn + '</div></div>' + ms + how,
     cur.label + ' · ' + ptsFmt(tot) + ' ASP · réseau : ' + m.cur.code);
 }
 
