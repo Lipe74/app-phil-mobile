@@ -7598,7 +7598,7 @@ var PTS_CONS_ST = ['Active', 'Not qualified', 'Pending', 'New', 'Cancelled', 'In
 function ptsConsList() { return Array.isArray(_pts.cons) ? _pts.cons : []; }
 // Compte dans ton réseau : Active, Not qualified et Pending (un Pending compte encore pour le titre MLM de son upline). Pas les Cancelled ni les New.
 function ptsConsIsActive(x) { return /^(active|not qualified|pending)$/i.test(x.st || ''); }
-function ptsConsTracked(x) { return ptsConsIsActive(x) || /^new$/i.test(x.st || ''); }
+function ptsConsTracked(x) { return ptsConsIsActive(x) || /^new$/i.test(x.st || '') || !!x.via; }
 // Trimestres : 0 = trimestre de la signature ; amnistie = trimestres 0, 1 et 2 (Smartplan 6.2)
 function ptsConsQIdx(d) { return d.getFullYear() * 4 + Math.floor(d.getMonth() / 3); }
 function ptsConsQd(x) { var sd = ptsConsDate(x.sd); return sd ? ptsConsQIdx(new Date()) - ptsConsQIdx(sd) : null; }
@@ -7681,6 +7681,30 @@ function ptsConsMerge(rows) {
   list.sort(function (a, b) { return (a.lv - b.lv) || String(a.nm).localeCompare(String(b.nm)); });
   return { list: list, add: add, upd: upd, absent: absent, total: Object.keys(seen).length };
 }
+// Lignes affichées : tableau enregistré + consultants qui ont l'app (niveau déduit de la chaîne de sponsors), « via l'app », non comptés tant que leur statut et leurs points ne sont pas renseignés
+function ptsConsAll() {
+  var l = ptsConsList().slice(), have = {}, u0 = window.pmCurrentUser;
+  l.forEach(function (x) { have[String(x.id).toLowerCase()] = 1; });
+  if (u0 && u0.id && typeof ptsDownline === 'function') {
+    ptsDownline(u0.id).forEach(function (lv, i) {
+      lv.forEach(function (u) {
+        var k = String(u.id).toLowerCase(); if (have[k]) return; have[k] = 1;
+        var sd = ptsConsDmy(u.startDate);
+        l.push({ id: String(u.id).toUpperCase(), nm: u.fullName || u.name || u.id, ti: '', st: '', sd: sd, fl: 0, nc: 0, pp: 0, tp: 0, sp: String(u.uplineId || '').toUpperCase(), lv: i + 1, ed: {}, man: 0, via: 1, pc: '' });
+      });
+    });
+  }
+  l.sort(function (a, b) { return (a.lv - b.lv) || String(a.nm).localeCompare(String(b.nm)); });
+  return l;
+}
+// Enregistre une ligne « via l'app » dès qu'on la modifie (étapes de démarrage…)
+function ptsConsEnsure(id) {
+  var x = ptsConsList().filter(function (y) { return y.id === id; })[0];
+  if (x) return x;
+  x = ptsConsAll().filter(function (y) { return y.id === id; })[0]; if (!x) return null;
+  x = JSON.parse(JSON.stringify(x)); _pts.cons = ptsConsList().concat([x]);
+  return x;
+}
 function ptsConsUser(id) {
   var k = String(id).toLowerCase(), ks = Object.keys(window.PM_USERS || PM_USERS || {});
   for (var i = 0; i < ks.length; i++) if (ks[i].toLowerCase() === k) return PM_USERS[ks[i]];
@@ -7734,9 +7758,10 @@ function ptsConsFlags(x, cq, dq) {
 // Ligne d'aperçu sous le nom : statut, signature, amnistie / échéance de qualification, démarrage
 function ptsConsLine(x, f, cq) {
   var st = String(x.st || ''), low = st.toLowerCase(), p = [], col = { 'active': '#16a34a', 'not qualified': '#b45309', 'pending': '#b45309', 'new': '#2563eb', 'cancelled': '#b91c1c' }[low] || '#6b7280';
-  p.push('<b style="color:' + col + ';">' + pcEsc(st || '?') + '</b>' + (x.sd ? ' · signé le ' + ptsConsFr(x.sd) : ''));
+  p.push(st ? '<b style="color:' + col + ';">' + pcEsc(st) + '</b>' + (x.sd ? ' · signé le ' + ptsConsFr(x.sd) : '') : '<span style="color:#b45309;">statut et points à compléter (import My Smart ou ✏️ Corriger)</span>' + (x.sd ? ' · arrivé le ' + ptsConsFr(x.sd) : ''));
   var end = ptsConsAmnEnd(x), cqe = cq.end.toLocaleDateString('fr-BE');
-  if (low === 'new') p.push('pas encore activé');
+  if (!st) { /* via l'app : rien à afficher de plus */ }
+  else if (low === 'new') p.push('pas encore activé');
   else if (f.qd !== null && f.qd <= 1 && end) p.push('🛡️ amnistie jusqu\'au ' + end.toLocaleDateString('fr-BE'));
   else if (f.qd === 2 && end) p.push('<span style="color:#b45309;font-weight:700;">🛡️ dernier trimestre d\'amnistie : à qualifier avant le ' + end.toLocaleDateString('fr-BE') + '</span>');
   else if (low === 'active') p.push('à qualifier avant le ' + cqe);
@@ -7807,7 +7832,7 @@ function ptsConsRowHtml(x, f) {
   var h = '<div style="border:1px solid ' + (f.flags.length ? '#fecaca' : '#e5e7eb') + ';border-radius:10px;margin-top:6px;background:#fff;">'
     + '<div onclick="ptsConsToggle(\'' + x.id + '\')" style="cursor:pointer;display:flex;align-items:center;gap:6px;padding:7px 10px;flex-wrap:wrap;font-size:12px;">'
     + '<span style="width:9px;height:9px;border-radius:50%;background:' + dot + ';flex-shrink:0;"></span><b>' + pcEsc(f.user ? (f.user.fullName || f.user.name || x.nm) : (x.nm || x.id)) + '</b>'
-    + (x.ti ? chip(pcEsc(ptsConsAbbr(x.ti)), '#f3f4f6', '#6b7280') : '') + chip('N' + x.lv, C + '1a', C) + (f.user ? '' : chip('hors app', '#f3f4f6', '#9ca3af'))
+    + (x.ti ? chip(pcEsc(ptsConsAbbr(x.ti)), '#f3f4f6', '#6b7280') : '') + chip('N' + x.lv, C + '1a', C) + (f.user ? (x.via ? chip('via l\'app', C + '1a', C) : '') : chip('hors app', '#f3f4f6', '#9ca3af')) + (f.user && /test/i.test(f.user.accountType || '') ? chip('🧪 test', '#eff6ff', '#2563eb') : '')
     + (f.flags.length ? chip('⚠️ ' + f.flags.length, '#fef2f2', '#b91c1c') : '')
     + '<span style="margin-left:auto;color:#6b7280;"><b style="color:#111827;">' + ptsFmt(x.pp) + '</b> pts ' + (open ? '▾' : '▸') + '</span>'
     + ptsConsLine(x, f, ptsQuarter(new Date())) + '</div>';
@@ -7828,7 +7853,7 @@ function ptsConsRowHtml(x, f) {
     h += '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">'
       + (tel ? '<a href="https://wa.me/' + wa + '" target="_blank" rel="noopener" style="background:#25d366;color:#fff;border-radius:99px;padding:4px 10px;font-size:11px;text-decoration:none;">💬 WhatsApp</a><a href="tel:' + tel + '" style="background:#1a1a2e;color:#fff;border-radius:99px;padding:4px 10px;font-size:11px;text-decoration:none;">📞</a>' : '')
       + '<button onclick="ptsConsPanel(\'edit:' + x.id + '\')" style="background:#f3f4f6;color:#374151;border:none;border-radius:99px;padding:4px 10px;font-size:11px;cursor:pointer;">✏️ Corriger</button>'
-      + '<button onclick="ptsConsDel(\'' + x.id + '\')" style="background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:99px;padding:4px 10px;font-size:11px;cursor:pointer;">🗑️ Retirer</button></div></div>';
+      + (x.via ? '' : '<button onclick="ptsConsDel(\'' + x.id + '\')" style="background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:99px;padding:4px 10px;font-size:11px;cursor:pointer;">🗑️ Retirer</button>') + '</div></div>';
   }
   return h + '</div>';
 }
@@ -7842,7 +7867,7 @@ function ptsConsReminder() {
     + '<p style="margin:0;color:#6b7280;">Dans ce tableau, un consultant compte dans tes directs et tes consultants tant qu\'il n\'est ni Cancelled ni New. Source : Smartplan, statuts et qualification.</p></div></details>';
 }
 function ptsConsHtml() {
-  var C = PTS_C.team, l = ptsConsList(), cq = ptsQuarter(new Date()), dq = ptsDaysLeft(cq.end), n = ptsConsNet(), upd = ptsConsFr(_pts.consUpd);
+  var C = PTS_C.team, l = ptsConsAll(), cq = ptsQuarter(new Date()), dq = ptsDaysLeft(cq.end), n = ptsConsNet(), upd = ptsConsFr(_pts.consUpd), toFill = l.filter(function (x) { return !x.st; }).length;
   var rows = l.map(function (x) { return { x: x, f: ptsConsFlags(x, cq, dq) }; }), todo = rows.filter(function (y) { return y.f.flags.length; });
   var panel = _pts.consPanel || '', ed = /^edit:/.test(panel) ? l.filter(function (x) { return x.id === panel.slice(5); })[0] : null;
   var h = '<div style="margin-top:14px;border-top:1px dashed #e5e7eb;padding-top:12px;">'
@@ -7854,14 +7879,15 @@ function ptsConsHtml() {
   else if (panel === 'add') h += ptsConsFormHtml(null);
   else if (ed) h += ptsConsFormHtml(ed);
   if (!l.length) return h + '<div style="font-size:12px;color:#9ca3af;margin-top:8px;">Pas encore de tableau. Importe une capture de « Network members » (My Smart) : l\'app calcule alors tes directs actifs, tes consultants actifs et leurs points.</div>' + ptsConsReminder() + '</div>';
-  h += '<div style="font-size:11px;color:#6b7280;margin-top:8px;"><b>' + n.fr + '</b> directs actifs · <b>' + n.co + '</b> consultants actifs · <b>' + ptsFmt(n.cp) + '</b> pts d\'équipe <span style="color:#9ca3af;">(calculés depuis ce tableau)</span></div>';
+  h += '<div style="font-size:11px;color:#6b7280;margin-top:8px;"><b>' + n.fr + '</b> directs actifs · <b>' + n.co + '</b> consultants actifs · <b>' + ptsFmt(n.cp) + '</b> pts d\'équipe <span style="color:#9ca3af;">(calculés depuis ce tableau)</span></div>'
+    + (toFill ? '<div style="font-size:11px;color:#b45309;margin-top:2px;">' + toFill + ' consultant(s) « via l\'app » pas encore comptés : importe My Smart ou corrige leur statut et leurs points.</div>' : '');
   if (todo.length) h += '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12px;"><div style="font-weight:700;color:#b91c1c;margin-bottom:3px;">📞 À relancer</div>'
     + todo.map(function (y) { return '<div>• <b>' + pcEsc(y.x.nm || y.x.id) + '</b> : ' + pcEsc(y.f.flags.join(' · ')) + '</div>'; }).join('') + '</div>';
   return h + rows.map(function (y) { return ptsConsRowHtml(y.x, y.f); }).join('') + ptsConsReminder() + '</div>';
 }
 function ptsConsSummary() {
   var n = ptsConsNet(), c = ptsConsList().length, cq = ptsQuarter(new Date()), dq = ptsDaysLeft(cq.end), w = 0;
-  ptsConsList().forEach(function (x) { if (ptsConsFlags(x, cq, dq).flags.length) w++; });
+  ptsConsAll().forEach(function (x) { if (ptsConsFlags(x, cq, dq).flags.length) w++; });
   return n.fr + ' directs · ' + n.co + ' actifs · ' + ptsFmt(n.cp) + ' pts' + (w ? ' · ⚠️ ' + w : '');
 }
 window.ptsConsPanel = function (k) { _pts.consPanel = k || ''; _pts.consPrev = null; _pts.consBusy = ''; ptsRenderTeamCard(); };
@@ -7891,21 +7917,21 @@ window.ptsConsFormSave = async function (editId) {
   var list = ptsConsList().slice(), idx = -1; list.forEach(function (x, i) { if (x.id === id) idx = i; });
   if (idx >= 0 && !editId) { alert('Ce Smart id est déjà dans ton tableau.'); return; }
   var me = String((window.pmCurrentUser || {}).id || '').toLowerCase(); if (id.toLowerCase() === me) { alert('C\'est ton propre Smart id.'); return; }
-  var old = idx >= 0 ? list[idx] : null, pp = ptsConsNum(g('pts-cf-pp'));
-  var n = ptsConsNorm({ id: id, nm: nm, ti: old ? old.ti : '', st: g('pts-cf-st'), sd: g('pts-cf-sd'), fl: old ? old.fl : 0, nc: old ? old.nc : 0, pp: pp, tp: old ? Math.max(old.tp, pp) : pp, sp: old ? old.sp : String((window.pmCurrentUser || {}).id || ''), lv: g('pts-cf-lv') });
-  n.ed = old ? (old.ed || {}) : {}; n.man = old ? (old.man || 0) : 1; n.pc = (old && Number(old.pp) === pp) ? (old.pc || ptsTodayISO()) : ptsTodayISO();
+  var cur = editId ? ptsConsAll().filter(function (y) { return y.id === id; })[0] : null, old = idx >= 0 ? list[idx] : null, src = old || cur, pp = ptsConsNum(g('pts-cf-pp')), wasVia = !!(src && src.via);
+  var n = ptsConsNorm({ id: id, nm: nm, ti: src ? src.ti : '', st: g('pts-cf-st'), sd: g('pts-cf-sd'), fl: src ? src.fl : 0, nc: src ? src.nc : 0, pp: pp, tp: src ? Math.max(src.tp, pp) : pp, sp: src ? src.sp : String((window.pmCurrentUser || {}).id || '').toUpperCase(), lv: g('pts-cf-lv') });
+  n.ed = src ? (src.ed || {}) : {}; n.man = wasVia ? 0 : (old ? (old.man || 0) : 1); n.pc = (old && Number(old.pp) === pp) ? (old.pc || ptsTodayISO()) : ptsTodayISO();
   if (idx >= 0) list[idx] = n; else list.push(n);
   list.sort(function (a, b) { return (a.lv - b.lv) || String(a.nm).localeCompare(String(b.nm)); });
   _pts.cons = list; _pts.consPanel = '';
   if (await ptsConsSave()) pcToast('✅ ' + nm + ' enregistré');
 };
 window.ptsConsStep = async function (id, key) {
-  var x = ptsConsList().filter(function (y) { return y.id === id; })[0]; if (!x) return;
+  var x = ptsConsEnsure(id); if (!x) return;
   x.ed = Object.assign({}, x.ed || {}); x.ed[key] = !ptsConsStepVal(x, key);
   await ptsConsSave();
 };
 window.ptsConsCnt = async function (id, key, val) {
-  var x = ptsConsList().filter(function (y) { return y.id === id; })[0]; if (!x) return;
+  var x = ptsConsEnsure(id); if (!x) return;
   x.ed = Object.assign({}, x.ed || {}); x.ed[key] = Math.max(0, parseInt(val, 10) || 0);
   await ptsConsSave();
 };
