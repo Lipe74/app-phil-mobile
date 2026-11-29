@@ -245,7 +245,7 @@
   <div class="header">
     <div>
       <h1>🧰 Admin Phil-Mobile</h1>
-      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 15.3 - Changer l'ID d'un consultant</div>
+      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 15.3.1 - Changer l'ID : fiche seule</div>
     </div>
     <button onclick="adminLogout()">🚪 Déconnexion</button>
   </div>
@@ -2540,7 +2540,8 @@ const BN_PENDING = [
   { build: '15.2', title: "Mes consultants : ton réseau en un tableau", description: "- Mon équipe : nouveau tableau « Mes consultants ». Tu envoies une capture du tableau « Network members » de My Smart (ou tu copies-colles les lignes), l'app lit les lignes et te les montre avant d'enregistrer.\n- Les directs actifs, les consultants actifs et les points d'équipe sont calculés depuis ce tableau : plus rien à saisir à la main pour ton évolution en réseau.\n- Les consultants qui n'ont pas l'app comptent aussi. Tu peux en ajouter ou en corriger un à la main (prénom et Smart id suffisent).\n- Le suivi de démarrage (formations, PQS, prospects) rejoint chaque ligne. Si un consultant ne coche pas ses étapes, tu peux les cocher ou corriger ses compteurs PQS à sa place.\n- Alertes « À relancer » : pas d'ASP ce trimestre, PQS bientôt hors délai, aucun nouveau point depuis un mois (les 3 premiers trimestres d'amnistie sont respectés).\n- Le menu « Suivi de mes consultants » disparaît : tout est dans Mon équipe, repliable comme les autres blocs." },
   { build: '15.2.1', title: "Mes consultants : aperçu et rappel", description: "- Chaque ligne affiche maintenant, sans l'ouvrir, le statut, la date de signature, la fin de l'amnistie et la date avant laquelle le consultant doit se qualifier, plus l'avancement de son démarrage.\n- Nouveau rappel repliable « Qualification et amnistie » (3 premiers trimestres, 10 ASP / PQS / QS1, Not qualified, Pending, Cancelled), d'après le Smartplan.\n- Alertes corrigées : le dernier trimestre d'amnistie compte déjà pour la suite, et les consultants Not qualified ou Pending sont signalés (0,5 ASP suffit à éviter le Cancelled).\n- Les consultants Not qualified et Pending comptent dans tes consultants actifs, pas les Cancelled ni les New." },
   { build: '15.2.2', title: "Mes consultants : ajout automatique", description: "- Les consultants qui ont l'app s'ajoutent tout seuls au tableau « Mes consultants », avec leur niveau déduit de la chaîne de sponsors (jusqu'au niveau 7), même s'ils ne se sont jamais connectés.\n- Ils portent la pastille « via l'app » et ne comptent dans tes directs, tes consultants actifs et tes points qu'après un import My Smart ou une correction de leur statut et de leurs points.\n- Si le même consultant est dans une capture importée, les deux lignes fusionnent via le Smart id. Tes corrections d'étapes de démarrage sont gardées.\n- Les comptes de test sont repérés par une pastille 🧪." },
-  { build: '15.3', title: "Changer l'ID d'un consultant", description: "- Nouveau bouton « ✏️ Changer l'ID » dans la fiche d'un consultant (admin) : tu corriges l'ID sans recréer le compte.\n- L'ID est vérifié (pas de doublon, majuscules ignorées), puis un récapitulatif te montre ce qui sera mis à jour avant de confirmer : clients, contrats, prospects, agenda, points, démarrage, recommandations et ID sponsor de la downline.\n- Dans le hub, les IDs sponsor sont comparés sans tenir compte des majuscules : un consultant encodé « Lotus580 » apparaît bien dans le bon niveau du réseau.\n- La ligne « Dernière build » classe maintenant correctement les versions du type 15.2.1 / 15.3." }
+  { build: '15.3', title: "Changer l'ID d'un consultant", description: "- Nouveau bouton « ✏️ Changer l'ID » dans la fiche d'un consultant (admin) : tu corriges l'ID sans recréer le compte.\n- L'ID est vérifié (pas de doublon, majuscules ignorées), puis un récapitulatif te montre ce qui sera mis à jour avant de confirmer : clients, contrats, prospects, agenda, points, démarrage, recommandations et ID sponsor de la downline.\n- Dans le hub, les IDs sponsor sont comparés sans tenir compte des majuscules : un consultant encodé « Lotus580 » apparaît bien dans le bon niveau du réseau.\n- La ligne « Dernière build » classe maintenant correctement les versions du type 15.2.1 / 15.3." },
+  { build: '15.3.1', title: "Changer l'ID : fiche seule possible", description: "- Après le récapitulatif, « Changer l'ID » demande si les données liées (clients, contrats, prospects, points, sponsors) doivent suivre le nouvel ID.\n- Réponse « Annuler » : seule la fiche du consultant change d'ID et les données restent sur l'ancien ID. Utile quand un ID a été repris par erreur à un autre consultant." }
 ];
 function bnNormBuild(b) { return String(b || '').replace(/^\s*build\s*/i, '').trim(); }
 // Notes du code pas encore publiées (comparaison avec les builds publiés dans Firestore), de la plus ancienne à la plus récente
@@ -7050,29 +7051,30 @@ window.changeConsultantId = async function () {
     for (const k of CID_KEYED) { const sn = await getDoc(doc(db, k, oldId)); if (sn.exists()) keyed.push([k, sn.data()]); }
     const lines = Object.keys(counts).map(k => '• ' + k + ' : ' + counts[k]).join('\n') || '• aucun document lié';
     const kl = keyed.map(k => k[0]).join(', ') || '—';
-    if (!confirm('Changer l\'ID ' + oldId + ' → ' + nid + ' ?\n\nDocuments mis à jour :\n' + lines + '\nFiches déplacées : ' + kl + '\n\nLes anciens messages (chat) restent liés à l\'ancien ID.\nContinuer ?')) return;
+    if (!confirm('Changer l\'ID ' + oldId + ' → ' + nid + ' ?\n\nDonnées liées à ' + oldId + ' :\n' + lines + '\nFiches indexées : ' + kl + '\n\nContinuer ?')) return;
+    const moveData = confirm('Déplacer aussi ces données vers ' + nid + ' ?\n\nOK = oui, tout suit le nouvel ID (le compte avait les bons documents).\nAnnuler = non, seule la fiche du consultant change d\'ID : les clients, contrats, prospects, points et sponsors restent sur ' + oldId + ' (cas d\'un ID repris par erreur à un autre consultant).');
     // 1) copie du consultant sous le nouvel ID
     const csnap = await getDoc(doc(db, 'consultants', oldId));
     if (!csnap.exists()) throw new Error('Consultant introuvable.');
     await setDoc(doc(db, 'consultants', nid), Object.assign({}, csnap.data(), { id: nid }));
     // 2) fiches indexées par ID
-    for (const [k, data] of keyed) {
+    for (const [k, data] of (moveData ? keyed : [])) {
       const nd = Object.assign({}, data);
       if ('consultantId' in nd) nd.consultantId = nid;
       await setDoc(doc(db, k, nid), nd);
     }
     // 3) références
-    for (const [c, id, patch] of toUpd) await updateDoc(doc(db, c, id), patch);
+    if (moveData) for (const [c, id, patch] of toUpd) await updateDoc(doc(db, c, id), patch);
     // 4) uplineId dans les fiches des autres (points / démarrage)
-    for (const k of ['pointsSuivi', 'demarrageSuivi']) {
+    if (moveData) for (const k of ['pointsSuivi', 'demarrageSuivi']) {
       const sn = await getDocs(query(collection(db, k), where('uplineId', '==', oldId)));
       for (const d of sn.docs) await updateDoc(doc(db, k, d.id), { uplineId: nid });
     }
     // 5) suppression des anciens documents en dernier
-    for (const [k] of keyed) await deleteDoc(doc(db, k, oldId));
+    if (moveData) for (const [k] of keyed) await deleteDoc(doc(db, k, oldId));
     await deleteDoc(doc(db, 'consultants', oldId));
     closeEditModal();
-    showToast('✅ ID changé : ' + oldId + ' → ' + nid);
+    showToast('✅ ID changé : ' + oldId + ' → ' + nid + (moveData ? '' : ' (fiche seule, données laissées sur ' + oldId + ')'));
     loadConsultants();
   } catch (err) {
     alert('Erreur pendant le changement d\'ID : ' + err.message + '\nVérifie la liste des consultants (l\'ancien compte n\'est supprimé qu\'à la fin).');
