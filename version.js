@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "15.0 - Blocs repliables";
+  scope.APP_VERSION = "15.1 - Résumés et clawback simple";
 })();
