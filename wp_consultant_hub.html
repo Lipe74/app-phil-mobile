@@ -7594,9 +7594,15 @@ async function ptsRefresh(force) {
 }
 // ----- Mes consultants (Build 15.2) : tableau de ton réseau, rempli par capture, collage ou à la main -----
 // Stocké uniquement dans TON suivi (pointsSuivi/{ton id}) : rien n'est écrit chez les autres consultants.
-var PTS_CONS_ST = ['Active', 'Pending', 'Cancelled', 'Inactive'];
+var PTS_CONS_ST = ['Active', 'Not qualified', 'Pending', 'New', 'Cancelled', 'Inactive'];
 function ptsConsList() { return Array.isArray(_pts.cons) ? _pts.cons : []; }
-function ptsConsIsActive(x) { return /^active$/i.test(x.st || ''); }
+// Compte dans ton réseau : Active, Not qualified et Pending (un Pending compte encore pour le titre MLM de son upline). Pas les Cancelled ni les New.
+function ptsConsIsActive(x) { return /^(active|not qualified|pending)$/i.test(x.st || ''); }
+function ptsConsTracked(x) { return ptsConsIsActive(x) || /^new$/i.test(x.st || ''); }
+// Trimestres : 0 = trimestre de la signature ; amnistie = trimestres 0, 1 et 2 (Smartplan 6.2)
+function ptsConsQIdx(d) { return d.getFullYear() * 4 + Math.floor(d.getMonth() / 3); }
+function ptsConsQd(x) { var sd = ptsConsDate(x.sd); return sd ? ptsConsQIdx(new Date()) - ptsConsQIdx(sd) : null; }
+function ptsConsAmnEnd(x) { var sd = ptsConsDate(x.sd); if (!sd) return null; var i = ptsConsQIdx(sd) + 2; return new Date(Math.floor(i / 4), (i % 4 + 1) * 3, 0); }
 // Chiffres réseau déduits du tableau : directs actifs, consultants actifs, points de l'équipe (somme des Personal smart points)
 function ptsConsNet() {
   var fr = 0, co = 0, cp = 0;
@@ -7696,30 +7702,54 @@ function ptsConsStepVal(x, key) {
   return Number(key === 'pm' ? a.pqsMobile : (key === 'pe' ? a.pqsEnergy : a.pqsInternet)) || 0;
 }
 function ptsConsHasSteps(x) {
-  if (Number(x.lv) !== 1 || !ptsConsIsActive(x)) return false;
+  if (Number(x.lv) !== 1 || !ptsConsTracked(x)) return false;
   var d = ptsConsDays(x.sd);
   return !!ptsConsApp(x.id) || (d !== null && d <= ONB_DAYS) || Object.keys(x.ed || {}).length > 0;
 }
 function ptsConsFlags(x, cq, dq) {
   var flags = [], d = ptsConsDays(x.sd), u = ptsConsUser(x.id), r = u && _pts.teamById ? _pts.teamById[u.id] : null;
-  var sdt = ptsConsDate(x.sd), amn = false;
-  if (sdt) amn = ((new Date().getFullYear() * 4 + Math.floor(new Date().getMonth() / 3)) - (sdt.getFullYear() * 4 + Math.floor(sdt.getMonth() / 3))) <= 2;
-  if (ptsConsIsActive(x) && !amn && dq <= 30) {
-    if (r) {
-      var q = r.qKey === cq.key ? (r.qAsp || 0) : 0;
-      if (q === 0) flags.push('Aucun ASP ce trimestre (risque de Cancelled)');
-      else if (q < PTS.QUALIF) flags.push('Qualification en danger (' + ptsFmt(q) + '/' + PTS.QUALIF + ', ' + dq + ' j)');
-    } else {
-      var dp = ptsConsDays(x.pc);
-      if (dp !== null && dp >= 30) flags.push('Aucun nouveau point depuis ' + dp + ' j (à vérifier sur My Smart)');
+  var qd = ptsConsQd(x), st = String(x.st || '').toLowerCase(), guard = qd !== null && qd <= 1;   // pendant les 2 premiers trimestres : rien à surveiller
+  if (ptsConsIsActive(x) && !guard && dq <= 30) {
+    var q = r ? (r.qKey === cq.key ? (r.qAsp || 0) : 0) : null, dp = ptsConsDays(x.pc);
+    if (st === 'active') {
+      if (q !== null && q === 0) flags.push('Aucun ASP ce trimestre : Not qualified au trimestre suivant sans qualification (' + dq + ' j)');
+      else if (q !== null && q < PTS.QUALIF) flags.push('À qualifier : ' + ptsFmt(q) + '/' + PTS.QUALIF + ' ASP (' + dq + ' j)');
+      else if (q === null && dp !== null && dp >= 30) flags.push('Aucun nouveau point depuis ' + dp + ' j : à qualifier avant le ' + cq.end.toLocaleDateString('fr-BE'));
+    } else if (st === 'not qualified') {
+      if (q !== null && q === 0) flags.push('Aucun ASP ce trimestre : risque de Cancelled (0,5 ASP suffit à le garder)');
+      else if (q !== null && q < PTS.QUALIF) flags.push('Pas qualifié : ' + ptsFmt(q) + '/' + PTS.QUALIF + ' ASP, il passera Pending (' + dq + ' j)');
+      else if (q === null && dp !== null && dp >= 30) flags.push('Aucun nouveau point depuis ' + dp + ' j : risque de Pending ou Cancelled');
+    } else if (st === 'pending') {
+      if (q !== null && q === 0) flags.push('Aucun ASP ce trimestre : Cancelled au trimestre suivant (0,5 ASP suffit à le garder)');
+      else if (q === null && dp !== null && dp >= 30) flags.push('Aucun nouveau point depuis ' + dp + ' j : risque de Cancelled (0,5 ASP suffit)');
     }
   }
-  if (ptsConsIsActive(x) && Number(x.lv) === 1 && d !== null && d <= 60 && !ptsConsStepVal(x, 'pq')) {
+  if (ptsConsTracked(x) && Number(x.lv) === 1 && d !== null && d <= 60 && !ptsConsStepVal(x, 'pq')) {
     var dl = 40 - d;
     if (dl > 0 && dl <= 10) flags.push('PQS : ' + dl + ' j restants');
     else if (dl <= 0) flags.push('PQS : délai de 40 j dépassé');
   }
-  return { flags: flags, amn: amn, user: u };
+  return { flags: flags, amn: qd !== null && qd <= 2, qd: qd, user: u, q: r ? (r.qKey === cq.key ? (r.qAsp || 0) : 0) : null };
+}
+// Ligne d'aperçu sous le nom : statut, signature, amnistie / échéance de qualification, démarrage
+function ptsConsLine(x, f, cq) {
+  var st = String(x.st || ''), low = st.toLowerCase(), p = [], col = { 'active': '#16a34a', 'not qualified': '#b45309', 'pending': '#b45309', 'new': '#2563eb', 'cancelled': '#b91c1c' }[low] || '#6b7280';
+  p.push('<b style="color:' + col + ';">' + pcEsc(st || '?') + '</b>' + (x.sd ? ' · signé le ' + ptsConsFr(x.sd) : ''));
+  var end = ptsConsAmnEnd(x), cqe = cq.end.toLocaleDateString('fr-BE');
+  if (low === 'new') p.push('pas encore activé');
+  else if (f.qd !== null && f.qd <= 1 && end) p.push('🛡️ amnistie jusqu\'au ' + end.toLocaleDateString('fr-BE'));
+  else if (f.qd === 2 && end) p.push('<span style="color:#b45309;font-weight:700;">🛡️ dernier trimestre d\'amnistie : à qualifier avant le ' + end.toLocaleDateString('fr-BE') + '</span>');
+  else if (low === 'active') p.push('à qualifier avant le ' + cqe);
+  else if (low === 'not qualified') p.push('10 ASP, 1 PQS ou 1 QS1 avant le ' + cqe + ' pour redevenir Active');
+  else if (low === 'pending') p.push('10 ASP avant le ' + cqe + ' pour redevenir Active, 0,5 ASP pour rester Pending');
+  else if (low === 'cancelled') p.push('définitif');
+  if (f.q !== null && ptsConsIsActive(x)) p.push('ASP du trimestre : <b>' + ptsFmt(f.q) + '</b>/' + PTS.QUALIF);
+  if (ptsConsHasSteps(x)) {
+    var n = (ptsConsStepVal(x, 'fo') ? 1 : 0) + (ptsConsStepVal(x, 'su') ? 1 : 0) + (ptsConsStepVal(x, 'pq') ? 1 : 0);
+    p.push('démarrage ' + n + '/3' + (ptsConsStepVal(x, 'pq') ? '' : ' · PQS 📱' + ptsConsStepVal(x, 'pm') + '/' + ONB_PQS_TARGET.mobile + ' ⚡' + ptsConsStepVal(x, 'pe') + '/' + ONB_PQS_TARGET.energy + ' 🌐' + ptsConsStepVal(x, 'pi') + '/' + ONB_PQS_TARGET.internet));
+  }
+  return '<div style="width:100%;font-size:11px;color:#6b7280;line-height:1.5;padding-left:15px;">' + p.join(' · ')
+    + (f.flags.length ? '<div style="color:#b91c1c;font-weight:700;">⚠️ ' + pcEsc(f.flags[0]) + (f.flags.length > 1 ? ' (+' + (f.flags.length - 1) + ')' : '') + '</div>' : '') + '</div>';
 }
 async function ptsConsSave() {
   ptsConsApplyNet();
@@ -7772,18 +7802,18 @@ function ptsConsImportHtml() {
   return h;
 }
 function ptsConsRowHtml(x, f) {
-  var C = PTS_C.team, open = _pts.consRow === x.id, dot = ptsConsIsActive(x) ? '#16a34a' : (/pending/i.test(x.st) ? '#f59e0b' : '#9ca3af'), a = ptsConsApp(x.id);
+  var C = PTS_C.team, open = _pts.consRow === x.id, dot = /^active$/i.test(x.st) ? '#16a34a' : (/^(not qualified|pending)$/i.test(x.st) ? '#f59e0b' : (/^cancelled$/i.test(x.st) ? '#dc2626' : '#9ca3af')), a = ptsConsApp(x.id);
   var chip = function (t, bg, fg) { return '<span style="font-size:10px;background:' + bg + ';color:' + fg + ';border-radius:99px;padding:1px 7px;white-space:nowrap;">' + t + '</span>'; };
   var h = '<div style="border:1px solid ' + (f.flags.length ? '#fecaca' : '#e5e7eb') + ';border-radius:10px;margin-top:6px;background:#fff;">'
     + '<div onclick="ptsConsToggle(\'' + x.id + '\')" style="cursor:pointer;display:flex;align-items:center;gap:6px;padding:7px 10px;flex-wrap:wrap;font-size:12px;">'
     + '<span style="width:9px;height:9px;border-radius:50%;background:' + dot + ';flex-shrink:0;"></span><b>' + pcEsc(f.user ? (f.user.fullName || f.user.name || x.nm) : (x.nm || x.id)) + '</b>'
     + (x.ti ? chip(pcEsc(ptsConsAbbr(x.ti)), '#f3f4f6', '#6b7280') : '') + chip('N' + x.lv, C + '1a', C) + (f.user ? '' : chip('hors app', '#f3f4f6', '#9ca3af'))
     + (f.flags.length ? chip('⚠️ ' + f.flags.length, '#fef2f2', '#b91c1c') : '')
-    + '<span style="margin-left:auto;color:#6b7280;"><b style="color:#111827;">' + ptsFmt(x.pp) + '</b> pts ' + (open ? '▾' : '▸') + '</span></div>';
+    + '<span style="margin-left:auto;color:#6b7280;"><b style="color:#111827;">' + ptsFmt(x.pp) + '</b> pts ' + (open ? '▾' : '▸') + '</span>'
+    + ptsConsLine(x, f, ptsQuarter(new Date())) + '</div>';
   if (open) {
     h += '<div style="padding:2px 10px 10px;border-top:1px dashed #e5e7eb;font-size:12px;color:#374151;">'
-      + '<div style="color:#6b7280;margin:6px 0;">' + pcEsc(x.id) + ' · ' + pcEsc(x.st) + (x.sd ? ' · signé le ' + ptsConsFr(x.sd) : '') + (x.sp ? ' · sponsor ' + pcEsc(x.sp) : '')
-      + ' · équipe ' + ptsFmt(x.tp) + ' pts' + (x.man ? ' · ajouté à la main' : '') + (f.amn ? ' · 🛡️ amnistie (3 premiers trimestres)' : '') + '</div>'
+      + '<div style="color:#6b7280;margin:6px 0;">' + pcEsc(x.id) + (x.sp ? ' · sponsor ' + pcEsc(x.sp) : '') + ' · équipe ' + ptsFmt(x.tp) + ' pts' + (x.man ? ' · ajouté à la main' : '') + '</div>'
       + f.flags.map(function (t) { return '<div style="color:#b91c1c;font-weight:700;">⚠️ ' + pcEsc(t) + '</div>'; }).join('');
     if (ptsConsHasSteps(x)) {
       var ed = x.ed || {}, mod = Object.keys(ed).length > 0;
@@ -7802,6 +7832,15 @@ function ptsConsRowHtml(x, f) {
   }
   return h + '</div>';
 }
+function ptsConsReminder() {
+  var C = PTS_C.team;
+  return '<details style="margin-top:10px;background:' + C + '0f;border-radius:10px;padding:8px 12px;"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:' + C + ';">ℹ️ Rappel : qualification et amnistie</summary>'
+    + '<div style="font-size:12px;color:#134e4a;line-height:1.55;margin-top:6px;">'
+    + '<p style="margin:0 0 6px;"><b>Amnistie</b> : un nouveau est « Active » d\'office pendant ses 3 premiers trimestres (celui de sa signature compte), avec 100 % des rémunérations. Il a donc de 6 à 9 mois selon sa date de signature.</p>'
+    + '<p style="margin:0 0 6px;"><b>Ensuite</b>, pour rester « Active » : 10 ASP personnels (encore actifs un mois après la fin du trimestre), ou 1 PQS, ou 1 QS1 dans l\'équipe, par trimestre. Le statut d\'un trimestre dépend du trimestre précédent : les ASP du 3<sup>e</sup> trimestre décident déjà du suivant.</p>'
+    + '<p style="margin:0 0 6px;"><b>Sinon</b> : Not qualified (100 % du perso, 50 % du Fidelity et de l\'Upline), puis Pending (perso seulement, il compte encore pour ton titre MLM), puis Cancelled s\'il ne fait aucun ASP (définitif). Un petit contrat de 0,5 ASP suffit à rester Pending, et 10 ASP, un PQS ou un QS1 le remettent « Active ».</p>'
+    + '<p style="margin:0;color:#6b7280;">Dans ce tableau, un consultant compte dans tes directs et tes consultants tant qu\'il n\'est ni Cancelled ni New. Source : Smartplan, statuts et qualification.</p></div></details>';
+}
 function ptsConsHtml() {
   var C = PTS_C.team, l = ptsConsList(), cq = ptsQuarter(new Date()), dq = ptsDaysLeft(cq.end), n = ptsConsNet(), upd = ptsConsFr(_pts.consUpd);
   var rows = l.map(function (x) { return { x: x, f: ptsConsFlags(x, cq, dq) }; }), todo = rows.filter(function (y) { return y.f.flags.length; });
@@ -7814,11 +7853,11 @@ function ptsConsHtml() {
   if (panel === 'imp') h += ptsConsImportHtml();
   else if (panel === 'add') h += ptsConsFormHtml(null);
   else if (ed) h += ptsConsFormHtml(ed);
-  if (!l.length) return h + '<div style="font-size:12px;color:#9ca3af;margin-top:8px;">Pas encore de tableau. Importe une capture de « Network members » (My Smart) : l\'app calcule alors tes directs actifs, tes consultants actifs et leurs points.</div></div>';
+  if (!l.length) return h + '<div style="font-size:12px;color:#9ca3af;margin-top:8px;">Pas encore de tableau. Importe une capture de « Network members » (My Smart) : l\'app calcule alors tes directs actifs, tes consultants actifs et leurs points.</div>' + ptsConsReminder() + '</div>';
   h += '<div style="font-size:11px;color:#6b7280;margin-top:8px;"><b>' + n.fr + '</b> directs actifs · <b>' + n.co + '</b> consultants actifs · <b>' + ptsFmt(n.cp) + '</b> pts d\'équipe <span style="color:#9ca3af;">(calculés depuis ce tableau)</span></div>';
   if (todo.length) h += '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12px;"><div style="font-weight:700;color:#b91c1c;margin-bottom:3px;">📞 À relancer</div>'
     + todo.map(function (y) { return '<div>• <b>' + pcEsc(y.x.nm || y.x.id) + '</b> : ' + pcEsc(y.f.flags.join(' · ')) + '</div>'; }).join('') + '</div>';
-  return h + rows.map(function (y) { return ptsConsRowHtml(y.x, y.f); }).join('') + '</div>';
+  return h + rows.map(function (y) { return ptsConsRowHtml(y.x, y.f); }).join('') + ptsConsReminder() + '</div>';
 }
 function ptsConsSummary() {
   var n = ptsConsNet(), c = ptsConsList().length, cq = ptsQuarter(new Date()), dq = ptsDaysLeft(cq.end), w = 0;
