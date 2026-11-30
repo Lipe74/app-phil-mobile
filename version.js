@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.4 - Gestion des leads";
+  scope.APP_VERSION = "16.5 - Leads enrichis et compteur jour/nuit";
 })();

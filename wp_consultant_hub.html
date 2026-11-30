@@ -11485,8 +11485,8 @@ window.pmLeadsMarkSeen = async function () {
 function pmLeadsRecvHtml(p) {
   var t = p.transfert; if (!t || t.toId !== (window.pmCurrentUser || {}).id) return '';
   var dt = t.date ? new Date(t.date).toLocaleDateString('fr-BE') : '';
-  return '<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:6px 9px;margin:6px 0;font-size:12px;color:#312e81;">📨 <b>Reçu de ' + pcEsc(t.fromName || t.fromId) + '</b>' + (dt ? ' le ' + pcEsc(dt) : '') + ' <span style="background:#fff;border:1px solid #c7d2fe;border-radius:99px;padding:0 7px;font-size:10px;font-weight:700;">Pour ton PQS</span>'
-    + (t.note ? '<div style="margin-top:3px;white-space:pre-wrap;">📝 ' + pcEsc(t.note) + '</div>' : '') + '</div>';
+  return '<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:6px 9px;margin:6px 0;font-size:12px;color:#312e81;">📨 <b>Reçu de ' + pcEsc(t.fromName || t.fromId) + '</b>' + (dt ? ' le ' + pcEsc(dt) : '')
+    + pmLeadsMetaHtml(t, true) + '</div>';
 }
 function pmLeadsBannerHtml() {
   var me = (window.pmCurrentUser || {}).id;
@@ -11504,7 +11504,7 @@ function pmLeadsSentHtml() {
     return '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:8px 11px;margin-bottom:6px;background:#fafafa;font-size:12px;color:#444;">'
       + '<b style="font-size:13px;">' + pcEsc(p.nom || 'Sans nom') + '</b> <span style="' + pclStatusStyle(p.statut) + 'display:inline-block;border-radius:99px;padding:1px 8px;font-size:10px;font-weight:700;margin-left:4px;">' + pcEsc(p.statut || 'Nouveau') + '</span>'
       + '<div style="margin-top:2px;">➡️ Transféré à <b>' + pcEsc(t.toName || t.toId || '') + '</b>' + (dt ? ' le ' + pcEsc(dt) : '') + '</div>'
-      + (t.note ? '<div style="color:#6b7280;white-space:pre-wrap;">📝 ' + pcEsc(t.note) + '</div>' : '') + '</div>';
+      + pmLeadsMetaHtml(t, false) + '</div>';
   }).join('');
   var conv = l.filter(function (p) { return p.statut === 'Converti'; }).length;
   return '<details style="margin-top:14px;"><summary style="font-size:13px;font-weight:800;cursor:pointer;color:#1a1a1a;">➡️ Transférés (' + l.length + (conv ? ' · ' + conv + ' converti' + (conv > 1 ? 's' : '') : '') + ')</summary><div style="margin-top:8px;">' + rows + '</div></details>';
@@ -11544,31 +11544,88 @@ window.leadsRender = function () {
       + '<span style="' + pclStatusStyle(p.statut) + 'border-radius:99px;padding:2px 10px;font-size:11px;font-weight:700;">' + pcEsc(p.statut || 'Nouveau') + '</span></div>'
       + '<div style="font-size:12px;color:#444;margin-top:3px;">➡️ <b>' + pcEsc(tr.toName || tr.toId || '') + '</b>' + (dt ? ' · transféré le ' + pcEsc(dt) : '') + (tr.vu === false ? ' · <span style="color:#b45309;font-weight:700;">pas encore vu</span>' : '') + '</div>'
       + (p.tel ? '<div style="font-size:12px;color:#444;">📞 ' + pcEsc(crmTelDisp(p.tel)) + (p.societe ? ' · ' + pcEsc(p.societe) : '') + '</div>' : '')
-      + (tr.note ? '<div style="font-size:12px;color:#6b7280;white-space:pre-wrap;margin-top:2px;">📝 ' + pcEsc(tr.note) + '</div>' : '')
+      + '<div style="font-size:12px;color:#444;">' + pmLeadsMetaHtml(tr, false) + '</div>'
       + ((p.offres || []).length ? '<div style="font-size:11px;color:#6b7280;margin-top:2px;">📄 ' + p.offres.length + ' offre' + (p.offres.length > 1 ? 's' : '') + '</div>' : '')
       + '</div>';
   }).join('');
 };
+// ---- Build 16.5 : transfert enrichi (produits, origine, nature, contact principal, acompte max, infos en texte riche) ----
+(function () {
+  var st = document.createElement('style');
+  st.textContent = '.pm-rich ul,.pm-rich ol{margin:2px 0 2px 18px;padding:0}.pm-rich p,.pm-rich div{margin:0}#pm-ld-infos:empty:before{content:attr(data-ph);color:#9ca3af}';
+  document.head.appendChild(st);
+})();
+function pmLeadsClean(html) {
+  var OK = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, BR: 1, P: 1, DIV: 1 }, DROP = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, NOSCRIPT: 1, TEMPLATE: 1, LINK: 1, META: 1 };
+  var body;
+  try { body = new DOMParser().parseFromString('<body>' + String(html || '') + '</body>', 'text/html').body; } catch (e) { return pcEsc(String(html || '').replace(/<[^>]*>/g, '')); }
+  (function walk(n) {
+    Array.prototype.slice.call(n.childNodes).forEach(function (c) {
+      if (c.nodeType === 3) return;
+      if (c.nodeType !== 1 || DROP[c.tagName]) { n.removeChild(c); return; }
+      walk(c);
+      if (!OK[c.tagName]) { while (c.firstChild) n.insertBefore(c.firstChild, c); n.removeChild(c); }
+      else Array.prototype.slice.call(c.attributes).forEach(function (a) { c.removeAttribute(a.name); });
+    });
+  })(body);
+  return body.innerHTML.trim();
+}
+function pmLeadsMetaHtml(t, recv) {
+  if (!t) return '';
+  var out = '', chip = function (txt, bg, fg) { return '<span style="display:inline-block;background:' + bg + ';color:' + fg + ';border-radius:99px;padding:1px 8px;font-size:10px;font-weight:700;margin:1px 3px 1px 0;">' + txt + '</span>'; };
+  var chips = '';
+  (t.produits || []).forEach(function (x) { chips += chip(x === 'Eneco' ? '⚡ Eneco' : '📱 ' + pcEsc(x), '#fff', '#374151'); });
+  if (t.pqs) chips += chip(recv ? 'Pour ton PQS' : 'Pour son PQS', '#fff', '#4338ca');
+  if (t.cadeau) chips += chip('🎁 Lead offert', '#fef3c7', '#92400e');
+  if (chips) out += '<div style="margin-top:3px;">' + chips + '</div>';
+  var o = t.origine;
+  if (o) {
+    var on = o.anonyme ? 'anonyme' : ([o.prenom, o.nom].filter(Boolean).join(' ') + (o.tel ? ' (' + crmTelDisp(o.tel) + ')' : ''));
+    if (on) out += '<div style="margin-top:2px;">🔗 Lead de : <b>' + pcEsc(on) + '</b></div>';
+  }
+  if (t.maxElec > 0 || t.maxGaz > 0) out += '<div style="margin-top:2px;">💶 Acompte max : ' + [t.maxElec > 0 ? 'élec ' + pcEsc(String(t.maxElec)) + ' €/mois' : '', t.maxGaz > 0 ? 'gaz ' + pcEsc(String(t.maxGaz)) + ' €/mois' : ''].filter(Boolean).join(' · ') + '</div>';
+  if (t.contactPrincipal) {
+    out += recv
+      ? '<div style="margin-top:4px;background:#fff7ed;border:1px solid #fdba74;border-radius:7px;padding:5px 8px;color:#9a3412;">📞 <b>Contact principal du client : ' + pcEsc(t.fromName || t.fromId || '') + '</b>' + (t.fromPhone ? ' (' + pcEsc(crmTelDisp(t.fromPhone)) + ')' : '') + '<br>Ne contacte pas le client sans son accord.</div>'
+      : '<div style="margin-top:2px;">📞 Je reste le contact principal du client</div>';
+  }
+  var inf = t.infos ? pmLeadsClean(t.infos) : '';
+  if (inf) out += '<div class="pm-rich" style="margin-top:4px;background:#fff;border:1px solid #e5e7eb;border-radius:7px;padding:5px 8px;color:#374151;">' + inf + '</div>';
+  if (t.note) out += '<div style="margin-top:3px;white-space:pre-wrap;">📝 ' + pcEsc(t.note) + '</div>';
+  return out;
+}
 window.pmLeadsOpen = function (docId) {
   var p = (window._pclData || []).find(function (x) { return x.docId === docId; });
   if (!p) return;
   var me = window.pmCurrentUser, levels = [];
   try { levels = ptsDownline(me.id); } catch (e) {}
   var cands = [];
-  levels.forEach(function (lv, i) { lv.forEach(function (u) { if (u.active !== false) cands.push({ id: u.id, nm: u.fullName || u.name || u.id, lv: i + 1 }); }); });
+  levels.forEach(function (lv, i) { lv.forEach(function (u) { if (u.active !== false) cands.push({ id: u.id, nm: u.fullName || u.name || u.id, lv: i + 1, phone: u.phone || '', email: u.emailOffres || u.email || '' }); }); });
   cands.sort(function (a, b) { return (a.lv - b.lv) || a.nm.localeCompare(b.nm, 'fr'); });
+  var offTypes = (p.offres || []).map(function (o) { return o.type === 'eneco' ? 'Eneco' : 'Orange'; });
+  var preOr = !!p.orange || offTypes.indexOf('Orange') >= 0, preEn = !!p.eneco || offTypes.indexOf('Eneco') >= 0;
+  var LBL = 'display:flex;align-items:center;gap:5px;font-size:13px;color:#374151;cursor:pointer;', SEC = 'font-size:12px;font-weight:800;color:#374151;margin:10px 0 4px;', INP = 'padding:8px;border:1px solid #ddd;border-radius:8px;font-size:14px;font-family:inherit;box-sizing:border-box;';
+  var tb = function (cmd, lab, sty) { return '<button type="button" data-cmd="' + cmd + '" title="' + lab + '" style="min-width:32px;padding:4px 8px;border:1px solid #d1d5db;border-radius:6px;background:#fff;cursor:pointer;font-size:13px;' + (sty || '') + '">' + (cmd === 'bold' ? 'B' : cmd === 'italic' ? 'I' : cmd === 'underline' ? 'U' : '• Liste') + '</button>'; };
   var ov = document.createElement('div');
-  ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
-  ov.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:460px;width:100%;max-height:88vh;display:flex;flex-direction:column;padding:16px;font-family:Arial,sans-serif;">'
+  ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;';
+  ov.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:480px;width:100%;max-height:94vh;overflow-y:auto;padding:16px;font-family:Arial,sans-serif;">'
     + '<div style="font-weight:800;font-size:17px;margin-bottom:4px;">➡️ Transférer ' + pcEsc(p.nom || 'cette fiche') + '</div>'
     + '<div style="font-size:12px;color:#6b7280;margin-bottom:8px;">La fiche (offres, notes, historique) part chez le consultant choisi. Il verra « Reçu de ' + pcEsc(me.fullName || me.name || '') + ' ».</div>'
-    + '<input id="pm-ld-q" type="search" placeholder="Rechercher un consultant" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #ddd;border-radius:10px;font-size:15px;margin-bottom:6px;">'
-    + '<div id="pm-ld-list" style="overflow-y:auto;flex:1;min-height:90px;max-height:240px;font-size:14px;margin-bottom:8px;"></div>'
-    + '<textarea id="pm-ld-note" rows="3" placeholder="Note pour le consultant (facultatif) : ex. intéressé par Eneco, rappeler après 17h" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #ddd;border-radius:10px;font-size:14px;font-family:inherit;resize:vertical;"></textarea>'
-    + '<div style="display:flex;gap:8px;margin-top:10px;"><button type="button" id="pm-ld-ok" disabled style="flex:1;padding:11px;border-radius:10px;border:none;background:#9ca3af;color:#fff;font-weight:700;font-size:14px;cursor:not-allowed;">Transférer</button><button type="button" id="pm-ld-no" style="padding:11px 16px;border-radius:10px;border:1px solid #ddd;background:#fff;color:#777;font-weight:700;cursor:pointer;">Annuler</button></div></div>';
+    + '<input id="pm-ld-q" type="search" placeholder="Rechercher un consultant" style="width:100%;' + INP + 'font-size:15px;margin-bottom:6px;">'
+    + '<div id="pm-ld-list" style="overflow-y:auto;min-height:70px;max-height:170px;font-size:14px;margin-bottom:4px;"></div>'
+    + '<div style="' + SEC + '">Produits</div><div style="display:flex;gap:16px;"><label style="' + LBL + '"><input type="checkbox" id="pm-ld-or"' + (preOr ? ' checked' : '') + '> 📱 Orange</label><label style="' + LBL + '"><input type="checkbox" id="pm-ld-en"' + (preEn ? ' checked' : '') + '> ⚡ Eneco</label></div>'
+    + '<div style="' + SEC + '">Origine du lead</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><select id="pm-ld-orig" style="flex:1;min-width:170px;' + INP + '"><option value="">— Choisir un référent —</option></select><label style="' + LBL + '"><input type="checkbox" id="pm-ld-anon"> Anonyme</label></div>'
+    + '<div style="' + SEC + '">Nature du lead</div><div style="display:flex;gap:16px;flex-wrap:wrap;"><label style="' + LBL + '"><input type="checkbox" id="pm-ld-pqs"> Pour ton PQS</label><label style="' + LBL + '"><input type="checkbox" id="pm-ld-cad"> 🎁 Cadeau</label></div>'
+    + '<div style="' + SEC + '">Contact</div><label style="' + LBL + '"><input type="checkbox" id="pm-ld-cp"> Je reste le contact principal du client</label>'
+    + ((p.offres || []).length ? '<label style="' + LBL + 'margin-top:5px;"><input type="checkbox" id="pm-ld-offs"> Mettre mon consultant comme contact sur mes offres en cours</label>' : '')
+    + '<div style="' + SEC + '">Acompte maximum du client (facultatif)</div><div style="display:flex;gap:8px;"><input id="pm-ld-mxe" type="number" min="0" placeholder="Élec €/mois" style="flex:1;min-width:0;' + INP + '"><input id="pm-ld-mxg" type="number" min="0" placeholder="Gaz €/mois" style="flex:1;min-width:0;' + INP + '"></div>'
+    + '<div style="' + SEC + '">Infos</div><div style="display:flex;gap:5px;margin-bottom:5px;flex-wrap:wrap;">' + tb('bold', 'Gras', 'font-weight:800;') + tb('italic', 'Italique', 'font-style:italic;') + tb('underline', 'Souligné', 'text-decoration:underline;') + tb('insertUnorderedList', 'Liste à puces') + '</div>'
+    + '<div id="pm-ld-infos" class="pm-rich" contenteditable="true" data-ph="Infos pour le consultant : ex. appartement seul, ne contacte pas le client…" style="min-height:90px;max-height:60vh;overflow:auto;resize:vertical;' + INP + 'font-size:14px;line-height:1.35;"></div>'
+    + '<div style="display:flex;gap:8px;margin-top:12px;"><button type="button" id="pm-ld-ok" disabled style="flex:1;padding:11px;border-radius:10px;border:none;background:#9ca3af;color:#fff;font-weight:700;font-size:14px;cursor:not-allowed;">Transférer</button><button type="button" id="pm-ld-no" style="padding:11px 16px;border-radius:10px;border:1px solid #ddd;background:#fff;color:#777;font-weight:700;cursor:pointer;">Annuler</button></div></div>';
   document.body.appendChild(ov);
   var close = function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, sel = null;
-  var list = ov.querySelector('#pm-ld-list'), q = ov.querySelector('#pm-ld-q'), ok = ov.querySelector('#pm-ld-ok');
+  var $o = function (id) { return ov.querySelector('#' + id); };
+  var list = $o('pm-ld-list'), q = $o('pm-ld-q'), ok = $o('pm-ld-ok'), editor = $o('pm-ld-infos'), orig = $o('pm-ld-orig'), anon = $o('pm-ld-anon');
   var render = function () {
     var t = String(q.value || '').trim().toLowerCase();
     var shown = cands.filter(function (c) { return !t || c.nm.toLowerCase().indexOf(t) >= 0 || String(c.id).toLowerCase().indexOf(t) >= 0; });
@@ -11583,15 +11640,61 @@ window.pmLeadsOpen = function (docId) {
     });
   };
   q.addEventListener('input', render); render();
-  ov.querySelector('#pm-ld-no').onclick = close;
+  // Référents Orange (liste de l'expéditeur) ; pré-sélection = « Référencé par » de la fiche
+  var refs = [];
+  var fk = ((p.referencePrenom || '') + ' ' + (p.referenceNom || '')).trim().toLowerCase().replace(/\s+/g, ' ');
+  var fillRefs = function (rl, keepKey) {
+    refs = (rl || []).map(function (r) { return { prenom: r.prenom || '', nom: r.nom || '', tel: refTelsOf(r)[0] || '' }; });
+    if (fk && !refs.some(function (r) { return refNameKey(r) === fk; })) refs.push({ prenom: p.referencePrenom || '', nom: p.referenceNom || '', tel: p.referenceTel || '' });
+    refs.sort(function (a, b) { return refNameKey(a).localeCompare(refNameKey(b), 'fr'); });
+    orig.innerHTML = '<option value="">— Choisir un référent —</option>' + refs.map(function (r, i) { return '<option value="' + i + '">' + pcEsc([r.prenom, r.nom].filter(Boolean).join(' ')) + '</option>'; }).join('');
+    var want = keepKey !== undefined ? keepKey : fk;
+    if (want) refs.forEach(function (r, i) { if (refNameKey(r) === want) orig.value = String(i); });
+  };
+  fillRefs(_ref.list);
+  try {
+    refLoad(false).then(function (rl) {
+      var cur = orig.value !== '' && refs[parseInt(orig.value, 10)] ? refNameKey(refs[parseInt(orig.value, 10)]) : '';
+      fillRefs(rl, cur);
+    });
+  } catch (e) {}
+  anon.onchange = function () { orig.disabled = anon.checked; if (anon.checked) orig.value = ''; };
+  var cp = $o('pm-ld-cp'), offs = $o('pm-ld-offs');
+  cp.onchange = function () { if (cp.checked && offs) offs.checked = false; };
+  // Éditeur de texte riche
+  Array.prototype.forEach.call(ov.querySelectorAll('button[data-cmd]'), function (bt) {
+    bt.onmousedown = function (e) { e.preventDefault(); };
+    bt.onclick = function () { editor.focus(); try { document.execCommand(bt.getAttribute('data-cmd'), false, null); } catch (e) {} };
+  });
+  editor.addEventListener('paste', function (e) {
+    e.preventDefault();
+    var tx = (e.clipboardData || window.clipboardData).getData('text');
+    try { document.execCommand('insertText', false, tx); } catch (x) { editor.appendChild(document.createTextNode(tx)); }
+  });
+  $o('pm-ld-no').onclick = close;
   ok.onclick = async function () {
     if (!sel) return;
+    var mxE = parseFloat($o('pm-ld-mxe').value), mxG = parseFloat($o('pm-ld-mxg').value);
+    if ((!isNaN(mxE) && mxE < 0) || (!isNaN(mxG) && mxG < 0)) { alert('Les acomptes maximum doivent être des montants positifs.'); return; }
     if (!confirm('Transférer « ' + (p.nom || 'cette fiche') + ' » à ' + sel.nm + ' ?\n\nElle quittera ta liste active et apparaîtra chez lui. Tu la retrouveras dans « Transférés ».')) return;
     ok.disabled = true; ok.textContent = 'Transfert…';
-    var now = new Date().toISOString(), note = String(ov.querySelector('#pm-ld-note').value || '').trim();
-    var t = { fromId: me.id, fromName: me.fullName || me.name || me.id, toId: sel.id, toName: sel.nm, date: now, note: note, vu: false };
+    var now = new Date().toISOString();
+    var t = { fromId: me.id, fromName: me.fullName || me.name || me.id, fromPhone: me.phone || '', toId: sel.id, toName: sel.nm, date: now, vu: false };
+    var pr = []; if ($o('pm-ld-or').checked) pr.push('Orange'); if ($o('pm-ld-en').checked) pr.push('Eneco');
+    t.produits = pr;
+    if (anon.checked) t.origine = { anonyme: true };
+    else if (orig.value !== '' && refs[parseInt(orig.value, 10)]) { var rf = refs[parseInt(orig.value, 10)]; t.origine = { anonyme: false, prenom: rf.prenom, nom: rf.nom, tel: rf.tel || '' }; }
+    t.pqs = $o('pm-ld-pqs').checked; t.cadeau = $o('pm-ld-cad').checked; t.contactPrincipal = cp.checked;
+    if (mxE > 0) t.maxElec = mxE;
+    if (mxG > 0) t.maxGaz = mxG;
+    var inf = pmLeadsClean(editor.innerHTML);
+    if (inf && String(inf).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim()) t.infos = inf;
+    var upd = { consultantId: sel.id, transfert: t, transfertDe: window.arrayUnion(me.id), transfertsHistorique: window.arrayUnion(t), dateMaj: now };
+    if (offs && offs.checked) {
+      upd.offres = (p.offres || []).map(function (o) { var c = Object.assign({}, o); c.consultant = { id: sel.id, name: sel.nm, phone: sel.phone || '', email: sel.email || '' }; return c; });
+    }
     try {
-      await window.updateDoc(window.doc(window.db, 'prospectsClients', docId), { consultantId: sel.id, transfert: t, transfertDe: window.arrayUnion(me.id), transfertsHistorique: window.arrayUnion(t), dateMaj: now });
+      await window.updateDoc(window.doc(window.db, 'prospectsClients', docId), upd);
       close(); pcToast('✅ Fiche transférée à ' + sel.nm);
     } catch (e) { console.error(e); alert('Transfert impossible : ' + (e.message || e)); ok.disabled = false; ok.textContent = 'Transférer'; }
   };

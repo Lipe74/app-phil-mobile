@@ -155,6 +155,11 @@ table.det tr.tot td { font-weight:800; color:var(--navy); background:#f1f5fb; bo
       <div><label>Chauffage</label><select id="estChauff"><option value="gaz">Gaz</option><option value="elec">Électrique</option><option value="autre" selected>Autre (mazout, pellets, PAC…)</option></select></div>
       <div><label>Eau chaude</label><select id="estEcs"><option value="elec">Électrique (boiler)</option><option value="autre" selected>Autre (gaz, solaire…)</option></select></div>
     </div>
+    <div class="row-2">
+      <div><label>Compteur du client</label><select id="estMeter" onchange="estMeterTouched=true;estimer()"><option value="simple">Simple (mono-horaire)</option><option value="double">Bi-horaire (jour / nuit)</option><option value="excl">Bi-horaire + exclusif nuit</option></select></div>
+      <div id="estHcBox" style="display:none;"><label>Part heures creuses (%)</label><input type="number" id="estHc" min="0" max="100" step="5" value="40" onchange="estimer()"></div>
+    </div>
+    <div class="hint" id="estMeterHint" style="display:none;"></div>
     <button class="actbtn" style="background:var(--blue);margin-bottom:6px;" onclick="estimer()">🧮 Estimer la consommation</button>
     <div class="hint" id="estHint">Estimation prudente basée sur des moyennes belges. Les kWh ci-dessous sont modifiables : ajuste-les si tu connais mieux le client. Dès que le client a sa première facture annuelle, refais la simulation avec sa vraie consommation.</div>
   </div>
@@ -331,6 +336,9 @@ function applyFiche(coll, id, d){
   var conflicts = fields.filter(function(f){ var cur = $(f[0]).value.trim(); return f[1] && cur && cur.toLowerCase()!==String(f[1]).toLowerCase(); });
   var overwrite = conflicts.length ? confirm('Des champs client sont déjà remplis ('+conflicts.map(function(f){return f[2];}).join(', ')+').\n\nOK = les remplacer par ceux de « '+nom+' ».\nAnnuler = ne compléter que les champs vides.') : false;
   fields.forEach(function(f){ if (f[1] && (!$(f[0]).value.trim() || overwrite)) setVal(f[0], f[1]); });
+  var tr = d.transfert || {};
+  if (tr.maxElec>0 && !$('maxElec').value) setVal('maxElec', String(tr.maxElec));
+  if (tr.maxGaz>0 && !$('maxGaz').value) setVal('maxGaz', String(tr.maxGaz));
   showFicheBanner();
 }
 window.enecoInitFiche = async function(){
@@ -519,10 +527,10 @@ async function importFacture(input){
   }
 }
 // ----- Estimation (nouveau client sans historique) : valeurs de départ modifiables depuis l'admin (settings/enecoProfils) -----
-var EST_DEFAULT = {elecBase:{"1":1800,"2":2800,"3":3500,"4":4200,"5":4900}, ecsElecParPers:600, chauffElec:{app:5000,mit:9000,ferme:13000}, gazChauff:{app:7000,mit:13000,ferme:19000}, gazEcsParPers:500};
+var EST_DEFAULT = {elecBase:{"1":1800,"2":2800,"3":3500,"4":4200,"5":4900}, ecsElecParPers:600, chauffElec:{app:5000,mit:9000,ferme:13000}, gazChauff:{app:7000,mit:13000,ferme:19000}, gazEcsParPers:500, hcPct:40};
 function estProfils(){
   var d = JSON.parse(JSON.stringify(EST_DEFAULT)), p = window.ENECO_PROFILS || null;
-  if (p) { ['elecBase','chauffElec','gazChauff'].forEach(function(k){ if (p[k]) Object.keys(p[k]).forEach(function(i){ var v=Number(p[k][i]); if (v>=0) d[k][i]=v; }); }); ['ecsElecParPers','gazEcsParPers'].forEach(function(k){ var v=Number(p[k]); if (p[k]!==undefined && v>=0) d[k]=v; }); }
+  if (p) { ['elecBase','chauffElec','gazChauff'].forEach(function(k){ if (p[k]) Object.keys(p[k]).forEach(function(i){ var v=Number(p[k][i]); if (v>=0) d[k][i]=v; }); }); ['ecsElecParPers','gazEcsParPers','hcPct'].forEach(function(k){ var v=Number(p[k]); if (p[k]!==undefined && v>=0) d[k]=v; }); }
   return d;
 }
 function toggleEst(){
@@ -531,14 +539,35 @@ function toggleEst(){
   $('curCard').style.display = on ? 'none' : 'block';
   if (on) { SRC = null; estimer(); }
 }
+var estMeterTouched = false;
 function estimer(){
   var P = estProfils(), n = Math.min(5, Math.max(1, parseInt($('estPers').value,10)||2)), lg = $('estLog').value, ch = $('estChauff').value, ecs = $('estEcs').value;
-  var elec = P.elecBase[String(n)] || 3000, gaz = 0;
-  if (ecs==='elec') elec += P.ecsElecParPers * n;
-  if (ch==='elec') elec += P.chauffElec[lg] || 0;
+  var base = P.elecBase[String(n)] || 3000, gaz = 0, ecsE = 0, chE = 0;
+  if (ecs==='elec') ecsE = P.ecsElecParPers * n;
+  if (ch==='elec') chE = P.chauffElec[lg] || 0;
+  var excl = ecsE + chE, elec = base + excl;
   if (ch==='gaz') { gaz = (P.gazChauff[lg] || 0) + (ecs==='autre' ? P.gazEcsParPers * n : 0); }
-  $('compteur').value = 'simple'; toggleCompteur();
-  $('simpleKwh').value = Math.round(elec/100)*100;
+  // compteur proposé : exclusif nuit si chauffage ou boiler électrique (modifiable)
+  if (!estMeterTouched) $('estMeter').value = excl>0 ? 'excl' : 'simple';
+  var m = $('estMeter').value;
+  if (!$('estHc').dataset.init) { $('estHc').value = (P.hcPct>=0 && P.hcPct<=100) ? P.hcPct : 40; $('estHc').dataset.init = '1'; }
+  var hc = Math.min(100, Math.max(0, parseFloat($('estHc').value))); if (isNaN(hc)) hc = 40;
+  $('estHcBox').style.display = m==='simple' ? 'none' : 'block';
+  var r100 = function(x){ return Math.round(x/100)*100; };
+  if (m==='simple') {
+    $('compteur').value = 'simple'; toggleCompteur();
+    $('simpleKwh').value = r100(elec);
+    $('hasExclusifNuit').checked = false; toggleBox('hasExclusifNuit','exclusifNuitBox');
+  } else {
+    var part = (m==='excl' && excl>0) ? base : elec;
+    $('compteur').value = 'double'; toggleCompteur();
+    $('nuit').value = r100(part*hc/100); $('jour').value = r100(part) - r100(part*hc/100);
+    if (m==='excl' && excl>0) { $('hasExclusifNuit').checked = true; toggleBox('hasExclusifNuit','exclusifNuitBox'); $('nuitKwh').value = r100(excl); }
+    else { $('hasExclusifNuit').checked = false; toggleBox('hasExclusifNuit','exclusifNuitBox'); }
+  }
+  var h = $('estMeterHint');
+  if (m==='simple') { h.style.display = 'none'; }
+  else { h.style.display = 'block'; h.textContent = m==='excl' && excl>0 ? 'Chauffage / boiler électrique : leur consommation est placée sur le compteur exclusif nuit, le reste est réparti heures pleines / creuses (' + (100-hc) + '% / ' + hc + '%).' : 'Répartition estimée heures pleines / creuses : ' + (100-hc) + '% / ' + hc + '%. Ajuste les kWh ci-dessous si tu connais mieux le client.'; }
   if (gaz>0) { $('gazCheck').checked = true; toggleBox('gazCheck','gazBox'); $('gaz').value = Math.round(gaz/100)*100; }
   else { $('gazCheck').checked = false; toggleBox('gazCheck','gazBox'); }
 }

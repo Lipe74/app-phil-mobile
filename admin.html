@@ -245,7 +245,7 @@
   <div class="header">
     <div>
       <h1>🧰 Admin Phil-Mobile</h1>
-      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 16.4 - Gestion des leads</div>
+      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 16.5 - Leads enrichis et compteur jour/nuit</div>
     </div>
     <button onclick="adminLogout()">🚪 Déconnexion</button>
   </div>
@@ -2601,7 +2601,8 @@ const BN_PENDING = [
   { build: '16.1', title: "Consultants par niveaux + simulateur Eneco sans historique", description: "- Gestion Consultants : ton réseau est classé par niveau (N1 à N7) dans des sections repliables. Tu y vois tes consultants avec l'app et ceux importés par capture (hors app), fusionnés par ID Smart. Les niveaux 2 à 7 affichent leur sponsor et sont en lecture seule. Les fiches ajoutées à la main restent dans une section à part.\n- Les numéros de GSM s'affichent lisiblement (+32 497 13 32 02).\n- Simulateur Eneco : nouveau mode « Nouveau client / pas d'historique de consommation ». Tu indiques le foyer, le logement, le chauffage et l'eau chaude : l'app estime les kWh (modifiables). Les résultats et l'offre PDF signalent clairement une consommation estimée.\n- Admin : les valeurs d'estimation se règlent dans « ⚡ Tarifs Eneco »." },,
   { build: '16.2', title: "Import de facture Eneco + simulateurs toujours à jour", description: "- Simulateur Eneco : nouveau bouton « Importer une facture » (PDF ou photo, de n'importe quel fournisseur). L'app lit les kWh (simple ou heures pleines/creuses, exclusif nuit, injection solaire, gaz), le gestionnaire de réseau et la mensualité, et remplit la simulation. Facture annuelle = consommation réelle. Facture mensuelle = consommation extrapolée sur 12 mois, clairement signalée comme estimée dans les résultats et l'offre PDF. Les valeurs restent modifiables.\n- Les simulateurs s'ouvrent maintenant toujours dans leur dernière version : fini les anciennes copies gardées en mémoire dans le hub." },
   { build: '16.3', title: "Simulateur Eneco lié au CRM + acompte maximum", description: "- Simulateur Eneco : la carte Client est maintenant comme celle d'Orange (société, N° TVA, e-mail) avec « Importer un prospect / client » depuis le CRM. Le simulateur s'ouvre aussi directement depuis une fiche.\n- L'offre Eneco s'enregistre dans le CRM : sur la fiche trouvée (par téléphone ou e-mail, avec confirmation si le nom diffère) ou dans un nouveau prospect (source Énergie). Bouton « Enregistrer dans la fiche CRM » et enregistrement automatique à la génération du PDF.\n- Fiches Prospects et Gestion Clients : boutons « ➕ Offre Orange » et « ⚡ Offre Eneco », et les offres Eneco s'affichent dans la fiche avec leur statut.\n- Nouveau : acompte maximum souhaité (électricité et gaz). Chaque offre indique si son coût réel rentre dans le budget, sinon la régularisation estimée. Repris dans l'offre PDF et le résumé WhatsApp.\n- Client professionnel (TVA ou société) : mention « tarif pro à confirmer » dans l'offre.\n- Le simulateur Eneco a maintenant sa propre icône (éclair) et peut s'installer comme une application." },
-  { build: '16.4', title: "Améliorations et corrections", description: "- Améliorations du suivi des prospects et de la gestion de ton réseau.\n- Corrections et petites optimisations." }
+  { build: '16.4', title: "Améliorations et corrections", description: "- Améliorations du suivi des prospects et de la gestion de ton réseau.\n- Corrections et petites optimisations." },
+  { build: '16.5', title: "Améliorations et corrections", description: "- Améliorations du suivi des prospects et du simulateur Eneco.\n- Corrections et petites optimisations." }
 ];
 function bnNormBuild(b) { return String(b || '').replace(/^\s*build\s*/i, '').trim(); }
 // Notes du code pas encore publiées (comparaison avec les builds publiés dans Firestore), de la plus ancienne à la plus récente
@@ -7185,13 +7186,14 @@ function enecoTables(d) {
     h('Gaz — taxes et transport (c€/kWh)') +
     tbl(['Accise ≤ 12 000 kWh', 'Accise > 12 000 kWh', 'Transport', 'Raccordement'], [[enecoFmt(d.gaz.taxes.acciseLow, 4), enecoFmt(d.gaz.taxes.acciseHigh, 4), enecoFmt(d.gaz.taxes.transport, 3), enecoFmt(d.gaz.taxes.racc, 4)]]);
 }
-const ENECO_PROFILS_DEF = {elecBase:{"1":1800,"2":2800,"3":3500,"4":4200,"5":4900}, ecsElecParPers:600, chauffElec:{app:5000,mit:9000,ferme:13000}, gazChauff:{app:7000,mit:13000,ferme:19000}, gazEcsParPers:500};
+const ENECO_PROFILS_DEF = {elecBase:{"1":1800,"2":2800,"3":3500,"4":4200,"5":4900}, ecsElecParPers:600, chauffElec:{app:5000,mit:9000,ferme:13000}, gazChauff:{app:7000,mit:13000,ferme:19000}, gazEcsParPers:500, hcPct:40};
 const ENECO_PROFILS_FIELDS = [
   ['elecBase.1','Électricité de base · 1 personne'],['elecBase.2','Électricité de base · 2 personnes'],['elecBase.3','Électricité de base · 3 personnes'],['elecBase.4','Électricité de base · 4 personnes'],['elecBase.5','Électricité de base · 5 personnes et +'],
   ['ecsElecParPers','Boiler électrique · par personne'],
   ['chauffElec.app','Chauffage électrique · appartement'],['chauffElec.mit','Chauffage électrique · maison mitoyenne'],['chauffElec.ferme','Chauffage électrique · maison 4 façades'],
   ['gazChauff.app','Chauffage gaz · appartement'],['gazChauff.mit','Chauffage gaz · maison mitoyenne'],['gazChauff.ferme','Chauffage gaz · maison 4 façades'],
-  ['gazEcsParPers','Eau chaude au gaz · par personne']
+  ['gazEcsParPers','Eau chaude au gaz · par personne'],
+  ['hcPct','Compteur bi-horaire · part des heures creuses (%)']
 ];
 const enecoPGet = (o, path) => path.split('.').reduce((a, k) => (a === undefined || a === null) ? undefined : a[k], o);
 window.loadEnecoProfils = async function () {
@@ -7200,14 +7202,14 @@ window.loadEnecoProfils = async function () {
   try { const s = await getDoc(doc(db, 'settings', 'enecoProfils')); if (s.exists()) cur = s.data(); } catch (e) {}
   box.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;">' + ENECO_PROFILS_FIELDS.map(f => {
     const v = enecoPGet(cur, f[0]); const dv = enecoPGet(ENECO_PROFILS_DEF, f[0]);
-    return '<div><label style="font-size:11px;">' + f[1] + '</label><input type="number" min="0" step="100" data-pk="' + f[0] + '" value="' + (v === undefined ? dv : v) + '"></div>';
+    return '<div><label style="font-size:11px;">' + f[1] + '</label><input type="number" min="0"' + (f[0] === 'hcPct' ? ' max="100" step="5"' : ' step="100"') + ' data-pk="' + f[0] + '" value="' + (v === undefined ? dv : v) + '"></div>';
   }).join('') + '</div><div style="margin-top:10px;display:flex;gap:8px;"><button class="btn btn-primary" onclick="enecoProfilsSave()">✅ Enregistrer</button><button class="btn btn-secondary" onclick="enecoProfilsReset()">↩️ Valeurs d\'origine</button></div>';
 };
 window.enecoProfilsSave = async function () {
   const out = JSON.parse(JSON.stringify(ENECO_PROFILS_DEF));
   let bad = false;
   document.querySelectorAll('#eneco-profils input[data-pk]').forEach(i => {
-    const v = Number(i.value); if (!(v >= 0) || i.value === '') { bad = true; return; }
+    const v = Number(i.value); if (!(v >= 0) || i.value === '' || (i.dataset.pk === 'hcPct' && v > 100)) { bad = true; return; }
     const ks = i.dataset.pk.split('.'); if (ks.length === 2) out[ks[0]][ks[1]] = v; else out[ks[0]] = v;
   });
   if (bad) { alert('Chaque valeur doit être un nombre positif.'); return; }
