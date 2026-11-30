@@ -11239,6 +11239,19 @@ function pmOffresHtml(item, coll, docId) {
   if (!list.length) return '';
   var fm = function (v) { return (Math.round(v * 100) / 100).toFixed(2).replace('.', ',') + ' €'; };
   var rows = list.slice().reverse().map(function (o) {
+    if (o.type === 'eneco' && o.eneco) {
+      var en = o.eneco, eb = (en.offres || []).filter(function (x) { return x.name === en.best; })[0] || (en.offres || [])[0];
+      var edt = o.date ? new Date(o.date).toLocaleDateString('fr-BE') : '';
+      var ecol = o.statut === 'Acceptée' ? 'background:#dcfce7;color:#166534;' : (o.statut === 'Refusée' ? 'background:#f1f1f1;color:#757575;' : 'background:#e8f7e0;color:#456b00;');
+      return '<div style="font-size:12px;color:#444;margin:3px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">⚡ <b>' + pcEsc(edt) + '</b> · Eneco' + (en.label ? ' ' + pcEsc(en.label) : '')
+        + (eb ? ' · dès ' + fm(eb.mois) + '/mois (' + pcEsc(eb.name) + ')' : '')
+        + (en.est ? ' <span style="background:#fff7ed;color:#c2410c;border-radius:6px;padding:0 6px;font-size:10px;font-weight:700;">estimée</span>' : '')
+        + (en.pro ? ' <span style="background:#eef2ff;color:#062B68;border-radius:6px;padding:0 6px;font-size:10px;font-weight:700;">pro</span>' : '')
+        + ' <select onchange="pmOffreStatut(\'' + coll + '\',\'' + docId + '\',\'' + pcEsc(o.id) + '\',this.value)" style="width:auto;padding:1px 5px;font-size:11px;border:1px solid #ddd;border-radius:6px;' + ecol + '">'
+        + PM_OFFRE_STATUTS.map(function (st) { return '<option value="' + st + '"' + (o.statut === st ? ' selected' : '') + '>' + st + '</option>'; }).join('')
+        + '</select><button type="button" title="Supprimer l\'offre" onclick="pmOffreDelete(\'' + coll + '\',\'' + docId + '\',\'' + pcEsc(o.id) + '\')" style="border:1px solid #ddd;background:#fff;border-radius:6px;padding:1px 7px;font-size:11px;cursor:pointer;">🗑️</button></div>'
+        + '<div style="font-size:11px;color:#6b7280;margin:0 0 4px 18px;">' + pcEsc(en.kwh || '') + (en.maxElec || en.maxGaz ? ' · acompte max : ' + (en.maxElec ? 'élec ' + en.maxElec + ' €' : '') + (en.maxElec && en.maxGaz ? ' / ' : '') + (en.maxGaz ? 'gaz ' + en.maxGaz + ' €' : '') : '') + '</div>';
+    }
     var sims = Array.isArray(o.sims) ? o.sims : [];
     var r = o.mode === 'HTVA' ? 1 / 1.21 : 1;
     var siteKeys = []; sims.forEach(function (x) { var k = x.site || 0; if (siteKeys.indexOf(k) < 0) siteKeys.push(k); });
@@ -11369,8 +11382,12 @@ window.pmNewComparatif = function (coll, docId) {
 window.pmNewOffer = function (coll, docId) {
   openSimulator('https://app.phil-mobile.be/wp_orange.html?fiche=' + encodeURIComponent(coll + '|' + docId), document.getElementById('menu-sim-orange'));
 };
+window.pmNewOfferEneco = function (coll, docId) {
+  openSimulator('https://app.phil-mobile.be/wp_eneco.html?fiche=' + encodeURIComponent(coll + '|' + docId), document.getElementById('menu-sim-eneco'));
+};
 function pmNewOfferBtn(coll, docId) {
-  return '<button type="button" onclick="pmNewOffer(\'' + coll + '\',\'' + docId + '\')" style="padding:4px 9px;border:1px solid #062B68;border-radius:6px;background:#eef2ff;color:#062B68;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">➕ Ajouter une offre</button>'
+  return '<button type="button" onclick="pmNewOffer(\'' + coll + '\',\'' + docId + '\')" style="padding:4px 9px;border:1px solid #062B68;border-radius:6px;background:#eef2ff;color:#062B68;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">➕ Offre Orange</button>'
+    + '<button type="button" onclick="pmNewOfferEneco(\'' + coll + '\',\'' + docId + '\')" title="Simulateur Eneco : l\'offre sera rangée dans cette fiche" style="padding:4px 9px;border:1px solid #456b00;border-radius:6px;background:#f1f8e4;color:#456b00;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">⚡ Offre Eneco</button>'
     + (coll === 'prospectsClients' ? '<button type="button" onclick="pclFactAddFromCard(\'' + docId + '\')" title="Joindre une facture d\'opérateur (PDF) : lue automatiquement" style="padding:4px 9px;border:1px solid #1d4ed8;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">🧾 Ajouter une facture opérateur</button><button type="button" onclick="pmNewComparatif(\'' + coll + '\',\'' + docId + '\')" title="Comparer avec la facture actuelle du prospect" style="padding:4px 9px;border:1px solid #062B68;border-radius:6px;background:#fff;color:#062B68;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">📊 Comparer</button>' : '');
 }
 window.pmOffreStatut = async function (coll, docId, offreId, statut) {

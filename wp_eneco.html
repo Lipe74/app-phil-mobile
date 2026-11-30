@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Simulateur Eneco — Phil-Mobile</title>
+<link rel="icon" type="image/png" sizes="192x192" href="images/icon-eneco-192.png">
+<link rel="apple-touch-icon" href="images/icon-eneco-192.png">
+<link rel="manifest" href="manifest-eneco.json">
+<meta name="theme-color" content="#0b2a5b">
 <script src="version.js"></script>
 <script>
 // Vérifie en arrière-plan (sans bloquer l'affichage) si une version plus récente est en ligne,
@@ -110,10 +114,18 @@ table.det tr.tot td { font-weight:800; color:var(--navy); background:#f1f5fb; bo
 
 <div class="card">
   <div class="section-title">👤 Client</div>
-  <div class="row-2" style="margin-bottom:0;">
+  <div id="fiche-banner" class="hint" style="display:none;background:#eef6ff;border:1px solid #bcd9ff;border-radius:10px;padding:8px 10px;color:#0b2a5b;margin:0 0 10px;"></div>
+  <button class="actbtn" id="btn-import-crm" style="background:var(--navy);margin-bottom:10px;" onclick="importCrm()">📥 Importer un prospect / client</button>
+  <div class="row-2">
     <div><label>Nom du client</label><input type="text" id="client-name" placeholder="ex: Jean Dupont"></div>
     <div><label>Téléphone</label><input type="text" id="client-phone" placeholder="ex: 0475 24 02 05"></div>
   </div>
+  <div class="row-2">
+    <div><label>Société <span style="font-weight:400;color:var(--mut);">(si société)</span></label><input type="text" id="client-company" placeholder="ex: Garage Dupont SRL"></div>
+    <div><label>N° TVA <span style="font-weight:400;color:var(--mut);">(si indépendant / société)</span></label><input type="text" id="client-tva" placeholder="ex: BE0123.456.789"></div>
+  </div>
+  <div class="row" style="margin-bottom:0;"><label>E-mail</label><input type="email" id="client-email" placeholder="ex: jean@mail.be"></div>
+  <div class="hint" id="pro-hint" style="display:none;">Client professionnel : les prix affichés restent ceux des cartes particuliers (TVA 6 %). L'offre le mentionne : tarif professionnel à confirmer auprès d'Eneco.</div>
 </div>
 
 <div class="card">
@@ -186,6 +198,15 @@ table.det tr.tot td { font-weight:800; color:var(--navy); background:#f1f5fb; bo
   <div id="gazBox" style="display:none;"><div class="row"><label>Gaz (kWh/an)</label><input type="number" id="gaz" value="12000" min="0"></div></div>
 </div>
 
+<div class="card">
+  <div class="section-title">💶 Acompte maximum souhaité <span style="font-size:10px;font-weight:600;color:var(--mut);text-transform:none;">(facultatif)</span></div>
+  <div class="row-2" style="margin-bottom:0;">
+    <div><label>Électricité (€/mois)</label><input type="number" id="maxElec" min="0" placeholder="ex: 150"></div>
+    <div><label>Gaz (€/mois)</label><input type="number" id="maxGaz" min="0" placeholder="ex: 70"></div>
+  </div>
+  <div class="hint">À remplir seulement si le client fixe un plafond. Chaque offre indique si son coût réel rentre dans ce budget, sinon la régularisation estimée en fin d'année. C'est le fournisseur qui fixe l'acompte : à demander à Eneco.</div>
+</div>
+
 <button class="btn-calc" onclick="comparer()">🔍 Comparer les offres</button>
 
 <div id="results" style="display:none;">
@@ -199,6 +220,7 @@ table.det tr.tot td { font-weight:800; color:var(--navy); background:#f1f5fb; bo
   </div>
   <button class="actbtn" style="background:#25D366;" onclick="shareWhatsApp()">📲 Envoyer sur WhatsApp</button>
   <button class="actbtn" style="background:var(--blue);" onclick="copyResume()">📋 Copier le résumé</button>
+  <button class="actbtn" style="background:#6b7a90;" onclick="saveOfferBtn()">💾 Enregistrer dans la fiche CRM</button>
   <button class="actbtn" style="background:var(--navy);border-bottom:4px solid var(--green);margin-bottom:16px;" onclick="generateClientOffer()">📄 Générer l'offre client</button>
 </div>
 
@@ -269,6 +291,189 @@ function calcFormule(fid, inp){
   r.mois = r.total/12;
   return r;
 }
+
+
+// ===== Liaison CRM (Build 16.3) : mêmes règles que le simulateur Orange =====
+var FICHE = null;   // fiche d'origine {coll,id,nom} : prospect ou client du CRM
+function isPro(){ return !!($('client-tva').value.trim() || $('client-company').value.trim()); }
+function clientCompany(){ return $('client-company').value.trim(); }
+function clientTva(){ return $('client-tva').value.trim(); }
+function toast(m){ var t = document.createElement('div'); t.textContent = m; t.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0b2a5b;color:#fff;padding:10px 16px;border-radius:12px;font:600 13px Arial,sans-serif;z-index:100000;max-width:90%;text-align:center;'; document.body.appendChild(t); setTimeout(function(){ if (t.parentNode) t.parentNode.removeChild(t); }, 4500); }
+function normName(raw){ return String(raw==null?'':raw).trim().replace(/\s+/g,' ').toLowerCase().replace(/(^|[\s\-'’])([a-zà-öø-ÿ])/g, function(m,sep,ch){ return sep+ch.toUpperCase(); }); }
+function normTel(raw){
+  var s0 = String(raw==null?'':raw).trim(); if (!s0) return '';
+  var d = s0.replace(/\D/g,''); if (!d) return s0;
+  var intl;
+  if (s0.charAt(0)==='+') intl = d; else if (d.indexOf('00')===0) intl = d.slice(2); else if (d.charAt(0)==='0') intl = '32'+d.slice(1);
+  else if (/^4\d{8}$/.test(d)) intl = '32'+d; else if (/^32\d{8,9}$/.test(d)) intl = d; else return s0;
+  intl = intl.replace(/^320/,'32');
+  if (intl.indexOf('32')===0){ var n = intl.slice(2); if (!(n.length===9 && n.charAt(0)==='4') && n.length!==8) return s0; }
+  else if (intl.length<8 || intl.length>15) return s0;
+  return '+'+intl;
+}
+function nameTokens(x){ return String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); }
+function sameName(a,b){ var x = nameTokens(a), y = nameTokens(b); if (!x.length||!y.length) return false; var sh = x.length<=y.length?x:y, lo = x.length<=y.length?y:x; return sh.every(function(t){ return lo.indexOf(t)>=0; }); }
+function ficheName(d){ return d.nom && d.prenom ? (d.prenom+' '+d.nom).trim() : (d.nom || ((d.prenom||'')+' '+(d.nomFamille||'')).trim() || ''); }
+function setVal(id, v){ var el = $(id); if (el && v) { el.value = v; el.dispatchEvent(new Event('input',{bubbles:true})); } }
+$('client-tva').addEventListener('input', function(){ $('pro-hint').style.display = isPro() ? 'block' : 'none'; });
+$('client-company').addEventListener('input', function(){ $('pro-hint').style.display = isPro() ? 'block' : 'none'; });
+function showFicheBanner(){
+  var b = $('fiche-banner');
+  if (!FICHE){ b.style.display = 'none'; b.innerHTML = ''; return; }
+  b.style.display = 'block';
+  b.innerHTML = '📌 Offre pour la fiche <b>'+esc(FICHE.nom)+'</b> ('+(FICHE.coll==='clients'?'client':'prospect')+'). Elle sera ajoutée directement à cette fiche. <a href="javascript:void(0)" onclick="unlinkFiche()" style="color:#c2410c;text-decoration:underline;">Délier</a>';
+}
+function unlinkFiche(){ FICHE = null; showFicheBanner(); }
+function applyFiche(coll, id, d){
+  var nom = ficheName(d);
+  FICHE = { coll: coll, id: id, nom: nom };
+  var fields = [['client-name',nom,'nom'],['client-company',d.societe,'société'],['client-phone',d.tel,'téléphone'],['client-email',d.email,'e-mail'],['client-tva',d.tva,'TVA']];
+  var conflicts = fields.filter(function(f){ var cur = $(f[0]).value.trim(); return f[1] && cur && cur.toLowerCase()!==String(f[1]).toLowerCase(); });
+  var overwrite = conflicts.length ? confirm('Des champs client sont déjà remplis ('+conflicts.map(function(f){return f[2];}).join(', ')+').\n\nOK = les remplacer par ceux de « '+nom+' ».\nAnnuler = ne compléter que les champs vides.') : false;
+  fields.forEach(function(f){ if (f[1] && (!$(f[0]).value.trim() || overwrite)) setVal(f[0], f[1]); });
+  showFicheBanner();
+}
+window.enecoInitFiche = async function(){
+  var q = (new URLSearchParams(location.search).get('fiche')||'').split('|');
+  if (FICHE || q.length!==2 || (q[0]!=='clients' && q[0]!=='prospectsClients') || !q[1]) return;
+  try {
+    var snap = await window.getDoc(window.doc(window.db, q[0], q[1]));
+    if (!snap.exists()){ toast('Fiche introuvable.'); return; }
+    applyFiche(q[0], q[1], snap.data());
+  } catch(e){ console.log('Fiche illisible :', e.message); }
+};
+async function importCrm(){
+  var cid = window.consultantInfo && window.consultantInfo.id;
+  if (!cid || !window.getDocs){ alert('Connexion en cours, réessaie dans un instant.'); return; }
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:460px;width:100%;max-height:85vh;display:flex;flex-direction:column;padding:16px;font-family:Arial,sans-serif;">'
+    + '<div style="font-weight:800;font-size:17px;margin-bottom:8px;">📥 Importer un prospect ou un client</div>'
+    + '<input id="imp-q" type="search" placeholder="Rechercher (nom, téléphone, e-mail)" style="width:100%;box-sizing:border-box;padding:11px;border:1px solid #ddd;border-radius:10px;font-size:16px;margin-bottom:8px;">'
+    + '<div id="imp-list" style="overflow-y:auto;flex:1;min-height:80px;font-size:14px;color:#666;">Chargement…</div>'
+    + '<button type="button" id="imp-close" style="margin-top:10px;padding:10px;border-radius:10px;border:1px solid #ddd;background:#fff;font-weight:700;cursor:pointer;color:#777;">Annuler</button></div>';
+  document.body.appendChild(ov);
+  var close = function(){ if (ov.parentNode) ov.parentNode.removeChild(ov); };
+  ov.querySelector('#imp-close').onclick = close;
+  var list = [], box = ov.querySelector('#imp-list'), inp = ov.querySelector('#imp-q');
+  var render = function(){
+    var t = nameTokens(inp.value).join(' '), digits = inp.value.replace(/\D/g,''), raw = inp.value.trim().toLowerCase();
+    var shown = list.filter(function(x){
+      if (!raw) return true;
+      var hay = nameTokens(ficheName(x.d)+' '+(x.d.societe||'')+' '+(x.d.email||'')).join(' ');
+      return (t && hay.indexOf(t)>=0) || (digits.length>=3 && String(x.d.tel||'').replace(/\D/g,'').indexOf(digits)>=0) || (raw.indexOf('@')>=0 && String(x.d.email||'').toLowerCase().indexOf(raw)>=0);
+    }).slice(0,60);
+    if (!shown.length){ box.innerHTML = '<div style="padding:10px 2px;">Aucun résultat.</div>'; return; }
+    box.innerHTML = '';
+    shown.forEach(function(x){
+      var b = document.createElement('button'); b.type = 'button';
+      b.style.cssText = 'display:block;width:100%;text-align:left;padding:9px 10px;margin-bottom:6px;border:1px solid #eee;border-radius:10px;background:#fff;cursor:pointer;font-family:inherit;';
+      b.innerHTML = '<div style="font-weight:700;color:#222;">'+esc(ficheName(x.d)||'Sans nom')+' <span style="font-size:10px;font-weight:700;color:'+(x.coll==='clients'?'#166534':'#0b2a5b')+';">'+(x.coll==='clients'?'CLIENT':'PROSPECT')+'</span></div><div style="font-size:12px;color:#666;">'+esc([x.d.societe,x.d.tel,x.d.email].filter(Boolean).join(' · '))+'</div>';
+      b.onclick = function(){ close(); applyFiche(x.coll, x.id, x.d); };
+      box.appendChild(b);
+    });
+  };
+  inp.addEventListener('input', render);
+  try {
+    var colls = ['clients','prospectsClients'];
+    for (var k=0;k<colls.length;k++){
+      var snap = await window.getDocs(window.query(window.collection(window.db, colls[k]), window.where('consultantId','==',cid)));
+      snap.forEach(function(d){ var v = d.data(); if (v.archive!==true && v.etat!=='desactive') list.push({ coll: colls[k], id: d.id, d: v }); });
+    }
+    list.sort(function(a,b){ return ficheName(a.d).localeCompare(ficheName(b.d),'fr'); });
+    render(); inp.focus();
+  } catch(e){ console.error(e); box.textContent = 'Lecture impossible : '+(e.message||e); }
+}
+async function findFiche(cid, c){
+  var t = String(c.tel||'').replace(/\D/g,'').slice(-8), em = String(c.email||'').trim().toLowerCase();
+  var colls = ['clients','prospectsClients'];   // un client existant est prioritaire sur un prospect
+  for (var k=0;k<colls.length;k++){
+    var snap = await window.getDocs(window.query(window.collection(window.db, colls[k]), window.where('consultantId','==',cid)));
+    var hit = null;
+    snap.forEach(function(d){
+      if (hit) return;
+      var x = d.data(), tel8 = String(x.tel||'').replace(/\D/g,'').slice(-8), mail = String(x.email||'').trim().toLowerCase();
+      if ((t.length>=8 && tel8===t) || (em && mail===em)) hit = { coll: colls[k], id: d.id, nom: ficheName(x) };
+    });
+    if (hit) return hit;
+  }
+  return null;
+}
+function askFiche(f, nomSaisi){
+  return new Promise(function(res){
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    var kind = f.coll==='clients' ? 'client' : 'prospect';
+    var bs = 'display:block;width:100%;padding:12px;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;margin-top:8px;border:1px solid #ddd;background:#fff;';
+    ov.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:420px;width:100%;padding:18px;font-family:Arial,sans-serif;">'
+      + '<div style="font-weight:800;font-size:17px;margin-bottom:8px;">Une fiche existe déjà</div>'
+      + '<div style="font-size:14px;color:#444;line-height:1.5;">Ce numéro ou cet e-mail correspond à la fiche <b>'+esc(f.nom||'sans nom')+'</b> ('+kind+'), mais tu as saisi <b>'+esc(nomSaisi)+'</b>.</div>'
+      + '<button type="button" id="ask-add" style="'+bs+'background:#0b2a5b;color:#fff;border-color:#0b2a5b;">Ajouter à la fiche de '+esc(f.nom||'ce '+kind)+'</button>'
+      + '<button type="button" id="ask-new" style="'+bs+'">Créer un nouveau prospect</button>'
+      + '<button type="button" id="ask-cancel" style="'+bs+'color:#777;">Annuler</button></div>';
+    document.body.appendChild(ov);
+    var done = function(v){ document.body.removeChild(ov); res(v); };
+    ov.querySelector('#ask-add').onclick = function(){ done('add'); };
+    ov.querySelector('#ask-new').onclick = function(){ done('new'); };
+    ov.querySelector('#ask-cancel').onclick = function(){ done('cancel'); };
+  });
+}
+function buildOffer(){
+  var L = LAST, ci = window.consultantInfo || {}, now = new Date(), inp = L.inp;
+  var kwh = (inp.compteur==='simple' ? inp.simple+' kWh (simple)' : inp.jour+' kWh HP + '+inp.nuit+' kWh HC') + (inp.excl>0 ? ' + '+inp.excl+' kWh exclusif nuit' : '') + (inp.gaz>0 ? ' · gaz '+inp.gaz+' kWh' : '') + (inp.inject>0 ? ' · injection '+inp.inject+' kWh' : '');
+  return {
+    id: 'o'+now.getTime(), ref: 'PM-'+now.getTime(), date: now.toISOString(), type: 'eneco',
+    nom: 'Offre Eneco du '+now.toLocaleDateString('fr-BE'), statut: 'Envoyée',
+    client: { nom: normName($('client-name').value), tel: normTel($('client-phone').value), societe: clientCompany(), email: $('client-email').value.trim(), tva: clientTva(), actuel: L.cur>0 ? L.cur : null },
+    consultant: { id: ci.id||'', name: ci.name||'Phil-Mobile', phone: ci.phone||'', email: ci.email||'' },
+    eneco: {
+      label: L.label, kwh: kwh, est: inp.est ? inp.estTxt : '', pro: isPro(),
+      maxElec: num('maxElec')||null, maxGaz: inp.gaz>0 ? (num('maxGaz')||null) : null,
+      best: L.best.name, gaz: inp.gaz>0,
+      offres: L.res.map(function(r){ return { name: r.name, mois: Math.round(r.mois*100)/100, total: Math.round(r.total*100)/100, mElec: Math.round(r.mElec*100)/100, mGaz: Math.round(r.mGaz*100)/100, ok: r.verdict && r.verdict.any ? r.verdict.ok : null }; })
+    },
+    sims: []
+  };
+}
+var SAVING = false;
+async function saveOfferToCrm(manual){
+  if (!LAST) { toast('Fais d\'abord une comparaison.'); return; }
+  if (LAST.savedId){ if (manual) toast('Cette offre est déjà enregistrée dans la fiche.'); return; }
+  var cid = window.consultantInfo && window.consultantInfo.id;
+  if (!cid){ if (manual) toast('Consultant non identifié : ouvre le simulateur depuis le hub.'); return; }
+  if (!window.addDoc || !window.updateDoc || !window.arrayUnion) throw new Error('connexion Firebase pas prête');
+  var nom = $('client-name').value.trim(), tel = $('client-phone').value.trim();
+  if (!nom || !tel){ if (manual) alert('Indique au moins le nom et le téléphone du client pour l\'enregistrer dans le CRM.'); return; }
+  if (SAVING) return; SAVING = true;
+  try {
+    var offer = buildOffer();
+    var fiche = FICHE ? { coll: FICHE.coll, id: FICHE.id, nom: FICHE.nom } : await findFiche(cid, offer.client);
+    if (fiche && !FICHE && !sameName(fiche.nom, offer.client.nom)){
+      var choix = await askFiche(fiche, offer.client.nom);
+      if (choix==='cancel') return;
+      if (choix==='new') fiche = null;
+    }
+    if (fiche){
+      var upd = { offres: window.arrayUnion(offer) };
+      if (fiche.coll==='prospectsClients') upd.dateMaj = new Date().toISOString();
+      await window.updateDoc(window.doc(window.db, fiche.coll, fiche.id), upd);
+      toast('✅ Offre ajoutée à la fiche de '+(fiche.nom||offer.client.nom));
+    } else {
+      var now = new Date().toISOString(), parts = offer.client.nom.split(' '), prenom = parts.shift()||'', nomF = parts.join(' ');
+      var data = {
+        consultantId: cid, nom: offer.client.nom, prenom: prenom, nomFamille: nomF, tel: offer.client.tel, email: offer.client.email||'',
+        type: (offer.client.societe||offer.client.tva) ? 'Société' : 'Particulier', societe: offer.client.societe||'', tva: offer.client.tva||'',
+        ville: '', adresse: '', smartphone: false, smartphoneOk: false, opMobile: '', numMobile: '', opInternet: '', numInternet: '', easySwitch: '', dateFinContrat: '',
+        sources: ['Énergie'], source: 'Énergie', provenance: '', titulaire: '', referencePrenom: '', referenceNom: '', referenceTel: '',
+        commentaire: 'Fiche créée depuis une offre du simulateur Eneco.', statut: 'Contacté', archive: false, dateArchive: null, dateCreation: now, dateMaj: now, offres: [offer]
+      };
+      await window.addDoc(window.collection(window.db, 'prospectsClients'), data);
+      toast('✅ Nouveau prospect créé : '+offer.client.nom);
+    }
+    LAST.savedId = offer.id;
+  } finally { SAVING = false; }
+}
+function saveOfferBtn(){ saveOfferToCrm(true).catch(function(e){ console.error(e); toast('⚠️ Enregistrement impossible : '+(e.message||e)); }); }
 
 // ----- Import d'une facture (Build 16.2) -----
 var SRC = null;   // {mois:N} quand la consommation vient d'une facture de moins de 12 mois
@@ -351,11 +556,29 @@ function readInputs(){
   return o;
 }
 
+// Acompte maximum : le coût réel mensuel de l'offre est comparé au plafond du client (électricité et gaz séparément)
+function acompteVerdict(r, inp, mxE, mxG){
+  var out = [], ok = true;
+  var chk = function(label, m, mx){
+    if (!(mx>0)) return;
+    if (m <= mx + 0.005) out.push('✅ '+label+' : '+eur(m)+'/mois, dans le budget de '+eur0(mx));
+    else { ok = false; out.push('⚠️ '+label+' : '+eur(m)+'/mois, dépasse de '+eur(m-mx)+'/mois. Avec un acompte plafonné à '+eur0(mx)+', régularisation estimée ≈ '+eur0((m-mx)*12)+' à payer en fin d\'année'); }
+  };
+  chk('Électricité', r.mElec, mxE);
+  if (inp.gaz>0) chk('Gaz', r.mGaz, mxG);
+  return { lines: out, ok: ok, any: out.length>0 };
+}
 function comparer(){
   var inp = readInputs();
   var kwhTot = (inp.compteur==='simple'?inp.simple:inp.jour+inp.nuit) + inp.excl;
   if (kwhTot<=0 && inp.gaz<=0){ alert('Indique une consommation (électricité ou gaz).'); return; }
   var res = ['flex','flexone','fixone'].map(function(f){ return calcFormule(f, inp); });
+  var mxE = num('maxElec'), mxG = num('maxGaz');
+  res.forEach(function(r){
+    r.gazAn = r.gEnergie + r.gFixe + r.gReseau + r.gTaxes;
+    r.mGaz = r.gazAn/12; r.mElec = (r.total - r.gazAn)/12;
+    r.verdict = acompteVerdict(r, inp, mxE, mxG);
+  });
   var cur = $('estMode').checked ? 0 : (num('mensElec') + (inp.gaz>0 ? num('mensGaz') : 0));
   var best = res.reduce(function(a,b){ return b.total<a.total?b:a; });
   LAST = { inp:inp, res:res, cur:cur, best:best, label:T.label||T.month||'' };
@@ -366,7 +589,9 @@ function comparer(){
     var eco = d===null ? '' : '<div class="eco '+(d>=0?'pos':'neg')+'">'+(d>=0?'Économie ':'Plus cher ')+eur0(Math.abs(d))+' /an</div>';
     return '<div class="offer'+(r===best?' best':'')+'">'+(r===best?'<div class="tag">🏆 La moins chère</div>':'')
       + '<div class="nm">'+esc(r.name)+'</div><div class="amt">'+eur(r.mois)+'</div><div class="per">par mois</div>'
-      + '<div class="yr">'+eur0(r.total)+' /an</div>'+eco+'</div>';
+      + '<div class="yr">'+eur0(r.total)+' /an</div>'+eco
+      + (r.verdict && r.verdict.any ? '<div style="font-size:11px;line-height:1.35;margin-top:6px;text-align:left;color:'+(r.verdict.ok?'#456b00':'#b42318')+';">'+r.verdict.lines.map(esc).join('<br>')+'</div>' : '')
+      + '</div>';
   }).join('');
 
   var rows = [
@@ -384,9 +609,13 @@ function comparer(){
   rows.forEach(function(x){ h += '<tr><td>'+x[0]+'</td>'+res.map(function(r){return '<td>'+eur(x[1](r))+'</td>';}).join('')+'</tr>'; });
   if (inp.inject>0) h += '<tr class="sub"><td>☀️ Rachat de l\'injection</td>'+res.map(function(r){return '<td>− '+eur(r.inj)+'</td>';}).join('')+'</tr>';
   h += '<tr class="tot"><td>Total par an</td>'+res.map(function(r){return '<td>'+eur(r.total)+'</td>';}).join('')+'</tr>';
-  h += '<tr class="tot"><td>Total par mois</td>'+res.map(function(r){return '<td>'+eur(r.mois)+'</td>';}).join('')+'</tr></table>';
+  h += '<tr class="tot"><td>Total par mois</td>'+res.map(function(r){return '<td>'+eur(r.mois)+'</td>';}).join('')+'</tr>';
+  h += '<tr class="sub"><td>dont électricité /mois</td>'+res.map(function(r){return '<td>'+eur(r.mElec)+'</td>';}).join('')+'</tr>';
+  if (inp.gaz>0) h += '<tr class="sub"><td>dont gaz /mois</td>'+res.map(function(r){return '<td>'+eur(r.mGaz)+'</td>';}).join('')+'</tr>';
+  h += '</table>';
   $('res-detail').innerHTML = h;
   $('res-note').innerHTML = 'Prix des cartes tarifaires Eneco de '+esc(LAST.label)+' (Wallonie, TVA comprise), frais de réseau du gestionnaire choisi, accises et redevances incluses. Simulation indicative, non contractuelle : les prix changent chaque mois. Offre Dynamique (compteur numérique, indexée sur le Belpex) non simulée.';
+  if (isPro()) $('res-note').innerHTML += '<br><b>Client professionnel :</b> prix des cartes particuliers (TVA 6 %) : tarif professionnel à confirmer auprès d\'Eneco.';
   $('results').style.display = 'block';
   $('results').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -395,9 +624,12 @@ function buildEnecoResume(){
   var client = $('client-name').value || '', phone = $('client-phone').value || '';
   var ci = window.consultantInfo || { name:'Phil-Mobile', phone:'0475 24 02 05', email:'infos@phil-mobile.be' };
   if (!LAST) return '';
-  var L = '================================\nCOMPARATIF ÉNERGIE ENECO — '+LAST.label+'\n================================\n\nClient : '+client+'\nTéléphone : '+phone+'\n\n';
+  var L = '================================\nCOMPARATIF ÉNERGIE ENECO — '+LAST.label+'\n================================\n\nClient : '+client+(clientCompany()?' ('+clientCompany()+')':'')+(clientTva()?'\nTVA : '+clientTva():'')+'\nTéléphone : '+phone+'\n\n';
+  if (LAST.inp.est) L += '⚠️ Consommation estimée ('+LAST.inp.estTxt+')\n';
   if (LAST.cur>0) L += '⚡ Facturation actuelle : '+eur(LAST.cur)+'/mois\n';
   LAST.res.forEach(function(r){ L += (r===LAST.best?'🏆 ':'• ')+'Eneco '+r.name+' : '+eur(r.mois)+'/mois ('+eur0(r.total)+'/an)\n'; });
+  var vl = []; LAST.res.forEach(function(r){ if (r.verdict && r.verdict.any) vl.push('Eneco '+r.name+' :\n  '+r.verdict.lines.join('\n  ')); });
+  if (vl.length) L += '\nAcompte maximum souhaité :\n'+vl.join('\n')+'\n';
   L += '\nOffre la moins chère : Eneco '+LAST.best.name+'\n\n'+ci.name+'\n'+ci.phone+'\n'+ci.email;
   return L;
 }
@@ -426,6 +658,10 @@ function generateClientOffer(){
   if (LAST.cur>0) detail += '<tr class="eco"><td>Économie par an vs facturation actuelle ('+eur(LAST.cur)+'/mois)</td>'+res.map(function(r){var d=LAST.cur*12-r.total;return '<td class="r" style="color:'+(d>=0?'#456b00':'#b42318')+'">'+(d>=0?'+ ':'− ')+eur(Math.abs(d))+'</td>';}).join('')+'</tr>';
   var kwhTxt = (inp.compteur==='simple' ? inp.simple+' kWh (simple)' : inp.jour+' kWh HP + '+inp.nuit+' kWh HC') + (inp.excl>0 ? ' + '+inp.excl+' kWh exclusif nuit' : '') + (inp.gaz>0 ? ' · gaz '+inp.gaz+' kWh' : '') + (inp.inject>0 ? ' · injection '+inp.inject+' kWh' : '');
 
+  var acompteHtml = '';
+  var vlines = []; res.forEach(function(r){ if (r.verdict && r.verdict.any) vlines.push('<b>Eneco '+esc(r.name)+'</b><br>'+r.verdict.lines.map(esc).join('<br>')); });
+  if (vlines.length) acompteHtml = '<div class="box"><h3>Acompte maximum souhaité</h3><div class="small" style="line-height:1.6;">'+vlines.join('<br><br>')+'</div><div class="small" style="margin-top:6px;">L\'acompte est fixé par le fournisseur ; ces montants sont des estimations.</div></div>';
+  if (isPro()) acompteHtml += '<div class="box small"><b>Client professionnel :</b> prix des cartes particuliers (TVA 6 %), à confirmer en tarif professionnel auprès d\'Eneco.</div>';
   var w = window.open('', '_blank');
   w.document.write(`
 <html><head><title>Offre Eneco</title>
@@ -450,11 +686,11 @@ tr.tot td{font-weight:700;background:#f1f5fb;color:#0b2a5b}
 <div class="hd"><h1>OFFRE ÉNERGIE ENECO</h1><p>Électricité &amp; gaz · tarifs de ${esc(LAST.label)}</p></div><div class="bar"></div>
 <div class="box">
 <b>Référence :</b> ${ref} &nbsp;·&nbsp; <b>Date :</b> ${today}<br>
-<b>Client :</b> ${esc(client)} &nbsp;·&nbsp; <b>Téléphone :</b> ${esc(phone)}<br>
+<b>Client :</b> ${esc(client)}${clientCompany() ? ' &nbsp;·&nbsp; <b>Société :</b> '+esc(clientCompany()) : ''}${clientTva() ? ' &nbsp;·&nbsp; <b>TVA :</b> '+esc(clientTva()) : ''} &nbsp;·&nbsp; <b>Téléphone :</b> ${esc(phone)}${$('client-email').value.trim() ? ' &nbsp;·&nbsp; <b>E-mail :</b> '+esc($('client-email').value.trim()) : ''}<br>
 <span class="small">Consommation${inp.est ? ' <b style="color:#FF681D;">estimée</b> (' + esc(inp.estTxt) + ')' : ''} : ${esc(kwhTxt)}</span>
 </div>
 <div class="box"><h3>Comparatif annuel</h3><table>${detail}</table></div>
-<div class="box best">🏆 Offre la moins chère : Eneco ${esc(LAST.best.name)} — ${eur(LAST.best.mois)} par mois (${eur0(LAST.best.total)} par an)</div>
+${acompteHtml}<div class="box best">🏆 Offre la moins chère : Eneco ${esc(LAST.best.name)} — ${eur(LAST.best.mois)} par mois (${eur0(LAST.best.total)} par an)</div>
 <div class="box small">${inp.est ? '<b>Consommation estimée</b> (' + esc(inp.estTxt) + ') : le coût réel dépendra de la consommation effective. À réajuster avec une facture annuelle.<br>' : ''}Simulation indicative, non contractuelle, basée sur les cartes tarifaires Eneco de ${esc(LAST.label)} (Wallonie, TVA comprise), les frais de réseau du gestionnaire choisi, les accises et redevances. Les prix évoluent chaque mois.</div>
 <div class="box" style="text-align:center;">
 <img src="${ci.logoUrl}" crossorigin="anonymous" width="90" onerror="this.onerror=null;this.removeAttribute('crossorigin');this.src='${fallbackLogo}'" style="display:block;margin:0 auto 10px;"><br>
@@ -488,6 +724,7 @@ async function downloadOffrePDF(){
 <\/script>
 </body></html>`);
   w.document.close();
+  saveOfferToCrm(false).catch(function(e){ console.error(e); toast('⚠️ Offre non enregistrée dans le CRM : '+(e.message||e)); });
 }
 </script>
 <script>
@@ -499,7 +736,7 @@ fillSelects(); showTarifsPill();
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocs, collection, query, where, addDoc, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app-check.js";
 import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-ai.js";
 
@@ -516,6 +753,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+Object.assign(window, { db, doc, getDoc, getDocs, collection, query, where, addDoc, updateDoc, arrayUnion });
 // Lecture IA des factures (même service que le hub et l'admin)
 try {
   initializeAppCheck(app, { provider: new ReCaptchaV3Provider("6LfMXVYtAAAAAJgXbh8X_e9Bgfx5ZBTkdA9gT0Rx"), isTokenAutoRefreshEnabled: true });
@@ -554,7 +792,7 @@ async function loadEnecoTarifs(){
 onAuthStateChanged(auth, (user) => {
   document.getElementById('login-screen').style.display = user ? 'none' : 'block';
   document.getElementById('app-content').style.display = user ? 'block' : 'none';
-  if (user) loadEnecoTarifs();
+  if (user) { loadEnecoTarifs(); if (window.enecoInitFiche) window.enecoInitFiche(); }
 });
 
 window.consultantInfo = { id: null, name: 'Phil-Mobile', phone: '0475 24 02 05', email: 'infos@phil-mobile.be', logoUrl: 'https://app.phil-mobile.be/images/logo.png' };
