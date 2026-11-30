@@ -4,306 +4,111 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Calculateur de Commissions</title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="version.js"></script>
 <style>
   :root {
-    --orange: #FF6B00;
-    --orange-light: #FF8C35;
-    --orange-pale: #FFF3E8;
-    --dark: #f97316;
-    --mid: #6b7280;
-    --text: #1f2937;
-    --muted: #9ca3af;
-    --bg: #f9fafb;
-    --white: #FFFFFF;
-    --blue: #1E3A8A;
-    --green-light: #166534;
-    --border: #e5e7eb;
-    --shadow: 0 2px 12px rgba(0,0,0,0.07);
-    --radius: 12px;
+    --navy:#0b2a5b; --navy2:#12397a; --orange:#FF681D; --orange-d:#e5560b; --orange-pale:#FFF3E8;
+    --green:#84BD00; --green-d:#5f8a00; --blue:#00A7FF;
+    --bg:#f3f6fb; --line:#e3e9f2; --txt:#1e2a3d; --mut:#6b7a90; --white:#fff;
+    --shadow:0 2px 12px rgba(11,42,91,.08); --radius:14px;
   }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:var(--txt); min-height:100vh; padding:0 0 60px; }
+  .num { font-variant-numeric:tabular-nums; }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  .container { max-width:1180px; margin:0 auto; padding:14px 14px 0; }
 
-  body {
-    font-family: 'Syne', sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    padding: 0 0 60px;
-  }
+  .page-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .page-head h1 { font-size:1.15rem; font-weight:800; color:var(--navy); }
+  .ver-pill { background:var(--orange-pale); color:var(--orange); border:1px solid var(--orange); border-radius:999px; padding:3px 11px; font-size:11px; font-weight:700; white-space:nowrap; }
 
-  .container {
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 16px 16px 0;
-  }
+  .instructions { background:#fff; border:1px solid var(--line); border-left:4px solid var(--orange); border-radius:var(--radius); padding:11px 16px; margin-bottom:14px; font-size:.85rem; color:#7a3b10; line-height:1.55; box-shadow:var(--shadow); }
+  .instructions strong { color:var(--orange); }
 
-  .instructions {
-    background: var(--orange-pale);
-    border-left: 4px solid var(--orange);
-    border-radius: var(--radius);
-    padding: 12px 18px;
-    margin-bottom: 20px;
-    font-size: 0.85rem;
-    color: #92400e;
-    line-height: 1.6;
-  }
-  .instructions strong { color: var(--orange); }
+  .table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:var(--radius); margin-bottom:16px; box-shadow:var(--shadow); background:var(--white); border:1px solid var(--line); }
+  table { width:100%; border-collapse:separate; border-spacing:0; background:var(--white); }
 
-  table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    background: var(--white);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    margin-bottom: 0;
-  }
+  thead th { background:var(--navy); color:#fff; font-size:.68rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; padding:9px 6px; text-align:center; white-space:nowrap; }
+  thead tr:nth-child(2) th { background:var(--navy2); font-size:.62rem; letter-spacing:.04em; padding:6px 4px; color:#cfe0ff; }
+  thead th:first-child { text-align:left; padding-left:14px; min-width:150px; }
+  .group-header { background:var(--navy2) !important; border-bottom:2px solid var(--orange) !important; color:#fff !important; }
+  thead th.col-total { background:var(--orange) !important; color:#fff !important; }
 
-  /* Build 14.107 : cadre défilant (la page ne bouge plus de gauche à droite) */
-  .table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:var(--radius); margin-bottom:20px; box-shadow:var(--shadow); background:var(--white); }
-  .table-wrap table { box-shadow:none; }
-  /* Produit figé à gauche pendant le défilement */
-  #commTable thead tr:first-child th:first-child, #commTable thead tr:nth-child(2) th:first-child, #commTable tbody td:first-child { position:sticky; left:0; z-index:2; }
-  #commTable thead tr:nth-child(2) th:first-child { background:#ea6a0a; }
-  /* Ligne de total collée en haut (petit écran uniquement) */
+  /* Produit figé à gauche, Total figé à droite : le total reste toujours visible */
+  #commTable thead th:first-child, #commTable tbody td:first-child { position:sticky; left:0; z-index:3; }
+  #commTable thead th.col-total, #commTable tbody td.subtotal-cell { position:sticky; right:0; z-index:3; }
+  #commTable tbody td.subtotal-cell { background:#fff; box-shadow:-6px 0 8px -6px rgba(11,42,91,.18); }
+  #commTable tbody tr:hover td.subtotal-cell { background:var(--orange-pale); }
+
+  tbody tr { transition:background .15s; }
+  tbody tr:hover { background:var(--orange-pale); }
+  tbody td { padding:0; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tbody tr:last-child td { border-bottom:none; }
+
+  .row-label { padding:9px 10px 9px 14px; font-weight:700; font-size:.82rem; white-space:nowrap; color:#fff; }
+  .cat-blue   .row-label { background:var(--navy); }
+  .cat-mobile .row-label { background:var(--orange); }
+  .cat-energy .row-label { background:var(--green-d); }
+  .cat-other  .row-label { background:var(--mut); }
+
+  .qty-cell { text-align:center; padding:4px 3px; }
+  .stepper { display:inline-flex; align-items:center; gap:2px; background:var(--bg); border:1.5px solid var(--line); border-radius:9px; padding:2px 3px; }
+  .stepper.has-value { border-color:var(--orange); background:var(--orange-pale); }
+  .stepper button { width:26px; height:26px; border:none; border-radius:6px; background:#fff; color:var(--orange); font-size:16px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; line-height:1; transition:background .12s; flex-shrink:0; }
+  .stepper button:hover { background:var(--orange-pale); }
+  .stepper button:active { background:#fde0cc; }
+  .stepper .qty-val { min-width:22px; text-align:center; font-size:.88rem; font-weight:800; color:var(--txt); user-select:none; font-variant-numeric:tabular-nums; }
+  .stepper.has-value .qty-val { color:var(--orange); }
+
+  .na-cell { background:#f1f4f9; width:60px; }
+  .rate-cell { text-align:center; font-size:.72rem; color:var(--mut); padding:4px 5px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .subtotal-cell { text-align:right; font-size:.88rem; font-weight:800; color:var(--orange); padding:8px 14px 8px 8px; white-space:nowrap; min-width:92px; font-variant-numeric:tabular-nums; }
+  .subtotal-cell.zero { color:#c5cdd9; font-weight:500; }
+
+  .total-bar { background:linear-gradient(135deg,var(--orange),#ff8a4c); color:#fff; border-radius:var(--radius); padding:16px 22px; display:flex; align-items:center; justify-content:space-between; box-shadow:var(--shadow); margin-bottom:16px; }
+  .total-bar .label { font-size:.88rem; font-weight:800; letter-spacing:.03em; text-transform:uppercase; color:#fff3e8; }
+  .total-bar .amount { font-size:2rem; font-weight:800; color:#fff; letter-spacing:-1px; font-variant-numeric:tabular-nums; }
+
+  .cat-totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:24px; }
+  .cat-card { background:#fff; border-radius:var(--radius); padding:13px 17px; box-shadow:var(--shadow); border:1px solid var(--line); border-top:4px solid var(--line); }
+  .cat-card.cat-blue   { border-top-color:var(--navy); }
+  .cat-card.cat-mobile { border-top-color:var(--orange); }
+  .cat-card.cat-energy { border-top-color:var(--green); }
+  .cat-card.cat-other  { border-top-color:var(--mut); }
+  .cat-card .cat-name { font-size:.7rem; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--mut); margin-bottom:5px; }
+  .cat-card .cat-amount { font-size:1.35rem; font-weight:800; color:var(--txt); font-variant-numeric:tabular-nums; }
+  .cat-card .cat-amount.zero { color:#c5cdd9; }
+
+  .reset-btn { display:inline-flex; align-items:center; gap:8px; background:#fff; border:1.5px solid var(--line); border-radius:9px; padding:7px 16px; font-family:inherit; font-size:.8rem; font-weight:700; color:var(--mut); cursor:pointer; transition:all .15s; margin-bottom:14px; }
+  .reset-btn:hover { border-color:var(--orange); color:var(--orange); }
+
   #mini-total { display:none; }
 
-  thead th {
-    background: #f97316;
-    color: var(--white);
-    font-family: 'DM Mono', monospace;
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    padding: 10px 10px;
-    text-align: center;
-    white-space: nowrap;
-  }
-  thead th:first-child { text-align: left; padding-left: 16px; background: #ea6a0a; }
-  thead th.col-total { background: #c2510a; color: white; }
+  /* Connexion */
+  #login-screen { max-width:360px; margin:80px auto; text-align:center; background:#fff; border:2px solid var(--orange); border-radius:18px; padding:30px 24px; }
+  #login-screen input { width:100%; padding:11px 14px; font-size:14px; border:1px solid var(--orange); border-radius:8px; margin-bottom:10px; box-sizing:border-box; text-align:center; font-family:inherit; }
+  #login-screen button { background:var(--orange); color:#fff; border:none; padding:11px 28px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; width:100%; font-family:inherit; }
+  #login-error { color:#e24b4a; font-size:12px; margin-bottom:10px; display:none; }
+  #app-content { display:none; }
 
-  .group-header {
-    background: #fb923c !important;
-    font-size: 0.62rem !important;
-    letter-spacing: 0.1em !important;
-    color: #fff !important;
-    padding: 6px 8px !important;
-    border-bottom: 2px solid #fff !important;
-  }
-
-  tbody tr { transition: background 0.15s; }
-  tbody tr:hover { background: var(--orange-pale); }
-
-  tbody td {
-    padding: 0;
-    border-bottom: 1px solid var(--border);
-    vertical-align: middle;
-  }
-  tbody tr:last-child td { border-bottom: none; }
-
-  .row-label {
-    padding: 10px 12px 10px 16px;
-    font-weight: 700;
-    font-size: 0.83rem;
-    white-space: nowrap;
-    color: var(--white);
-  }
-
-  .cat-blue   .row-label { background: var(--blue); }
-  .cat-mobile .row-label { background: var(--orange); }
-  .cat-energy .row-label { background: #166534; }
-  .cat-other  .row-label { background: var(--mid); }
-
-  /* +/- stepper */
-  .qty-cell { text-align: center; padding: 5px 4px; }
-  .stepper {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    background: var(--bg);
-    border: 1.5px solid var(--border);
-    border-radius: 8px;
-    padding: 2px 4px;
-  }
-  .stepper.has-value {
-    border-color: var(--orange-light);
-    background: var(--orange-pale);
-  }
-  .stepper button {
-    width: 24px; height: 24px;
-    border: none;
-    border-radius: 5px;
-    background: #fff;
-    color: var(--orange);
-    font-size: 16px;
-    font-weight: 700;
-    cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    line-height: 1;
-    transition: background .12s;
-    flex-shrink: 0;
-  }
-  .stepper button:hover { background: var(--orange-pale); }
-  .stepper button:active { background: #fde8d0; }
-  .stepper .qty-val {
-    min-width: 28px;
-    text-align: center;
-    font-family: 'DM Mono', monospace;
-    font-size: 0.88rem;
-    font-weight: 700;
-    color: var(--text);
-    user-select: none;
-  }
-  .stepper.has-value .qty-val { color: var(--orange); }
-
-  /* N/A cells */
-  .na-cell { background: #f3f4f6; width: 80px; }
-
-  /* Rate display */
-  .rate-cell {
-    text-align: center;
-    font-family: 'DM Mono', monospace;
-    font-size: 0.75rem;
-    color: var(--muted);
-    padding: 5px 8px;
-    white-space: nowrap;
-  }
-
-  /* Subtotal per row */
-  .subtotal-cell {
-    text-align: right;
-    font-family: 'DM Mono', monospace;
-    font-size: 0.88rem;
-    font-weight: 700;
-    color: var(--orange);
-    padding: 8px 16px 8px 8px;
-    white-space: nowrap;
-    min-width: 100px;
-  }
-  .subtotal-cell.zero { color: var(--border); font-weight: 400; }
-
-  /* Total bar */
-  .total-bar {
-    background: var(--orange);
-    color: var(--white);
-    border-radius: var(--radius);
-    padding: 18px 24px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    box-shadow: var(--shadow);
-    margin-bottom: 20px;
-  }
-  .total-bar .label {
-    font-size: 0.9rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: #fff3e8;
-  }
-  .total-bar .amount {
-    font-family: 'DM Mono', monospace;
-    font-size: 2rem;
-    font-weight: 700;
-    color: #fff;
-    letter-spacing: -1px;
-  }
-
-  /* Category totals */
-  .cat-totals {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 12px;
-    margin-bottom: 28px;
-  }
-  .cat-card {
-    background: var(--white);
-    border-radius: var(--radius);
-    padding: 14px 18px;
-    box-shadow: var(--shadow);
-    border-top: 4px solid var(--border);
-  }
-  .cat-card.cat-blue   { border-color: var(--blue); }
-  .cat-card.cat-mobile { border-color: var(--orange); }
-  .cat-card.cat-energy { border-color: #166534; }
-  .cat-card.cat-other  { border-color: var(--mid); }
-
-  .cat-card .cat-name {
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--muted);
-    margin-bottom: 5px;
-  }
-  .cat-card .cat-amount {
-    font-family: 'DM Mono', monospace;
-    font-size: 1.4rem;
-    font-weight: 700;
-    color: var(--text);
-  }
-  .cat-card .cat-amount.zero { color: var(--border); }
-
-  .reset-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    background: transparent;
-    border: 2px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 18px;
-    font-family: 'Syne', sans-serif;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--muted);
-    cursor: pointer;
-    transition: all 0.15s;
-    margin-bottom: 20px;
-  }
-  .reset-btn:hover { border-color: var(--orange); color: var(--orange); }
-
-  /* Login */
-  #login-screen{
-    max-width:360px;margin:80px auto;text-align:center;
-    background:#fff;border:2px solid var(--orange);border-radius:18px;padding:30px 24px;
-    font-family:'Syne',sans-serif;
-  }
-  #login-screen input{
-    width:100%;padding:11px 14px;font-size:14px;border:1px solid var(--orange);
-    border-radius:8px;margin-bottom:10px;box-sizing:border-box;text-align:center;
-    font-family:'Syne',sans-serif;
-  }
-  #login-screen button{
-    background:var(--orange);color:#fff;border:none;padding:11px 28px;
-    border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;width:100%;
-    font-family:'Syne',sans-serif;
-  }
-  #login-error{color:#e24b4a;font-size:12px;margin-bottom:10px;display:none;}
-  #app-content{display:none;}
-
-  /* Build 14.107 : petit écran = GSM en portrait ou en paysage */
+  /* Petit écran = GSM en portrait ou en paysage */
   @media (max-width:600px), (max-height:500px) {
     .container { padding:8px 8px 0; }
     .instructions { display:none; }
-    #mini-total { display:flex; position:sticky; top:0; z-index:20; align-items:center; justify-content:space-between;
-      background:var(--orange); color:#fff; border-radius:10px; padding:7px 14px; margin-bottom:8px; box-shadow:0 2px 10px rgba(0,0,0,.15); }
-    #mini-total .l { font-size:.7rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#fff3e8; }
-    #mini-total .a { font-family:'DM Mono',monospace; font-size:1.15rem; font-weight:700; }
+    .page-head h1 { font-size:1rem; }
+    #mini-total { display:flex; position:sticky; top:0; z-index:20; align-items:center; justify-content:space-between; background:var(--orange); color:#fff; border-radius:10px; padding:7px 14px; margin-bottom:8px; box-shadow:0 2px 10px rgba(0,0,0,.15); }
+    #mini-total .l { font-size:.7rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:#fff3e8; }
+    #mini-total .a { font-size:1.15rem; font-weight:800; font-variant-numeric:tabular-nums; }
     .reset-btn { padding:5px 12px; margin-bottom:8px; font-size:.75rem; }
-    #commTable thead th:first-child { min-width:0 !important; }
-    thead th { font-size:.6rem; padding:7px 6px; letter-spacing:.04em; }
-    .group-header { font-size:.55rem !important; padding:5px 4px !important; }
-    .row-label { padding:8px 8px 8px 10px; font-size:.72rem; white-space:normal; min-width:92px; line-height:1.2; }
+    thead th:first-child { min-width:0 !important; }
+    thead th { font-size:.6rem; padding:7px 5px; }
+    .row-label { padding:8px 7px 8px 9px; font-size:.7rem; white-space:normal; min-width:84px; line-height:1.2; }
     .qty-cell { padding:4px 2px; }
     .stepper { gap:1px; padding:1px 2px; }
-    .stepper button { width:22px; height:22px; font-size:15px; }
-    .stepper .qty-val { min-width:20px; font-size:.8rem; }
-    .rate-cell { font-size:.65rem; padding:4px 4px; }
-    .subtotal-cell { font-size:.78rem; padding:6px 8px 6px 4px; min-width:70px; }
+    .stepper button { width:24px; height:24px; font-size:15px; }
+    .stepper .qty-val { min-width:18px; font-size:.78rem; }
+    .rate-cell { font-size:.64rem; padding:4px 3px; }
+    .subtotal-cell { font-size:.78rem; padding:6px 8px 6px 4px; min-width:68px; }
     .na-cell { width:auto; }
     .total-bar { padding:12px 16px; }
     .total-bar .amount { font-size:1.5rem; }
@@ -315,7 +120,7 @@
 </head>
 <body>
 
-<div style="height:6px;width:100%;background:linear-gradient(90deg,#FF681D 0 33%,#84BD00 33% 66%,#00A7FF 66% 100%);margin-bottom:12px;"></div>
+<div style="height:6px;width:100%;background:linear-gradient(90deg,#FF681D 0 33%,#84BD00 33% 66%,#00A7FF 66% 100%);"></div>
 
 <div id="login-screen">
   <h2 style="color:var(--orange);margin-bottom:14px;">🔐 Calculateur de Commissions</h2>
@@ -328,30 +133,20 @@
 <div id="app-content">
 <div class="container">
 
+  <div class="page-head"><h1>💰 Calculateur de commissions</h1><span class="ver-pill">Version stable : <span id="app-version-1">…</span></span></div>
+
   <div id="mini-total"><span class="l">Total commission</span><span class="a" id="miniTotal">0,00 €</span></div>
 
   <div class="instructions">
     <strong>Mode d'emploi :</strong> Utilisez les boutons <strong>+</strong> et <strong>−</strong> pour indiquer le nombre de ventes par produit et par type. Le total de votre commission se calcule automatiquement.
   </div>
-<div style="text-align:center;margin-top:8px;margin-bottom:15px;">
-  <span style="
-    background:#fff3e8;
-    color:#f97316;
-    border:1px solid #f97316;
-    border-radius:999px;
-    padding:4px 12px;
-    font-size:11px;
-    font-weight:700;">
-    Version stable : <span id="app-version-1">…</span>
-  </span>
-</div>
-  <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
+<button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
 
   <div class="table-wrap">
   <table id="commTable">
     <thead>
       <tr>
-        <th style="min-width:180px">Produit</th>
+        <th>Produit</th>
         <th class="group-header" colspan="2">BC</th>
         <th class="group-header" colspan="2">SC OU +</th>
         <th class="group-header" colspan="2">CONVERGENCE</th>
