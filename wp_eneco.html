@@ -116,6 +116,13 @@ table.det tr.tot td { font-weight:800; color:var(--navy); background:#f1f5fb; bo
   </div>
 </div>
 
+<div class="card">
+  <div class="section-title">📄 Importer une facture</div>
+  <label class="actbtn" style="background:var(--blue);display:block;text-align:center;cursor:pointer;margin:0 0 6px;">📷 Choisir la facture (PDF ou photo)<input type="file" id="invFile" accept="application/pdf,image/*" style="display:none" onchange="importFacture(this)"></label>
+  <div id="invMsg" class="hint"></div>
+  <div class="hint">Facture annuelle (régularisation) = consommation réelle. Facture mensuelle ou de moins d'un an = consommation extrapolée sur 12 mois, signalée comme estimée. Les champs ci-dessous sont remplis et restent modifiables. Rien de personnel n'est conservé.</div>
+</div>
+
 <div class="card" id="curCard">
   <div class="section-title">🧾 Situation actuelle</div>
   <div class="row-2">
@@ -263,6 +270,49 @@ function calcFormule(fid, inp){
   return r;
 }
 
+// ----- Import d'une facture (Build 16.2) -----
+var SRC = null;   // {mois:N} quand la consommation vient d'une facture de moins de 12 mois
+['simpleKwh','jour','nuit','nuitKwh','inject','gaz'].forEach(function(id){ var e = $(id); if (e) e.addEventListener('input', function(){ SRC = null; }); });
+function invFileB64(f){ return new Promise(function(res, rej){ var r = new FileReader(); r.onload = function(){ res(String(r.result).split(',')[1] || ''); }; r.onerror = function(){ rej(new Error('Lecture du fichier impossible.')); }; r.readAsDataURL(f); }); }
+function invGrd(list, name){
+  var n = String(name || '').toLowerCase(); if (!n) return '';
+  var hit = list.filter(function(g){ return n.indexOf(String(g.id).toLowerCase()) >= 0 || n.indexOf(String(g.name).toLowerCase().split(' ')[0]) >= 0; })[0];
+  return hit ? hit.id : '';
+}
+async function importFacture(input){
+  var f = input.files && input.files[0]; input.value = '';
+  var msg = $('invMsg'); if (!f) return;
+  if (f.size > 12*1024*1024) { msg.style.color = '#b42318'; msg.textContent = 'Fichier trop lourd (12 Mo max).'; return; }
+  if (!window.geminiImportModel) { msg.style.color = '#b42318'; msg.textContent = "La lecture de facture n'est pas disponible pour le moment. Saisis les kWh à la main."; return; }
+  msg.style.color = '#6b7a90'; msg.textContent = '⏳ Lecture de la facture…';
+  try {
+    var prompt = 'Voici une facture d\'électricité et/ou de gaz d\'un client particulier en Belgique (tout fournisseur). Réponds UNIQUEMENT avec du JSON : {"mois":12,"elecSimple":0,"elecHP":0,"elecHC":0,"elecExclNuit":0,"injection":0,"gaz":0,"totalElec":0,"totalGaz":0,"gestionnaireElec":"","gestionnaireGaz":""}. ' +
+      'mois = nombre de mois couverts par la consommation facturée (12 pour une facture annuelle ou de régularisation ; 1 pour une facture mensuelle). Consommations en kWh sur la période facturée : elecSimple (compteur simple), elecHP et elecHC (heures pleines / creuses, si bi-horaire), elecExclNuit (compteur exclusif nuit), injection (énergie injectée, panneaux solaires), gaz. ' +
+      'totalElec et totalGaz = montant TTC à payer pour la période en €, tous frais compris. gestionnaire = ORES, RESA, AIEG, AIESH ou Régie de Wavre si indiqué. Mets 0 ou "" pour une information absente, n\'invente rien, nombres avec un point décimal. N\'inclus aucune donnée personnelle (nom, adresse, numéros).';
+    var res = await window.geminiImportModel.generateContent([{ inlineData: { mimeType: f.type || 'application/pdf', data: await invFileB64(f) } }, { text: prompt }]);
+    var raw = res.response.text(), m = raw.match(/\{[\s\S]*\}/), d = JSON.parse(m ? m[0] : raw);
+    var N = function(v){ v = parseFloat(v); return v > 0 ? v : 0; };
+    var mois = Math.min(12, Math.max(1, Math.round(N(d.mois)) || 12)), k = 12 / mois, R = function(v){ return Math.round(N(v) * k / 10) * 10; };
+    var hp = R(d.elecHP), hc = R(d.elecHC), si = R(d.elecSimple), ex = R(d.elecExclNuit), inj = R(d.injection), gz = R(d.gaz);
+    if (!(hp + hc + si + ex + gz > 0)) throw new Error("aucune consommation (kWh) trouvée sur cette facture. Une facture d'acompte sans relevé ne suffit pas.");
+    if ($('estMode').checked) { $('estMode').checked = false; toggleEst(); }
+    if (hp + hc > 0) { $('compteur').value = 'double'; $('jour').value = hp; $('nuit').value = hc; }
+    else { $('compteur').value = 'simple'; $('simpleKwh').value = si || 0; }
+    toggleCompteur();
+    $('hasExclusifNuit').checked = ex > 0; toggleBox('hasExclusifNuit','exclusifNuitBox'); if (ex > 0) $('nuitKwh').value = ex;
+    $('solaire').checked = inj > 0; toggleBox('solaire','injectBox'); if (inj > 0) $('inject').value = inj;
+    $('gazCheck').checked = gz > 0; toggleBox('gazCheck','gazBox'); if (gz > 0) $('gaz').value = gz;
+    var ge = invGrd(T.elec.grd, d.gestionnaireElec), gg = invGrd(T.gaz.grd, d.gestionnaireGaz);
+    if (ge) $('grdElec').value = ge; if (gg) $('grdGaz').value = gg;
+    if (N(d.totalElec) > 0) $('mensElec').value = Math.round(N(d.totalElec) / mois * 100) / 100;
+    if (gz > 0 && N(d.totalGaz) > 0) $('mensGaz').value = Math.round(N(d.totalGaz) / mois * 100) / 100;
+    SRC = mois < 12 ? { mois: mois } : null;
+    msg.style.color = '#456b00';
+    msg.textContent = '✅ Facture lue (' + (mois >= 12 ? 'annuelle : consommation réelle' : mois + ' mois, extrapolée ×' + (Math.round(k * 10) / 10)) + ')' + (ge || gg ? ' · gestionnaire détecté' : ' · choisis le gestionnaire') + '. Vérifie les valeurs avant de comparer.';
+  } catch (e) {
+    console.error(e); msg.style.color = '#b42318'; msg.textContent = 'Lecture impossible : ' + (e.message || e) + ' — saisis les kWh à la main.';
+  }
+}
 // ----- Estimation (nouveau client sans historique) : valeurs de départ modifiables depuis l'admin (settings/enecoProfils) -----
 var EST_DEFAULT = {elecBase:{"1":1800,"2":2800,"3":3500,"4":4200,"5":4900}, ecsElecParPers:600, chauffElec:{app:5000,mit:9000,ferme:13000}, gazChauff:{app:7000,mit:13000,ferme:19000}, gazEcsParPers:500};
 function estProfils(){
@@ -274,7 +324,7 @@ function toggleEst(){
   var on = $('estMode').checked;
   $('estBox').style.display = on ? 'block' : 'none';
   $('curCard').style.display = on ? 'none' : 'block';
-  if (on) estimer();
+  if (on) { SRC = null; estimer(); }
 }
 function estimer(){
   var P = estProfils(), n = Math.min(5, Math.max(1, parseInt($('estPers').value,10)||2)), lg = $('estLog').value, ch = $('estChauff').value, ecs = $('estEcs').value;
@@ -288,15 +338,17 @@ function estimer(){
   else { $('gazCheck').checked = false; toggleBox('gazCheck','gazBox'); }
 }
 function readInputs(){
-  return {
+  var o = {
     compteur: $('compteur').value,
     simple: num('simpleKwh'), jour: num('jour'), nuit: num('nuit'),
     excl: $('hasExclusifNuit').checked ? num('nuitKwh') : 0,
     inject: $('solaire').checked ? num('inject') : 0,
     gaz: $('gazCheck').checked ? num('gaz') : 0,
     grdElec: $('grdElec').value, grdGaz: $('grdGaz').value,
-    est: $('estMode').checked
+    estTxt: $('estMode').checked ? 'nouveau client, sans historique' : (SRC ? 'extrapolée d\'une facture de ' + SRC.mois + ' mois' : '')
   };
+  o.est = !!o.estTxt;
+  return o;
 }
 
 function comparer(){
@@ -304,11 +356,11 @@ function comparer(){
   var kwhTot = (inp.compteur==='simple'?inp.simple:inp.jour+inp.nuit) + inp.excl;
   if (kwhTot<=0 && inp.gaz<=0){ alert('Indique une consommation (électricité ou gaz).'); return; }
   var res = ['flex','flexone','fixone'].map(function(f){ return calcFormule(f, inp); });
-  var cur = inp.est ? 0 : (num('mensElec') + (inp.gaz>0 ? num('mensGaz') : 0));
+  var cur = $('estMode').checked ? 0 : (num('mensElec') + (inp.gaz>0 ? num('mensGaz') : 0));
   var best = res.reduce(function(a,b){ return b.total<a.total?b:a; });
   LAST = { inp:inp, res:res, cur:cur, best:best, label:T.label||T.month||'' };
 
-  $('res-current').innerHTML = inp.est ? '<div class="current" style="background:#fff7ed;border-color:#FF681D;"><span>⚠️ <b>Consommation estimée</b> (nouveau client, sans historique)</span><span>à confirmer avec la 1re facture annuelle</span></div>' : cur>0 ? '<div class="current"><span>Facturation actuelle du client</span><span><b>'+eur(cur)+'</b> /mois · '+eur0(cur*12)+' /an</span></div>' : '';
+  $('res-current').innerHTML = (inp.est ? '<div class="current" style="background:#fff7ed;border-color:#FF681D;"><span>⚠️ <b>Consommation estimée</b> (' + esc(inp.estTxt) + ')</span><span>à confirmer avec une facture annuelle</span></div>' : '') + (cur>0 ? '<div class="current"><span>Facturation actuelle du client</span><span><b>'+eur(cur)+'</b> /mois · '+eur0(cur*12)+' /an</span></div>' : '');
   $('res-offers').innerHTML = res.map(function(r){
     var d = cur>0 ? (cur*12 - r.total) : null;
     var eco = d===null ? '' : '<div class="eco '+(d>=0?'pos':'neg')+'">'+(d>=0?'Économie ':'Plus cher ')+eur0(Math.abs(d))+' /an</div>';
@@ -399,11 +451,11 @@ tr.tot td{font-weight:700;background:#f1f5fb;color:#0b2a5b}
 <div class="box">
 <b>Référence :</b> ${ref} &nbsp;·&nbsp; <b>Date :</b> ${today}<br>
 <b>Client :</b> ${esc(client)} &nbsp;·&nbsp; <b>Téléphone :</b> ${esc(phone)}<br>
-<span class="small">Consommation${inp.est ? ' <b style="color:#FF681D;">estimée</b> (nouveau client, sans historique)' : ''} : ${esc(kwhTxt)}</span>
+<span class="small">Consommation${inp.est ? ' <b style="color:#FF681D;">estimée</b> (' + esc(inp.estTxt) + ')' : ''} : ${esc(kwhTxt)}</span>
 </div>
 <div class="box"><h3>Comparatif annuel</h3><table>${detail}</table></div>
 <div class="box best">🏆 Offre la moins chère : Eneco ${esc(LAST.best.name)} — ${eur(LAST.best.mois)} par mois (${eur0(LAST.best.total)} par an)</div>
-<div class="box small">${inp.est ? '<b>Consommation estimée</b> sur base de moyennes belges (composition du foyer, logement, chauffage) : le coût réel dépendra de la consommation effective. À réajuster avec la première facture annuelle.<br>' : ''}Simulation indicative, non contractuelle, basée sur les cartes tarifaires Eneco de ${esc(LAST.label)} (Wallonie, TVA comprise), les frais de réseau du gestionnaire choisi, les accises et redevances. Les prix évoluent chaque mois.</div>
+<div class="box small">${inp.est ? '<b>Consommation estimée</b> (' + esc(inp.estTxt) + ') : le coût réel dépendra de la consommation effective. À réajuster avec une facture annuelle.<br>' : ''}Simulation indicative, non contractuelle, basée sur les cartes tarifaires Eneco de ${esc(LAST.label)} (Wallonie, TVA comprise), les frais de réseau du gestionnaire choisi, les accises et redevances. Les prix évoluent chaque mois.</div>
 <div class="box" style="text-align:center;">
 <img src="${ci.logoUrl}" crossorigin="anonymous" width="90" onerror="this.onerror=null;this.removeAttribute('crossorigin');this.src='${fallbackLogo}'" style="display:block;margin:0 auto 10px;"><br>
 <b>${esc(ci.name.toUpperCase())}</b><br>${esc(ci.phone)}<br>${esc(ci.email)}
@@ -448,6 +500,8 @@ fillSelects(); showTarifsPill();
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app-check.js";
+import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-ai.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDagghvP8ujE0fdUcYsOfmLaXps2ZSUexo",
@@ -462,6 +516,12 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+// Lecture IA des factures (même service que le hub et l'admin)
+try {
+  initializeAppCheck(app, { provider: new ReCaptchaV3Provider("6LfMXVYtAAAAAJgXbh8X_e9Bgfx5ZBTkdA9gT0Rx"), isTokenAutoRefreshEnabled: true });
+  const ai = getAI(app, { backend: new GoogleAIBackend() });
+  window.geminiImportModel = getGenerativeModel(ai, { model: "gemini-3.5-flash", generationConfig: { responseMimeType: "application/json", temperature: 0 } });
+} catch (e) { console.warn("Lecture de facture indisponible :", e); }
 
 window.doLogin = async function () {
   const email = document.getElementById('login-email').value.trim();

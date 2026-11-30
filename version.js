@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.1 - Consultants par niveaux";
+  scope.APP_VERSION = "16.2 - Import facture Eneco";
 })();
