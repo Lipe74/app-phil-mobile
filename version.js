@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.5 - Leads enrichis et compteur jour/nuit";
+  scope.APP_VERSION = "16.6 - Améliorations";
 })();

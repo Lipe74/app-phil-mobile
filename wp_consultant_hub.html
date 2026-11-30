@@ -11574,7 +11574,11 @@ function pmLeadsMetaHtml(t, recv) {
   if (!t) return '';
   var out = '', chip = function (txt, bg, fg) { return '<span style="display:inline-block;background:' + bg + ';color:' + fg + ';border-radius:99px;padding:1px 8px;font-size:10px;font-weight:700;margin:1px 3px 1px 0;">' + txt + '</span>'; };
   var chips = '';
-  (t.produits || []).forEach(function (x) { chips += chip(x === 'Eneco' ? '⚡ Eneco' : '📱 ' + pcEsc(x), '#fff', '#374151'); });
+  (t.produits || []).forEach(function (x) {
+    var d = x === 'Eneco' ? t.eneco : t.orange, det = '';
+    if (d) det = (x === 'Orange' && (d.services || []).length ? ' : ' + d.services.map(pcEsc).join(' + ') : '') + (d.numClient ? ' · client n° ' + pcEsc(d.numClient) : '');
+    chips += chip((x === 'Eneco' ? '⚡ Eneco' : '📱 ' + pcEsc(x)) + det, '#fff', '#374151');
+  });
   if (t.pqs) chips += chip(recv ? 'Pour ton PQS' : 'Pour son PQS', '#fff', '#4338ca');
   if (t.cadeau) chips += chip('🎁 Lead offert', '#fef3c7', '#92400e');
   if (chips) out += '<div style="margin-top:3px;">' + chips + '</div>';
@@ -11614,11 +11618,16 @@ window.pmLeadsOpen = function (docId) {
     + '<input id="pm-ld-q" type="search" placeholder="Rechercher un consultant" style="width:100%;' + INP + 'font-size:15px;margin-bottom:6px;">'
     + '<div id="pm-ld-list" style="overflow-y:auto;min-height:70px;max-height:170px;font-size:14px;margin-bottom:4px;"></div>'
     + '<div style="' + SEC + '">Produits</div><div style="display:flex;gap:16px;"><label style="' + LBL + '"><input type="checkbox" id="pm-ld-or"' + (preOr ? ' checked' : '') + '> 📱 Orange</label><label style="' + LBL + '"><input type="checkbox" id="pm-ld-en"' + (preEn ? ' checked' : '') + '> ⚡ Eneco</label></div>'
+    + '<div id="pm-ld-orbox" style="display:' + (preOr ? 'block' : 'none') + ';margin-top:6px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px;"><div style="font-size:12px;font-weight:800;color:#9a3412;margin-bottom:4px;">📱 Orange : services concernés</div>'
+    + '<div style="display:flex;gap:14px;flex-wrap:wrap;"><label style="' + LBL + '"><input type="checkbox" class="pm-ld-svc" value="Mobile"> Mobile</label><label style="' + LBL + '"><input type="checkbox" class="pm-ld-svc" value="Internet"> Internet</label><label style="' + LBL + '"><input type="checkbox" class="pm-ld-svc" value="TV"> TV</label><label style="' + LBL + '"><input type="checkbox" class="pm-ld-svc" value="Fixe"> Fixe</label></div>'
+    + '<input id="pm-ld-numor" type="text" placeholder="N° client Orange (si déjà client)" value="' + pcEsc(p.numOrange || '') + '" style="width:100%;margin-top:6px;' + INP + '"></div>'
+    + '<div id="pm-ld-enbox" style="display:' + (preEn ? 'block' : 'none') + ';margin-top:6px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px;"><div style="font-size:12px;font-weight:800;color:#1e3a8a;margin-bottom:4px;">⚡ Eneco : acompte maximum du client (facultatif)</div>'
+    + '<div style="display:flex;gap:8px;"><input id="pm-ld-mxe" type="text" inputmode="decimal" placeholder="Élec €/mois" style="flex:1;min-width:0;' + INP + '"><input id="pm-ld-mxg" type="text" inputmode="decimal" placeholder="Gaz €/mois" style="flex:1;min-width:0;' + INP + '"></div>'
+    + '<input id="pm-ld-numen" type="text" placeholder="N° client Eneco (si déjà client)" value="' + pcEsc(p.numEneco || '') + '" style="width:100%;margin-top:6px;' + INP + '"></div>'
     + '<div style="' + SEC + '">Origine du lead</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><select id="pm-ld-orig" style="flex:1;min-width:170px;' + INP + '"><option value="">— Choisir un référent —</option></select><label style="' + LBL + '"><input type="checkbox" id="pm-ld-anon"> Anonyme</label></div>'
     + '<div style="' + SEC + '">Nature du lead</div><div style="display:flex;gap:16px;flex-wrap:wrap;"><label style="' + LBL + '"><input type="checkbox" id="pm-ld-pqs"> Pour ton PQS</label><label style="' + LBL + '"><input type="checkbox" id="pm-ld-cad"> 🎁 Cadeau</label></div>'
     + '<div style="' + SEC + '">Contact</div><label style="' + LBL + '"><input type="checkbox" id="pm-ld-cp"> Je reste le contact principal du client</label>'
     + ((p.offres || []).length ? '<label style="' + LBL + 'margin-top:5px;"><input type="checkbox" id="pm-ld-offs"> Mettre mon consultant comme contact sur mes offres en cours</label>' : '')
-    + '<div style="' + SEC + '">Acompte maximum du client (facultatif)</div><div style="display:flex;gap:8px;"><input id="pm-ld-mxe" type="number" min="0" placeholder="Élec €/mois" style="flex:1;min-width:0;' + INP + '"><input id="pm-ld-mxg" type="number" min="0" placeholder="Gaz €/mois" style="flex:1;min-width:0;' + INP + '"></div>'
     + '<div style="' + SEC + '">Infos</div><div style="display:flex;gap:5px;margin-bottom:5px;flex-wrap:wrap;">' + tb('bold', 'Gras', 'font-weight:800;') + tb('italic', 'Italique', 'font-style:italic;') + tb('underline', 'Souligné', 'text-decoration:underline;') + tb('insertUnorderedList', 'Liste à puces') + '</div>'
     + '<div id="pm-ld-infos" class="pm-rich" contenteditable="true" data-ph="Infos pour le consultant : ex. appartement seul, ne contacte pas le client…" style="min-height:90px;max-height:60vh;overflow:auto;resize:vertical;' + INP + 'font-size:14px;line-height:1.35;"></div>'
     + '<div style="display:flex;gap:8px;margin-top:12px;"><button type="button" id="pm-ld-ok" disabled style="flex:1;padding:11px;border-radius:10px;border:none;background:#9ca3af;color:#fff;font-weight:700;font-size:14px;cursor:not-allowed;">Transférer</button><button type="button" id="pm-ld-no" style="padding:11px 16px;border-radius:10px;border:1px solid #ddd;background:#fff;color:#777;font-weight:700;cursor:pointer;">Annuler</button></div></div>';
@@ -11660,6 +11669,8 @@ window.pmLeadsOpen = function (docId) {
   } catch (e) {}
   anon.onchange = function () { orig.disabled = anon.checked; if (anon.checked) orig.value = ''; };
   var cp = $o('pm-ld-cp'), offs = $o('pm-ld-offs');
+  $o('pm-ld-or').onchange = function () { $o('pm-ld-orbox').style.display = this.checked ? 'block' : 'none'; };
+  $o('pm-ld-en').onchange = function () { $o('pm-ld-enbox').style.display = this.checked ? 'block' : 'none'; };
   cp.onchange = function () { if (cp.checked && offs) offs.checked = false; };
   // Éditeur de texte riche
   Array.prototype.forEach.call(ov.querySelectorAll('button[data-cmd]'), function (bt) {
@@ -11674,7 +11685,8 @@ window.pmLeadsOpen = function (docId) {
   $o('pm-ld-no').onclick = close;
   ok.onclick = async function () {
     if (!sel) return;
-    var mxE = parseFloat($o('pm-ld-mxe').value), mxG = parseFloat($o('pm-ld-mxg').value);
+    var numF = function (id) { var v = String($o(id).value || '').replace(',', '.').replace(/[^\d.]/g, ''); return v === '' ? NaN : parseFloat(v); };
+    var mxE = $o('pm-ld-en').checked ? numF('pm-ld-mxe') : NaN, mxG = $o('pm-ld-en').checked ? numF('pm-ld-mxg') : NaN;
     if ((!isNaN(mxE) && mxE < 0) || (!isNaN(mxG) && mxG < 0)) { alert('Les acomptes maximum doivent être des montants positifs.'); return; }
     if (!confirm('Transférer « ' + (p.nom || 'cette fiche') + ' » à ' + sel.nm + ' ?\n\nElle quittera ta liste active et apparaîtra chez lui. Tu la retrouveras dans « Transférés ».')) return;
     ok.disabled = true; ok.textContent = 'Transfert…';
@@ -11682,6 +11694,11 @@ window.pmLeadsOpen = function (docId) {
     var t = { fromId: me.id, fromName: me.fullName || me.name || me.id, fromPhone: me.phone || '', toId: sel.id, toName: sel.nm, date: now, vu: false };
     var pr = []; if ($o('pm-ld-or').checked) pr.push('Orange'); if ($o('pm-ld-en').checked) pr.push('Eneco');
     t.produits = pr;
+    if ($o('pm-ld-or').checked) {
+      var svc = []; Array.prototype.forEach.call(ov.querySelectorAll('.pm-ld-svc'), function (c) { if (c.checked) svc.push(c.value); });
+      t.orange = { services: svc, numClient: String($o('pm-ld-numor').value || '').trim() };
+    }
+    if ($o('pm-ld-en').checked) t.eneco = { numClient: String($o('pm-ld-numen').value || '').trim() };
     if (anon.checked) t.origine = { anonyme: true };
     else if (orig.value !== '' && refs[parseInt(orig.value, 10)]) { var rf = refs[parseInt(orig.value, 10)]; t.origine = { anonyme: false, prenom: rf.prenom, nom: rf.nom, tel: rf.tel || '' }; }
     t.pqs = $o('pm-ld-pqs').checked; t.cadeau = $o('pm-ld-cad').checked; t.contactPrincipal = cp.checked;
