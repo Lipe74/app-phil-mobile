@@ -277,21 +277,12 @@ Outil pour les consultants Phil-Mobile
     <div style="display:flex;align-items:center;gap:10px;">
 
 </div>
-    <div style="position:relative;display:inline-block;">
-    <button onclick="toggleRefreshMenu()"
-        title="Actualiser l'application"
-        style="border:none;background:#fff3e8;color:#f97316;width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:bold;">
-  🔄
-</button>
-    <div id="refresh-menu" style="display:none;position:absolute;right:0;top:46px;background:#fff;border:1px solid #eee;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:3000;min-width:240px;overflow:hidden;">
-      <button onclick="toggleRefreshMenu();forceRefreshApp()" style="display:block;width:100%;text-align:left;padding:12px 16px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:600;color:#1a1a1a;border-bottom:1px solid #f3f3f3;">
-        🔄 Actualiser<br><span style="font-weight:400;color:#9ca3af;font-size:11px;">Rapide, reste connecté</span>
-      </button>
-      <button onclick="toggleRefreshMenu();forceFullReset()" style="display:block;width:100%;text-align:left;padding:12px 16px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:600;color:#dc2626;">
-        🔌 Déconnexion<br><span style="font-weight:400;color:#9ca3af;font-size:11px;">Vide tout le cache et reconnecte-toi</span>
-      </button>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <button onclick="forceRefreshApp()" title="Actualiser : recharge l'application, tu restes connecté" aria-label="Actualiser"
+        style="border:none;background:#fff3e8;color:#f97316;width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:bold;">🔄</button>
+      <button onclick="forceFullReset()" title="Déconnexion : vide le cache et te déconnecte" aria-label="Déconnexion"
+        style="border:none;background:#fee2e2;color:#dc2626;width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:bold;">⏻</button>
     </div>
-  </div>
   </div>
 
   <button onclick="logout()"
@@ -2022,7 +2013,8 @@ STATUT: independant
               </div>
               <div style="margin-bottom:8px;">
                 <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Nouveau mot de passe</div>
-                <input type="password" id="mp-pwd-new" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;">
+                <input type="password" id="mp-pwd-new" oninput="pmPwdRulesUpdate('mp-pwd-new','mp-pwd-rules')" autocomplete="new-password" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;">
+                <div id="mp-pwd-rules" style="font-size:11px;margin-top:4px;line-height:1.5;color:#9ca3af;">⚪ 8 caractères minimum<br>⚪ 1 majuscule<br>⚪ 1 chiffre<br>⚪ 1 caractère spécial (ex. ! ? @ # $ %)</div>
               </div>
               <div style="margin-bottom:10px;">
                 <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Confirmer le nouveau mot de passe</div>
@@ -4628,6 +4620,21 @@ async function uploadProfilPhoto() {
   }
 }
 
+// ---- Règles de mot de passe (Build 16.7) : 8 caractères, 1 majuscule, 1 chiffre, 1 caractère spécial ----
+var PM_PWD_RULES = [
+  { t: '8 caractères minimum', f: function (p) { return p.length >= 8; } },
+  { t: '1 majuscule', f: function (p) { return /[A-Z]/.test(p); } },
+  { t: '1 chiffre', f: function (p) { return /[0-9]/.test(p); } },
+  { t: '1 caractère spécial (ex. ! ? @ # $ %)', f: function (p) { return /[^A-Za-z0-9]/.test(p); } }
+];
+function pmPwdOk(p) { p = String(p || ''); return PM_PWD_RULES.every(function (r) { return r.f(p); }); }
+function pmPwdRulesUpdate(inputId, boxId) {
+  var i = document.getElementById(inputId), b = document.getElementById(boxId); if (!i || !b) return;
+  var v = i.value || '';
+  b.innerHTML = PM_PWD_RULES.map(function (r) { var ok = r.f(v); return '<div style="color:' + (ok ? '#16a34a' : '#9ca3af') + ';">' + (ok ? '✅' : '⚪') + ' ' + r.t + '</div>'; }).join('');
+}
+var PM_PWD_MSG = 'Le mot de passe doit contenir au moins 8 caractères, 1 majuscule, 1 chiffre et 1 caractère spécial.';
+
 // --- Changement de mot de passe (réauthentification requise) ---
 async function submitPasswordChange() {
   const statusEl = document.getElementById('mp-pwd-status');
@@ -4640,9 +4647,9 @@ async function submitPasswordChange() {
     statusEl.textContent = '❌ Merci de remplir tous les champs.';
     return;
   }
-  if (next.length < 8) {
+  if (!pmPwdOk(next)) {
     statusEl.style.color = '#E24B4A';
-    statusEl.textContent = '❌ Le nouveau mot de passe doit contenir au moins 8 caractères.';
+    statusEl.textContent = '❌ ' + PM_PWD_MSG;
     return;
   }
   if (next !== confirmPwd) {
@@ -4662,6 +4669,7 @@ async function submitPasswordChange() {
     document.getElementById('mp-pwd-current').value = '';
     document.getElementById('mp-pwd-new').value = '';
     document.getElementById('mp-pwd-confirm').value = '';
+    pmPwdRulesUpdate('mp-pwd-new', 'mp-pwd-rules');
   } catch(e) {
     console.log('Changement mot de passe impossible:', e.message);
     statusEl.style.color = '#E24B4A';
@@ -6457,9 +6465,10 @@ function pmPwdOpen(mode, forced) {
       '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button style="' + btn + 'background:#f97316;color:#fff;" onclick="pmPwdYes()">Oui, déjà fait</button><button style="' + btn + 'background:#fff;color:#c2410c;" onclick="pmPwdOpen(\'change\', false)">Non, je le change</button></div>';
   } else {
     h += '<div style="font-size:17px;font-weight:800;margin-bottom:8px;">🔑 Choisis ton mot de passe</div>' +
-      '<div style="font-size:12px;color:#666;margin-bottom:10px;">' + (forced ? 'Pour ta sécurité, remplace ton mot de passe temporaire par le tien.' : 'Saisis ton mot de passe actuel puis ton nouveau mot de passe.') + ' (8 caractères minimum)</div>' +
+      '<div style="font-size:12px;color:#666;margin-bottom:10px;">' + (forced ? 'Pour ta sécurité, remplace ton mot de passe temporaire par le tien.' : 'Saisis ton mot de passe actuel puis ton nouveau mot de passe.') + ' Règles : 8 caractères, 1 majuscule, 1 chiffre, 1 caractère spécial.</div>' +
       '<input id="pm-pwd-cur" type="password" placeholder="Mot de passe actuel" autocomplete="current-password" style="' + inp + '">' +
-      '<input id="pm-pwd-new" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password" style="' + inp + '">' +
+      '<input id="pm-pwd-new" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password" oninput="pmPwdRulesUpdate(\'pm-pwd-new\',\'pm-pwd-rules\')" style="' + inp + 'margin-bottom:4px;">' +
+      '<div id="pm-pwd-rules" style="font-size:11px;line-height:1.5;color:#9ca3af;margin-bottom:10px;">⚪ 8 caractères minimum<br>⚪ 1 majuscule<br>⚪ 1 chiffre<br>⚪ 1 caractère spécial (ex. ! ? @ # $ %)</div>' +
       '<input id="pm-pwd-conf" type="password" placeholder="Confirmer le nouveau mot de passe" autocomplete="new-password" style="' + inp + '">' +
       '<div id="pm-pwd-msg" style="font-size:12px;min-height:16px;color:#E24B4A;margin-bottom:8px;"></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button style="' + btn + 'background:#f97316;color:#fff;" onclick="pmPwdSave()">Enregistrer</button>' +
@@ -6481,7 +6490,7 @@ window.pmPwdSave = async function () {
   var msg = document.getElementById('pm-pwd-msg');
   var cur = document.getElementById('pm-pwd-cur').value, nw = document.getElementById('pm-pwd-new').value, cf = document.getElementById('pm-pwd-conf').value;
   if (!cur || !nw || !cf) { msg.textContent = 'Merci de remplir tous les champs.'; return; }
-  if (nw.length < 8) { msg.textContent = 'Le nouveau mot de passe doit contenir au moins 8 caractères.'; return; }
+  if (!pmPwdOk(nw)) { msg.textContent = PM_PWD_MSG; return; }
   if (nw !== cf) { msg.textContent = 'Les deux mots de passe ne correspondent pas.'; return; }
   if (nw === cur) { msg.textContent = 'Le nouveau mot de passe doit être différent de l\'actuel.'; return; }
   msg.style.color = '#6b7280'; msg.textContent = 'Modification en cours...';
@@ -16683,12 +16692,6 @@ window.forceRefreshApp = function(){
 
 };
 
-window.toggleRefreshMenu = function(){
-  const menu = document.getElementById('refresh-menu');
-  if (!menu) return;
-  menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
-};
-
 window.forceFullReset = async function(){
   if (!confirm("Réinitialisation complète : tout le cache sera vidé et vous serez déconnecté(e). Vous devrez vous reconnecter avec votre email et mot de passe. Continuer ?")) return;
 
@@ -16713,14 +16716,6 @@ window.forceFullReset = async function(){
   location.href = location.pathname + '?reset=' + Date.now();
 };
 
-// Fermer le petit menu si on clique ailleurs sur la page
-document.addEventListener('click', function(e){
-  const menu = document.getElementById('refresh-menu');
-  if (!menu || menu.style.display !== 'block') return;
-  if (!e.target.closest('#refresh-menu') && e.target.getAttribute('onclick') !== 'toggleRefreshMenu()') {
-    menu.style.display = 'none';
-  }
-});
 // --- Réunion Teams (visio récurrente, section Communication) ---
 let pmTeamsLink = null;
 

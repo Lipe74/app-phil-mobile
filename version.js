@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.6 - Améliorations";
+  scope.APP_VERSION = "16.7 - Mot de passe et boutons";
 })();

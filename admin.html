@@ -245,7 +245,7 @@
   <div class="header">
     <div>
       <h1>🧰 Admin Phil-Mobile</h1>
-      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 16.6 - Améliorations</div>
+      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 16.7 - Mot de passe et boutons</div>
     </div>
     <button onclick="adminLogout()">🚪 Déconnexion</button>
   </div>
@@ -2603,7 +2603,8 @@ const BN_PENDING = [
   { build: '16.3', title: "Simulateur Eneco lié au CRM + acompte maximum", description: "- Simulateur Eneco : la carte Client est maintenant comme celle d'Orange (société, N° TVA, e-mail) avec « Importer un prospect / client » depuis le CRM. Le simulateur s'ouvre aussi directement depuis une fiche.\n- L'offre Eneco s'enregistre dans le CRM : sur la fiche trouvée (par téléphone ou e-mail, avec confirmation si le nom diffère) ou dans un nouveau prospect (source Énergie). Bouton « Enregistrer dans la fiche CRM » et enregistrement automatique à la génération du PDF.\n- Fiches Prospects et Gestion Clients : boutons « ➕ Offre Orange » et « ⚡ Offre Eneco », et les offres Eneco s'affichent dans la fiche avec leur statut.\n- Nouveau : acompte maximum souhaité (électricité et gaz). Chaque offre indique si son coût réel rentre dans le budget, sinon la régularisation estimée. Repris dans l'offre PDF et le résumé WhatsApp.\n- Client professionnel (TVA ou société) : mention « tarif pro à confirmer » dans l'offre.\n- Le simulateur Eneco a maintenant sa propre icône (éclair) et peut s'installer comme une application." },
   { build: '16.4', title: "Améliorations et corrections", description: "- Améliorations du suivi des prospects et de la gestion de ton réseau.\n- Corrections et petites optimisations." },
   { build: '16.5', title: "Eneco : compteur jour/nuit", description: "- Simulateur Eneco : pour un nouveau client sans historique, tu choisis maintenant le type de compteur (simple, bi-horaire jour/nuit, ou bi-horaire + exclusif nuit). La répartition heures pleines / heures creuses est calculée automatiquement et reste modifiable.\n- L'exclusif nuit est proposé quand le chauffage ou le boiler est électrique.\n- Améliorations du suivi des prospects.\n- Corrections et petites optimisations." },
-  { build: '16.6', title: "Améliorations et corrections", description: "- Améliorations du suivi des prospects.\n- Corrections et petites optimisations." }
+  { build: '16.6', title: "Améliorations et corrections", description: "- Améliorations du suivi des prospects.\n- Corrections et petites optimisations." },
+  { build: '16.7', title: "Mot de passe renforcé et boutons plus clairs", description: "- Mot de passe : il doit maintenant contenir au moins 8 caractères, 1 majuscule, 1 chiffre et 1 caractère spécial. Les conditions s'affichent en direct quand tu le choisis.\n- En haut à droite, deux boutons séparés : 🔄 Actualiser (tu restes connecté) et ⏻ Déconnexion (vide le cache et te déconnecte).\n- Corrections et petites optimisations." }
 ];
 function bnNormBuild(b) { return String(b || '').replace(/^\s*build\s*/i, '').trim(); }
 // Notes du code pas encore publiées (comparaison avec les builds publiés dans Firestore), de la plus ancienne à la plus récente
@@ -7579,9 +7580,9 @@ window.confirmEdit = async function () {
   if (email && currentEditOriginalEmail && email.toLowerCase() !== currentEditOriginalEmail.toLowerCase()) {
     const confirmed = confirm(
       "⚠️ Attention : tu modifies l'email de connexion.\n\n" +
-      "Ceci ne change PAS le compte Firebase Authentication (utilisé pour se connecter), seulement les coordonnées affichées sur les offres.\n\n" +
-      "Si le consultant doit aussi changer son email de connexion, fais-le manuellement dans Firebase Authentication, sinon il ne pourra plus se connecter avec ce nouvel email.\n\n" +
-      "Continuer la mise à jour des coordonnées quand même ?"
+      "L'email de la fiche sert aussi à la connexion : il doit être IDENTIQUE à celui du compte dans Firebase Authentication.\n\n" +
+      "Ceci ne modifie PAS le compte Firebase Authentication. Si ce n'est pas déjà fait, crée d'abord le compte avec le nouvel email dans Firebase Authentication (Add user). Sinon le consultant ne pourra plus se connecter.\n\n" +
+      "Enregistrer le nouvel email sur la fiche ?"
     );
     if (!confirmed) return;
   }
