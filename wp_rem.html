@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Calculateur de Commissions</title>
 <script src="version.js"></script>
+<script>
+// Vérifie en arrière-plan si une version plus récente est en ligne et recharge la page si c'est le cas
+// (évite de rester sur une vieille version sans devoir actualiser).
+(function(){
+  fetch('version.js?t='+Date.now(), {cache:'no-store'})
+    .then(function(r){ return r.text(); })
+    .then(function(txt){
+      var m = txt.match(/APP_VERSION\s*=\s*"([^"]+)"/);
+      if (m && window.APP_VERSION && m[1] !== window.APP_VERSION) location.reload();
+    })
+    .catch(function(){});
+})();
+</script>
 <style>
   :root {
     --navy:#0b2a5b; --navy2:#12397a; --orange:#FF681D; --orange-d:#e5560b; --orange-pale:#FFF3E8;
@@ -18,9 +31,15 @@
 
   .container { max-width:1180px; margin:0 auto; padding:14px 14px 0; }
 
-  .page-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
-  .page-head h1 { font-size:1.15rem; font-weight:800; color:var(--navy); }
-  .ver-pill { background:var(--orange-pale); color:var(--orange); border:1px solid var(--orange); border-radius:999px; padding:3px 11px; font-size:11px; font-weight:700; white-space:nowrap; }
+  /* En-tête bleu, comme les simulateurs Orange et Eneco */
+  .hdr { background:var(--navy); color:#fff; border-radius:16px; padding:16px 20px; margin-bottom:14px; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .hdr::after { content:""; position:absolute; left:0; right:0; bottom:0; height:5px; background:linear-gradient(90deg,var(--orange) 0 33%,var(--green) 33% 66%,var(--blue) 66% 100%); }
+  .hdr-title { font-size:21px; font-weight:800; }
+  .hdr-by { font-weight:400; font-size:14px; opacity:.85; }
+  .hdr-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .hdr-pill { display:inline-block; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3); color:#fff; border-radius:999px; padding:4px 12px; font-size:11px; font-weight:700; font-family:inherit; white-space:nowrap; }
+  .hdr-btn { cursor:pointer; transition:background .15s; }
+  .hdr-btn:hover { background:rgba(255,255,255,.28); }
 
   .table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:var(--radius); margin-bottom:16px; box-shadow:var(--shadow); background:var(--white); border:1px solid var(--line); }
   table { width:100%; border-collapse:separate; border-spacing:0; background:var(--white); }
@@ -76,9 +95,6 @@
   .cat-card .cat-amount { font-size:1.35rem; font-weight:800; color:var(--txt); font-variant-numeric:tabular-nums; }
   .cat-card .cat-amount.zero { color:#c5cdd9; }
 
-  .reset-btn { display:inline-flex; align-items:center; gap:8px; background:#fff; border:1.5px solid var(--line); border-radius:9px; padding:7px 16px; font-family:inherit; font-size:.8rem; font-weight:700; color:var(--mut); cursor:pointer; transition:all .15s; margin-bottom:14px; }
-  .reset-btn:hover { border-color:var(--orange); color:var(--orange); }
-
 
   /* Produit centré, en-tête de même bleu */
   thead th:first-child, thead tr:nth-child(2) th:first-child { background:var(--navy2); text-align:center; padding-left:6px; }
@@ -116,11 +132,12 @@
   /* Petit écran = GSM en portrait ou en paysage */
   @media (max-width:600px), (max-height:500px) {
     .container { padding:8px 8px 0; }
-    .page-head h1 { font-size:1rem; }
+    .hdr { padding:12px 14px; }
+    .hdr-title { font-size:16px; }
+    .hdr-by { font-size:12px; }
     #mini-total { display:flex; position:sticky; top:0; z-index:20; align-items:center; justify-content:space-between; background:var(--orange); color:#fff; border-radius:10px; padding:7px 14px; margin-bottom:8px; box-shadow:0 2px 10px rgba(0,0,0,.15); }
     #mini-total .l { font-size:.7rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:#fff3e8; }
     #mini-total .a { font-size:1.15rem; font-weight:800; font-variant-numeric:tabular-nums; }
-    .reset-btn { padding:5px 12px; margin-bottom:8px; font-size:.75rem; }
     thead th:first-child { min-width:0 !important; }
     thead th { font-size:.6rem; padding:7px 5px; }
     .row-label { padding:8px 7px 8px 9px; font-size:.7rem; white-space:normal; min-width:84px; line-height:1.2; }
@@ -156,11 +173,16 @@
 <div id="app-content">
 <div class="container">
 
-  <div class="page-head"><h1>💰 Calculateur de commissions</h1><span class="ver-pill">Version stable : <span id="app-version-1">…</span></span></div>
+  <div class="hdr">
+    <div class="hdr-title">💰 Simulateur de commissions <span class="hdr-by">· By Phil-Mobile</span></div>
+    <div class="hdr-actions">
+      <button type="button" class="hdr-pill hdr-btn" onclick="resetAll()">↺ Réinitialiser</button>
+      <button type="button" class="hdr-pill hdr-btn" id="pdfBtn" onclick="exportPdf()">📄 PDF</button>
+      <span class="hdr-pill">Build : <span id="app-version-1">…</span></span>
+    </div>
+  </div>
 
   <div id="mini-total"><span class="l">Total commission</span><span class="a" id="miniTotal">0,00 €</span></div>
-
-<button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
 
   <div class="table-wrap">
   <table id="commTable">
@@ -443,6 +465,67 @@ function resetAll() {
 
 buildTable();
 recalc();
+
+// ===== Export PDF de la simulation (lignes utilisées uniquement) =====
+const GROUPS = ['Business Consultant','SC ou +','Convergence','Portabilité','Soho-indép.'];
+const CAT_COL = { fixe:'#0b2a5b', mobile:'#FF681D', energy:'#5f8a00', other:'#6b7a90' };
+function escH(x){ return String(x==null?'':x).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function loadScript(src){
+  return new Promise(function(res, rej){
+    var el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = function(){ rej(new Error('chargement impossible : '+src)); };
+    document.head.appendChild(el);
+  });
+}
+async function exportPdf(){
+  const rows = [], cats = { fixe:0, mobile:0, energy:0, other:0 };
+  let grand = 0;
+  products.forEach((p, pi) => {
+    p.rates.forEach((rate, ci) => {
+      if (rate === null) return;
+      const q = vals[getKey(pi, ci)] || 0;
+      if (q <= 0) return;
+      const sub = q * rate;
+      rows.push({ label:p.label, cat:p.cat, group:GROUPS[ci], q:q, rate:rate, sub:sub });
+      cats[p.cat] += sub; grand += sub;
+    });
+  });
+  if (!rows.length) { alert('Saisis au moins une quantité avant d\'enregistrer le PDF.'); return; }
+  const btn = document.getElementById('pdfBtn'), old = btn.textContent;
+  btn.disabled = true; btn.textContent = '⏳ PDF…';
+  try {
+    if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const now = new Date(), day = now.toLocaleDateString('fr-BE');
+    const iso = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+    const who = new URLSearchParams(location.search).get('consultantName') || 'Phil-Mobile';
+    const tr = rows.map(r => '<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:'+CAT_COL[r.cat]+'"></span>'+escH(r.label)+'</td><td>'+escH(r.group)+'</td><td class="r">'+r.q+'</td><td class="r">'+fmt(r.rate)+'</td><td class="r">'+fmt(r.sub)+'</td></tr>').join('');
+    const catBox = (name, key, col) => '<div style="flex:1;border:1px solid #e3e9f2;border-top:4px solid '+col+';border-radius:10px;padding:8px 12px;"><div style="font-size:10px;font-weight:800;color:#6b7a90;text-transform:uppercase;">'+name+'</div><div style="font-size:16px;font-weight:800;">'+fmt(cats[key])+'</div></div>';
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;background:#fff;';
+    wrap.innerHTML = '<div id="pdfDoc" style="font-family:Arial,sans-serif;color:#1e2a3d;background:#fff;padding:24px;width:760px;box-sizing:border-box;">'
+      + '<style>#pdfDoc table{width:100%;border-collapse:collapse;font-size:12.5px}#pdfDoc th{background:#0b2a5b;color:#fff;padding:8px;text-align:left}#pdfDoc th.r,#pdfDoc td.r{text-align:right}#pdfDoc td{padding:8px;border-bottom:1px solid #eef2f8}#pdfDoc tr.tot td{font-weight:800;background:#fff1e8;color:#c2410c;border-bottom:none;font-size:14px}</style>'
+      + '<div style="background:#0b2a5b;color:#fff;border-radius:12px 12px 0 0;padding:18px 22px;"><div style="font-size:22px;font-weight:800;">💰 COMMISSIONS — SIMULATION</div><div style="font-size:12px;opacity:.85;margin-top:4px;">Phil-Mobile · Consultant : '+escH(who)+' · '+day+'</div></div>'
+      + '<div style="height:5px;border-radius:0 0 12px 12px;background:linear-gradient(90deg,#FF681D 0 33%,#84BD00 33% 66%,#00A7FF 66% 100%);margin-bottom:16px;"></div>'
+      + '<div style="border:1px solid #e3e9f2;border-radius:10px;padding:12px 16px;margin-bottom:14px;"><div style="color:#0b2a5b;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #FF681D;display:inline-block;padding-bottom:4px;margin-bottom:10px;">Détail</div>'
+      + '<table><tr><th>Produit</th><th>Type</th><th class="r">Qté</th><th class="r">€ / u</th><th class="r">Sous-total</th></tr>'+tr+'<tr class="tot"><td colspan="4">TOTAL COMMISSION CLIENT</td><td class="r">'+fmt(grand)+'</td></tr></table></div>'
+      + '<div style="display:flex;gap:10px;">'+catBox('Fixe / Internet','fixe','#0b2a5b')+catBox('Mobile','mobile','#FF681D')+catBox('Énergie','energy','#84BD00')+catBox('Autres','other','#6b7a90')+'</div>'
+      + '<div style="border:1px solid #e3e9f2;border-radius:10px;padding:12px 16px;margin-top:14px;font-size:11px;color:#6b7a90;font-style:italic;line-height:1.6;">ℹ️ Les décodeurs supplémentaires, Ligne Fixe et options (TV, Disney, Netflix…) ne sont pas rémunérés.<br>ℹ️ Si vous ajoutez un contrat sur un numéro de client Orange existant, la Domiciliation ne sera pas comptée.<br>Simulation indicative, non contractuelle.</div>'
+      + '</div>';
+    document.body.appendChild(wrap);
+    try {
+      const el = wrap.firstChild, scale = 2;
+      const canvas = await window.html2canvas(el, { scale:scale, useCORS:true, backgroundColor:'#ffffff', scrollX:0, scrollY:0, windowWidth:800,
+        onclone: function(d){ var w = d.getElementById('pdfDoc').parentNode; w.style.position = 'absolute'; w.style.left = '0'; w.style.top = '0'; } });
+      const mm = 25.4/(96*scale), mg = 10;
+      const Wd = canvas.width*mm + mg*2, Ht = canvas.height*mm + mg*2;
+      const pdf = new window.jspdf.jsPDF({ unit:'mm', format:[Wd, Ht], orientation:(Wd > Ht ? 'landscape' : 'portrait') });
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.98), 'JPEG', mg, mg, canvas.width*mm, canvas.height*mm);
+      pdf.save('Commissions-' + iso + '.pdf');
+    } finally { document.body.removeChild(wrap); }
+  } catch (e) {
+    console.error(e); alert('Création du PDF impossible : ' + (e.message || e));
+  } finally { btn.disabled = false; btn.textContent = old; }
+}
 </script>
 <script>
 const appVersionNumberOnly = (window.APP_VERSION || '?').split(' - ')[0];
