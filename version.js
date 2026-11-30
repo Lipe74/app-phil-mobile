@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.10 - Simulateurs et PDF commissions";
+  scope.APP_VERSION = "16.11 - Nouveau design";
 })();
