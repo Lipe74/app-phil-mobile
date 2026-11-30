@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.3 - Eneco lié au CRM";
+  scope.APP_VERSION = "16.4 - Gestion des leads";
 })();

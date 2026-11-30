@@ -704,6 +704,9 @@ Outil pour les consultants Phil-Mobile
   <button onclick="showCrmPanel('panel-crm-consultants')" class="menu-item" id="btn-crm-consultants">
     👨‍💼 Gestion Consultants
   </button>
+  <button onclick="showCrmPanel('panel-leads')" class="menu-item" id="btn-leads" style="display:none;">
+    ➡️ Gestion des leads
+  </button>
 </div>
 
 <button onclick="showCrmPanel('panel-recommander')" class="menu-item pm-vente" id="btn-recommander">
@@ -1247,6 +1250,18 @@ OPERATEUR: Proximus
             </details>
             <input id="crm-cl-search" type="text" placeholder="🔍 Rechercher..." oninput="filterCrmList('clients')" style="width:100%;padding:8px 12px;border:1px solid #f97316;border-radius:8px;font-size:13px;margin-bottom:10px;box-sizing:border-box;">
             <div id="crm-cl-list" style="font-size:13px;color:#666;">Chargement...</div>
+          </div>
+
+          <!-- Panel Gestion des leads (Build 16.4) : leads transférés à ma lignée -->
+          <div id="panel-leads" class="script-panel" style="display:none;border:1px solid #6366f1;border-radius:12px;padding:20px;background:#fff;overflow-y:auto;">
+            <h2 style="color:#4338ca;margin:0 0 6px;font-size:16px;">➡️ Gestion des leads</h2>
+            <div style="font-size:12px;color:#6b7280;margin-bottom:12px;">Tous les prospects que tu as transférés à ta lignée, avec leur statut actuel. Pour transférer, ouvre <b>🎯 Prospects Clients</b> et clique sur « ➡️ Transférer » sur la fiche.</div>
+            <div id="leads-stats" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <input id="leads-search" type="search" oninput="leadsRender()" placeholder="Rechercher (client, consultant)" style="flex:1;min-width:160px;padding:8px 10px;border:1px solid #ddd;border-radius:8px;font-size:13px;">
+              <select id="leads-filter" onchange="leadsRender()" style="padding:8px;border:1px solid #ddd;border-radius:8px;font-size:13px;"><option value="">Tous les statuts</option></select>
+            </div>
+            <div id="leads-list" style="font-size:13px;color:#666;">Chargement...</div>
           </div>
 
           <!-- Panel Gestion Consultants -->
@@ -2734,7 +2749,7 @@ var PM_ID_FAMILY = {
   'btn-contrats': 'clients', 'btn-crm-clients': 'clients', 'btn-referents': 'clients', 'btn-simulateur': 'clients',
   'btn-prosp-clients': 'prospectsClients', 'btn-prosp-consultants': 'prospectsConsultants',
   'btn-rdvs': 'rdv', 'btn-mon-qr': 'rdv',
-  'btn-crm-consultants': 'consultants', 'btn-recommander': 'consultants', 'menu-monprofil': 'consultants'
+  'btn-crm-consultants': 'consultants', 'btn-leads': 'consultants', 'btn-recommander': 'consultants', 'menu-monprofil': 'consultants'
 };
 var PM_ACCENTS = [['Orange Phil-Mobile', '#f97316'], ['Bleu', '#1e40af'], ['Turquoise', '#0d9488'], ['Vert', '#16a34a'], ['Violet', '#7c3aed'], ['Rose', '#db2777'], ['Rouge', '#dc2626'], ['Ardoise', '#475569']];
 window._pmTheme = {};
@@ -6485,6 +6500,7 @@ function doUnlock(user) {
   pmCurrentUser = user;
   window.pmCurrentUser = user;
   setTimeout(function () { pmPwdCheck(user); }, 1500);
+  setTimeout(function () { try { pmLeadsInit(); pmLeadsCheckNew(); } catch (e) {} }, 3000);
   startExpirationWatcher(user.id);
   document.getElementById('rem-lock').style.display = 'none';
   document.getElementById('rem-error').style.display = 'none';
@@ -8790,6 +8806,7 @@ window.showCrmPanel = function(panelId) {
   document.body.classList.add('mobile-panel-open');
   if (panelId === 'panel-crm-clients') crmLoadClients();
   if (panelId === 'panel-crm-consultants') crmLoadConsultants();
+  if (panelId === 'panel-leads') leadsOpen();
   if (panelId === 'panel-contrats' && typeof ctrInit === 'function') ctrInit();
   if (panelId === 'panel-simulateur') simOpen();
   if (panelId === 'panel-maj') majOpen();
@@ -11419,10 +11436,173 @@ window.pmOffreDelete = async function (coll, docId, offreId) {
   } catch (e) { alert('Suppression impossible : ' + e.message); }
 };
 
+
+// ===== Transfert de leads (Build 16.4) : un prospect client passe à un consultant de ma lignée =====
+// Réglage settings/leadsTransfer = { mode: 'admin' | 'pilot' | 'all', pilotIds: [] } (admin = Moi seul, par défaut). Réception toujours active.
+window._pmLeadsOk = false; window._pmLeadsLoaded = false; window._pclSent = []; var _pclSentUnsub = null;
+async function pmLeadsInit() {
+  if (window._pmLeadsLoaded) return;
+  window._pmLeadsLoaded = true;
+  var u = window.pmCurrentUser || {}, ok = u.isAdmin === true;
+  try {
+    var snap = await window.getDoc(window.doc(window.db, 'settings', 'leadsTransfer'));
+    var c = snap.exists() ? snap.data() : { mode: 'admin' };
+    if (c.mode === 'all') ok = true;
+    else if (c.mode === 'pilot' && Array.isArray(c.pilotIds) && c.pilotIds.indexOf(u.id) >= 0) ok = true;
+  } catch (e) { console.log('Réglage transfert de leads illisible:', e.message); }
+  window._pmLeadsOk = ok;
+  var lb = document.getElementById('btn-leads'); if (lb) lb.style.display = ok ? '' : 'none';
+  if (ok) pmLeadsWatchSent();
+  try { pclRenderList(window._pclData || []); } catch (e) {}
+}
+function pmLeadsWatchSent() {
+  if (_pclSentUnsub || !window.onSnapshot) return;
+  var me = window.pmCurrentUser.id;
+  _pclSentUnsub = window.onSnapshot(window.query(window.collection(window.db, 'prospectsClients'), window.where('transfertDe', 'array-contains', me)), function (snap) {
+    var l = [];
+    snap.forEach(function (d) { var x = d.data(); if (x.consultantId !== me) l.push(Object.assign({ docId: d.id }, x)); });
+    l.sort(function (a, b) { return new Date((b.transfert || {}).date || 0) - new Date((a.transfert || {}).date || 0); });
+    window._pclSent = l;
+    try { pclRenderList(window._pclData || []); } catch (e) {}
+    try { if (document.getElementById('panel-leads').style.display === 'block') leadsRender(); } catch (e) {}
+  }, function (err) { _pclSentUnsub = null; console.log('Leads transférés illisibles:', err.message); });
+}
+// Notification : au lancement, signale les leads reçus pas encore vus
+async function pmLeadsCheckNew() {
+  var u = window.pmCurrentUser; if (!u || !u.id || !window.getDocs) return;
+  try {
+    var snap = await window.getDocs(window.query(window.collection(window.db, 'prospectsClients'), window.where('consultantId', '==', u.id), window.where('transfert.vu', '==', false)));
+    if (snap.size > 0) pcToast('📨 ' + snap.size + ' nouveau' + (snap.size > 1 ? 'x' : '') + ' lead' + (snap.size > 1 ? 's' : '') + ' reçu' + (snap.size > 1 ? 's' : '') + ' : voir Prospects Clients');
+  } catch (e) { console.log('Leads reçus illisibles:', e.message); }
+}
+window.pmLeadsMarkSeen = async function () {
+  var me = window.pmCurrentUser.id;
+  var todo = (window._pclData || []).filter(function (p) { return p.transfert && p.transfert.toId === me && p.transfert.vu === false; });
+  for (var i = 0; i < todo.length; i++) {
+    try { await window.updateDoc(window.doc(window.db, 'prospectsClients', todo[i].docId), { 'transfert.vu': true }); } catch (e) { console.log('Lead non marqué vu:', e.message); }
+  }
+};
+function pmLeadsRecvHtml(p) {
+  var t = p.transfert; if (!t || t.toId !== (window.pmCurrentUser || {}).id) return '';
+  var dt = t.date ? new Date(t.date).toLocaleDateString('fr-BE') : '';
+  return '<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:6px 9px;margin:6px 0;font-size:12px;color:#312e81;">📨 <b>Reçu de ' + pcEsc(t.fromName || t.fromId) + '</b>' + (dt ? ' le ' + pcEsc(dt) : '') + ' <span style="background:#fff;border:1px solid #c7d2fe;border-radius:99px;padding:0 7px;font-size:10px;font-weight:700;">Pour ton PQS</span>'
+    + (t.note ? '<div style="margin-top:3px;white-space:pre-wrap;">📝 ' + pcEsc(t.note) + '</div>' : '') + '</div>';
+}
+function pmLeadsBannerHtml() {
+  var me = (window.pmCurrentUser || {}).id;
+  var n = (window._pclData || []).filter(function (p) { return p.transfert && p.transfert.toId === me && p.transfert.vu === false; }).length;
+  if (!n) return '';
+  return '<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:13px;color:#312e81;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">📨 <b>' + n + ' nouveau' + (n > 1 ? 'x' : '') + ' lead' + (n > 1 ? 's' : '') + ' reçu' + (n > 1 ? 's' : '') + '</b> (repérable' + (n > 1 ? 's' : '') + ' au bandeau « Reçu de… »)'
+    + '<button type="button" onclick="pmLeadsMarkSeen()" style="padding:3px 10px;border:1px solid #6366f1;border-radius:6px;background:#fff;color:#4338ca;font-size:11px;font-weight:700;cursor:pointer;">OK, vu</button></div>';
+}
+function pmLeadsSentHtml() {
+  if (!window._pmLeadsOk) return '';
+  var l = window._pclSent || [];
+  if (!l.length) return '';
+  var rows = l.map(function (p) {
+    var t = p.transfert || {}, dt = t.date ? new Date(t.date).toLocaleDateString('fr-BE') : '';
+    return '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:8px 11px;margin-bottom:6px;background:#fafafa;font-size:12px;color:#444;">'
+      + '<b style="font-size:13px;">' + pcEsc(p.nom || 'Sans nom') + '</b> <span style="' + pclStatusStyle(p.statut) + 'display:inline-block;border-radius:99px;padding:1px 8px;font-size:10px;font-weight:700;margin-left:4px;">' + pcEsc(p.statut || 'Nouveau') + '</span>'
+      + '<div style="margin-top:2px;">➡️ Transféré à <b>' + pcEsc(t.toName || t.toId || '') + '</b>' + (dt ? ' le ' + pcEsc(dt) : '') + '</div>'
+      + (t.note ? '<div style="color:#6b7280;white-space:pre-wrap;">📝 ' + pcEsc(t.note) + '</div>' : '') + '</div>';
+  }).join('');
+  var conv = l.filter(function (p) { return p.statut === 'Converti'; }).length;
+  return '<details style="margin-top:14px;"><summary style="font-size:13px;font-weight:800;cursor:pointer;color:#1a1a1a;">➡️ Transférés (' + l.length + (conv ? ' · ' + conv + ' converti' + (conv > 1 ? 's' : '') : '') + ')</summary><div style="margin-top:8px;">' + rows + '</div></details>';
+}
+function pmLeadsBtn(p) {
+  if (!window._pmLeadsOk) return '';
+  return '<button type="button" title="Transférer cette fiche à un consultant de ma lignée" onclick="pmLeadsOpen(\'' + p.docId + '\')" style="padding:4px 9px;border:1px solid #6366f1;border-radius:6px;background:#eef2ff;color:#4338ca;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">➡️ Transférer</button>';
+}
+window.leadsOpen = async function () {
+  await pmLeadsInit();
+  var f = document.getElementById('leads-filter');
+  if (f && f.options.length < 2) PC_STATUTS.forEach(function (st) { var o = document.createElement('option'); o.value = st; o.textContent = st; f.appendChild(o); });
+  leadsRender();
+};
+window.leadsRender = function () {
+  var box = document.getElementById('leads-list'); if (!box) return;
+  if (!window._pmLeadsOk) { box.innerHTML = '<div style="color:#999;">Cette fonction n\'est pas activée pour ton compte.</div>'; return; }
+  var all = window._pclSent || [];
+  var stats = document.getElementById('leads-stats');
+  if (stats) {
+    var cnt = {}; all.forEach(function (p) { var k = p.statut || 'Nouveau'; cnt[k] = (cnt[k] || 0) + 1; });
+    stats.innerHTML = '<span style="background:#eef2ff;color:#4338ca;border-radius:99px;padding:3px 11px;font-size:12px;font-weight:800;">' + all.length + ' envoyé' + (all.length > 1 ? 's' : '') + '</span>'
+      + Object.keys(cnt).map(function (k) { return '<span style="' + pclStatusStyle(k) + 'border-radius:99px;padding:3px 10px;font-size:11px;font-weight:700;">' + pcEsc(k) + ' · ' + cnt[k] + '</span>'; }).join('');
+  }
+  var t = String((document.getElementById('leads-search') || {}).value || '').trim().toLowerCase(), st = (document.getElementById('leads-filter') || {}).value || '';
+  var l = all.filter(function (p) {
+    if (st && (p.statut || 'Nouveau') !== st) return false;
+    var tr = p.transfert || {};
+    return !t || (String(p.nom || '') + ' ' + String(p.tel || '') + ' ' + String(p.societe || '') + ' ' + String(tr.toName || '')).toLowerCase().indexOf(t) >= 0;
+  });
+  if (!all.length) { box.innerHTML = '<div style="color:#999;">Aucun lead transféré pour le moment.</div>'; return; }
+  if (!l.length) { box.innerHTML = '<div style="color:#999;">Aucun résultat.</div>'; return; }
+  box.innerHTML = l.map(function (p) {
+    var tr = p.transfert || {}, dt = tr.date ? new Date(tr.date).toLocaleDateString('fr-BE') : '';
+    return '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:9px 12px;margin-bottom:7px;background:#fff;">'
+      + '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center;"><b style="font-size:14px;">' + pcEsc(p.nom || 'Sans nom') + '</b>'
+      + '<span style="' + pclStatusStyle(p.statut) + 'border-radius:99px;padding:2px 10px;font-size:11px;font-weight:700;">' + pcEsc(p.statut || 'Nouveau') + '</span></div>'
+      + '<div style="font-size:12px;color:#444;margin-top:3px;">➡️ <b>' + pcEsc(tr.toName || tr.toId || '') + '</b>' + (dt ? ' · transféré le ' + pcEsc(dt) : '') + (tr.vu === false ? ' · <span style="color:#b45309;font-weight:700;">pas encore vu</span>' : '') + '</div>'
+      + (p.tel ? '<div style="font-size:12px;color:#444;">📞 ' + pcEsc(crmTelDisp(p.tel)) + (p.societe ? ' · ' + pcEsc(p.societe) : '') + '</div>' : '')
+      + (tr.note ? '<div style="font-size:12px;color:#6b7280;white-space:pre-wrap;margin-top:2px;">📝 ' + pcEsc(tr.note) + '</div>' : '')
+      + ((p.offres || []).length ? '<div style="font-size:11px;color:#6b7280;margin-top:2px;">📄 ' + p.offres.length + ' offre' + (p.offres.length > 1 ? 's' : '') + '</div>' : '')
+      + '</div>';
+  }).join('');
+};
+window.pmLeadsOpen = function (docId) {
+  var p = (window._pclData || []).find(function (x) { return x.docId === docId; });
+  if (!p) return;
+  var me = window.pmCurrentUser, levels = [];
+  try { levels = ptsDownline(me.id); } catch (e) {}
+  var cands = [];
+  levels.forEach(function (lv, i) { lv.forEach(function (u) { if (u.active !== false) cands.push({ id: u.id, nm: u.fullName || u.name || u.id, lv: i + 1 }); }); });
+  cands.sort(function (a, b) { return (a.lv - b.lv) || a.nm.localeCompare(b.nm, 'fr'); });
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:460px;width:100%;max-height:88vh;display:flex;flex-direction:column;padding:16px;font-family:Arial,sans-serif;">'
+    + '<div style="font-weight:800;font-size:17px;margin-bottom:4px;">➡️ Transférer ' + pcEsc(p.nom || 'cette fiche') + '</div>'
+    + '<div style="font-size:12px;color:#6b7280;margin-bottom:8px;">La fiche (offres, notes, historique) part chez le consultant choisi. Il verra « Reçu de ' + pcEsc(me.fullName || me.name || '') + ' ».</div>'
+    + '<input id="pm-ld-q" type="search" placeholder="Rechercher un consultant" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #ddd;border-radius:10px;font-size:15px;margin-bottom:6px;">'
+    + '<div id="pm-ld-list" style="overflow-y:auto;flex:1;min-height:90px;max-height:240px;font-size:14px;margin-bottom:8px;"></div>'
+    + '<textarea id="pm-ld-note" rows="3" placeholder="Note pour le consultant (facultatif) : ex. intéressé par Eneco, rappeler après 17h" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #ddd;border-radius:10px;font-size:14px;font-family:inherit;resize:vertical;"></textarea>'
+    + '<div style="display:flex;gap:8px;margin-top:10px;"><button type="button" id="pm-ld-ok" disabled style="flex:1;padding:11px;border-radius:10px;border:none;background:#9ca3af;color:#fff;font-weight:700;font-size:14px;cursor:not-allowed;">Transférer</button><button type="button" id="pm-ld-no" style="padding:11px 16px;border-radius:10px;border:1px solid #ddd;background:#fff;color:#777;font-weight:700;cursor:pointer;">Annuler</button></div></div>';
+  document.body.appendChild(ov);
+  var close = function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, sel = null;
+  var list = ov.querySelector('#pm-ld-list'), q = ov.querySelector('#pm-ld-q'), ok = ov.querySelector('#pm-ld-ok');
+  var render = function () {
+    var t = String(q.value || '').trim().toLowerCase();
+    var shown = cands.filter(function (c) { return !t || c.nm.toLowerCase().indexOf(t) >= 0 || String(c.id).toLowerCase().indexOf(t) >= 0; });
+    if (!cands.length) { list.innerHTML = '<div style="padding:8px;color:#6b7280;">Aucun consultant actif dans ta lignée.</div>'; return; }
+    list.innerHTML = '';
+    shown.forEach(function (c) {
+      var b = document.createElement('button'); b.type = 'button';
+      b.style.cssText = 'display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:9px 10px;margin-bottom:5px;border:1px solid ' + (sel && sel.id === c.id ? '#6366f1' : '#eee') + ';border-radius:10px;background:' + (sel && sel.id === c.id ? '#eef2ff' : '#fff') + ';cursor:pointer;font-family:inherit;';
+      b.innerHTML = '<span style="font-weight:700;color:#222;">' + pcEsc(c.nm) + '</span><span style="font-size:11px;color:#6b7280;">N' + c.lv + '</span>';
+      b.onclick = function () { sel = c; ok.disabled = false; ok.style.background = '#4338ca'; ok.style.cursor = 'pointer'; render(); };
+      list.appendChild(b);
+    });
+  };
+  q.addEventListener('input', render); render();
+  ov.querySelector('#pm-ld-no').onclick = close;
+  ok.onclick = async function () {
+    if (!sel) return;
+    if (!confirm('Transférer « ' + (p.nom || 'cette fiche') + ' » à ' + sel.nm + ' ?\n\nElle quittera ta liste active et apparaîtra chez lui. Tu la retrouveras dans « Transférés ».')) return;
+    ok.disabled = true; ok.textContent = 'Transfert…';
+    var now = new Date().toISOString(), note = String(ov.querySelector('#pm-ld-note').value || '').trim();
+    var t = { fromId: me.id, fromName: me.fullName || me.name || me.id, toId: sel.id, toName: sel.nm, date: now, note: note, vu: false };
+    try {
+      await window.updateDoc(window.doc(window.db, 'prospectsClients', docId), { consultantId: sel.id, transfert: t, transfertDe: window.arrayUnion(me.id), transfertsHistorique: window.arrayUnion(t), dateMaj: now });
+      close(); pcToast('✅ Fiche transférée à ' + sel.nm);
+    } catch (e) { console.error(e); alert('Transfert impossible : ' + (e.message || e)); ok.disabled = false; ok.textContent = 'Transférer'; }
+  };
+};
+
 function pclRenderList(list) {
   var el = document.getElementById('pcl-list');
   if (!el) return;
-  if (!list.length) { el.innerHTML = '<div style="color:#999;">Aucun prospect pour le moment.</div>'; return; }
+  if (!window._pmLeadsLoaded) pmLeadsInit();
+  var _ldBanner = pmLeadsBannerHtml(), _ldSent = pmLeadsSentHtml();
+  if (!list.length) { el.innerHTML = _ldBanner + '<div style="color:#999;">Aucun prospect pour le moment.</div>' + _ldSent; return; }
   var term = (document.getElementById('pcl-search').value || '').toLowerCase();
   var statutFilter = document.getElementById('pcl-filter-statut').value;
   var filtered = list.filter(function (p) {
@@ -11432,10 +11612,10 @@ function pclRenderList(list) {
   // Ordre alphabétique (prénom) ; le filtre « Rdv » garde les rdv les plus proches d'abord
   filtered = statutFilter === 'Rdv' ? pcSortRdv(filtered, statutFilter) : filtered.slice().sort(pclByPrenom);
   window._pclShown = filtered;
-  if (!filtered.length) { el.innerHTML = '<div style="color:#999;">Aucune fiche à afficher.</div>'; return; }
+  if (!filtered.length) { el.innerHTML = _ldBanner + '<div style="color:#999;">Aucune fiche à afficher.</div>' + _ldSent; return; }
   var line = function (icon, html) { return '<div style="font-size:12px;color:#444;margin:1px 0;">' + icon + ' ' + html + '</div>'; };
   var TI = { 'Particulier': '👤', 'Indépendant': '🧑‍💼', 'Société': '🏢' };
-  el.innerHTML = pcWaChip() + filtered.map(function (p) {
+  el.innerHTML = _ldBanner + pcWaChip() + filtered.map(function (p) {
     var contratBtn = p.contractId
       ? '<span style="padding:5px 10px;font-size:11px;font-weight:700;color:#2E7D32;">🧾 Contrat créé</span>'
       : '<button onclick="pclConvertToClient(\'' + p.docId + '\')" style="background:#E8F5E9;color:#2E7D32;border:1px solid #c8e6c9;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;">🧾 Créer le contrat</button>';
@@ -11474,6 +11654,7 @@ function pclRenderList(list) {
     return '<div style="' + pcCardStyle(p) + '">'
       + '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:2px;"><b style="font-size:14px;">' + pcEsc(p.nom || 'Sans nom') + '</b>'
       + '<span style="' + pclStatusStyle(p.statut) + 'display:inline-block;border-radius:99px;padding:2px 9px;font-size:10px;font-weight:700;margin-left:6px;">' + pcEsc(p.statut || 'Nouveau') + '</span>' + pcLateBadge(p) + pcQrBadge(p) + pclRefLine(p) + '</div>'
+      + pmLeadsRecvHtml(p)
       + pclSec('Coordonnées') + coord
       + (sit ? pclSec('Situation actuelle') + sit : '')
       + (p.titulaire ? pclSec('Titulaire du contrat') + line('👤', pcEsc(p.titulaire)) : '')
@@ -11487,11 +11668,12 @@ function pclRenderList(list) {
       + '<button onclick="pclEditProspect(\'' + p.docId + '\')" style="padding:4px 9px;border:1px solid #f97316;border-radius:6px;background:#fff;color:#f97316;font-size:11px;font-weight:700;cursor:pointer;">✏️</button>'
       + '<button onclick="pclOpenContactModal(\'' + p.docId + '\')" style="padding:4px 9px;border:1px solid #f97316;border-radius:6px;background:#fff3e8;color:#f97316;font-size:11px;font-weight:700;cursor:pointer;">📞 Log</button>'
       + pmNewOfferBtn('prospectsClients', p.docId)
+      + pmLeadsBtn(p)
       + contratBtn
       + pcArchiveButton('pclArchive', p)
       + '<button onclick="pclDeleteProspect(\'' + p.docId + '\')" style="padding:4px 9px;border:1px solid #f5b7b1;border-radius:6px;background:#fde2e1;color:#c0392b;font-size:11px;font-weight:700;cursor:pointer;">🗑</button>'
       + '</div></div>';
-  }).join('');
+  }).join('') + _ldSent;
 }
 
 window.pclFilterList = function () { pclRenderList(window._pclData || []); pcLegendMark('pcl'); };

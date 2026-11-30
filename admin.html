@@ -245,7 +245,7 @@
   <div class="header">
     <div>
       <h1>🧰 Admin Phil-Mobile</h1>
-      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 16.3 - Eneco lié au CRM</div>
+      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 16.4 - Gestion des leads</div>
     </div>
     <button onclick="adminLogout()">🚪 Déconnexion</button>
   </div>
@@ -424,6 +424,23 @@
             </div>
             <button class="btn btn-primary" onclick="saveQrMode()">Enregistrer le mode</button>
             <div id="qr-status" style="margin-top:10px;font-size:12px;color:#666;"></div>
+          </div>
+          <div class="card" style="margin-top:12px;">
+            <div class="section-title" style="font-size:13px;margin-bottom:8px;">➡️ Transfert de leads (prospects)</div>
+            <div style="font-size:11px;color:#888;margin-bottom:12px;">
+              Qui peut transférer un prospect client à un consultant de sa lignée ? Tout consultant peut toujours <b>recevoir</b> un lead ; ce réglage ne concerne que le bouton « Transférer » et le menu « Gestion des leads ».
+            </div>
+            <div class="form-row">
+              <label style="display:block;font-weight:600;margin:6px 0;cursor:pointer;"><input type="radio" name="ld-mode" value="admin" checked onchange="onLeadsModeChange()" style="width:auto;margin:0 6px 0 0;padding:0;"> Moi seul (admin)</label>
+              <label style="display:block;font-weight:600;margin:6px 0;cursor:pointer;"><input type="radio" name="ld-mode" value="pilot" onchange="onLeadsModeChange()" style="width:auto;margin:0 6px 0 0;padding:0;"> Pilotes (consultants cochés)</label>
+              <label style="display:block;font-weight:600;margin:6px 0;cursor:pointer;"><input type="radio" name="ld-mode" value="all" onchange="onLeadsModeChange()" style="width:auto;margin:0 6px 0 0;padding:0;"> Tous les consultants (vers leur propre lignée)</label>
+            </div>
+            <div class="form-row" id="ld-pilot-row" style="display:none;">
+              <label>Consultants pilotes</label>
+              <div id="ld-pilot-list" style="border:1px solid #e5e7eb;border-radius:8px;padding:6px 10px;max-height:240px;overflow-y:auto;background:#fff;"><div class="empty">Chargement...</div></div>
+            </div>
+            <button class="btn btn-primary" onclick="saveLeadsMode()">Enregistrer</button>
+            <div id="ld-status" style="margin-top:10px;font-size:12px;color:#666;"></div>
           </div>
           <div class="card" style="margin-top:12px;">
             <div style="font-size:11px;color:#888;margin-bottom:10px;">
@@ -2328,7 +2345,7 @@ window.showAdminPanel = function (panelId, btn) {
   if (panelId === 'panel-bot-pending') loadBotPending();
   if (panelId === 'panel-bot-stats') loadBotStats();
   if (panelId === 'panel-app-info') loadAppInfoAdmin();
-  if (panelId === 'panel-qr') loadQrAdmin();
+  if (panelId === 'panel-qr') { loadQrAdmin(); loadLeadsAdmin(); }
   if (panelId === 'panel-fav-defaults') loadFavDefaultsAdmin();
   if (panelId === 'panel-smart-content') loadSmartAdmin();
   if (panelId === 'panel-partners') loadPartnersAdmin();
@@ -2583,7 +2600,8 @@ const BN_PENDING = [
   { build: '16.0', title: "Tarifs Eneco dans l'admin + nouveau simulateur Eneco", description: "- Nouveau menu admin « ⚡ Tarifs Eneco » : tu déposes les cartes tarifaires Eneco du mois (PDF), l'app lit les prix, te montre les changements à valider, puis les enregistre.\n- Bouton « 📄 Générer le résumé PDF » : le document « Eneco – Liste des prix » est regénéré et remplace l'ancien dans les documents, avec les mêmes chiffres que le simulateur.\n- Simulateur Eneco reconstruit sur ces tarifs : produits Flex, Flex One et Fix One, électricité et gaz, frais de réseau selon le gestionnaire (ORES, RESA, Wavre, AIEG, AIESH), accises, certificats verts et redevances.\n- Solaire corrigé : l'injection est rémunérée au prix de chaque offre, sans double comptage.\n- Nouveau design, résultats plus clairs (meilleure offre, économie annuelle) et offre client PDF avec le détail du calcul et le mois de validité des prix." },
   { build: '16.1', title: "Consultants par niveaux + simulateur Eneco sans historique", description: "- Gestion Consultants : ton réseau est classé par niveau (N1 à N7) dans des sections repliables. Tu y vois tes consultants avec l'app et ceux importés par capture (hors app), fusionnés par ID Smart. Les niveaux 2 à 7 affichent leur sponsor et sont en lecture seule. Les fiches ajoutées à la main restent dans une section à part.\n- Les numéros de GSM s'affichent lisiblement (+32 497 13 32 02).\n- Simulateur Eneco : nouveau mode « Nouveau client / pas d'historique de consommation ». Tu indiques le foyer, le logement, le chauffage et l'eau chaude : l'app estime les kWh (modifiables). Les résultats et l'offre PDF signalent clairement une consommation estimée.\n- Admin : les valeurs d'estimation se règlent dans « ⚡ Tarifs Eneco »." },,
   { build: '16.2', title: "Import de facture Eneco + simulateurs toujours à jour", description: "- Simulateur Eneco : nouveau bouton « Importer une facture » (PDF ou photo, de n'importe quel fournisseur). L'app lit les kWh (simple ou heures pleines/creuses, exclusif nuit, injection solaire, gaz), le gestionnaire de réseau et la mensualité, et remplit la simulation. Facture annuelle = consommation réelle. Facture mensuelle = consommation extrapolée sur 12 mois, clairement signalée comme estimée dans les résultats et l'offre PDF. Les valeurs restent modifiables.\n- Les simulateurs s'ouvrent maintenant toujours dans leur dernière version : fini les anciennes copies gardées en mémoire dans le hub." },
-  { build: '16.3', title: "Simulateur Eneco lié au CRM + acompte maximum", description: "- Simulateur Eneco : la carte Client est maintenant comme celle d'Orange (société, N° TVA, e-mail) avec « Importer un prospect / client » depuis le CRM. Le simulateur s'ouvre aussi directement depuis une fiche.\n- L'offre Eneco s'enregistre dans le CRM : sur la fiche trouvée (par téléphone ou e-mail, avec confirmation si le nom diffère) ou dans un nouveau prospect (source Énergie). Bouton « Enregistrer dans la fiche CRM » et enregistrement automatique à la génération du PDF.\n- Fiches Prospects et Gestion Clients : boutons « ➕ Offre Orange » et « ⚡ Offre Eneco », et les offres Eneco s'affichent dans la fiche avec leur statut.\n- Nouveau : acompte maximum souhaité (électricité et gaz). Chaque offre indique si son coût réel rentre dans le budget, sinon la régularisation estimée. Repris dans l'offre PDF et le résumé WhatsApp.\n- Client professionnel (TVA ou société) : mention « tarif pro à confirmer » dans l'offre.\n- Le simulateur Eneco a maintenant sa propre icône (éclair) et peut s'installer comme une application." }
+  { build: '16.3', title: "Simulateur Eneco lié au CRM + acompte maximum", description: "- Simulateur Eneco : la carte Client est maintenant comme celle d'Orange (société, N° TVA, e-mail) avec « Importer un prospect / client » depuis le CRM. Le simulateur s'ouvre aussi directement depuis une fiche.\n- L'offre Eneco s'enregistre dans le CRM : sur la fiche trouvée (par téléphone ou e-mail, avec confirmation si le nom diffère) ou dans un nouveau prospect (source Énergie). Bouton « Enregistrer dans la fiche CRM » et enregistrement automatique à la génération du PDF.\n- Fiches Prospects et Gestion Clients : boutons « ➕ Offre Orange » et « ⚡ Offre Eneco », et les offres Eneco s'affichent dans la fiche avec leur statut.\n- Nouveau : acompte maximum souhaité (électricité et gaz). Chaque offre indique si son coût réel rentre dans le budget, sinon la régularisation estimée. Repris dans l'offre PDF et le résumé WhatsApp.\n- Client professionnel (TVA ou société) : mention « tarif pro à confirmer » dans l'offre.\n- Le simulateur Eneco a maintenant sa propre icône (éclair) et peut s'installer comme une application." },
+  { build: '16.4', title: "Améliorations et corrections", description: "- Améliorations du suivi des prospects et de la gestion de ton réseau.\n- Corrections et petites optimisations." }
 ];
 function bnNormBuild(b) { return String(b || '').replace(/^\s*build\s*/i, '').trim(); }
 // Notes du code pas encore publiées (comparaison avec les builds publiés dans Firestore), de la plus ancienne à la plus récente
@@ -6945,8 +6963,8 @@ window.onQrModeChange = function () {
 };
 
 // Liste à cocher des consultants pilotes (actifs d'abord). Les identifiants déjà enregistrés mais introuvables restent affichés.
-async function renderQrPilotList(selectedIds) {
-  const box = document.getElementById('qr-pilot-list');
+async function renderQrPilotList(selectedIds, boxId) {
+  const box = document.getElementById(boxId || 'qr-pilot-list');
   const snap = await getDocs(collection(db, 'consultants'));
   const list = [];
   snap.forEach(d => { if (d.data().archived !== true) list.push({ id: d.id, ...d.data() }); });
@@ -7007,6 +7025,36 @@ window.saveQrMode = async function () {
   } catch (err) {
     alert('Erreur lors de l\'enregistrement: ' + err.message);
   }
+};
+
+// --- Transfert de leads : settings/leadsTransfer = { mode: 'admin' | 'pilot' | 'all', pilotIds: [...] } ---
+window.onLeadsModeChange = function () {
+  const mode = document.querySelector('input[name="ld-mode"]:checked').value;
+  document.getElementById('ld-pilot-row').style.display = mode === 'pilot' ? 'block' : 'none';
+};
+async function loadLeadsAdmin() {
+  const status = document.getElementById('ld-status');
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'leadsTransfer'));
+    const c = snap.exists() ? snap.data() : { mode: 'admin', pilotIds: [] };
+    const mode = ['admin', 'pilot', 'all'].includes(c.mode) ? c.mode : 'admin';
+    const radio = document.querySelector('input[name="ld-mode"][value="' + mode + '"]');
+    if (radio) radio.checked = true;
+    await renderQrPilotList(c.pilotIds || [], 'ld-pilot-list');
+    onLeadsModeChange();
+    if (status) status.textContent = mode === 'all' ? '✅ Actif pour tous les consultants.' : mode === 'pilot' ? '🧪 Pilotes : ' + ((c.pilotIds || []).join(', ') || 'aucun') : '🔒 Réservé à l\'admin.';
+  } catch (err) { if (status) status.textContent = '⚠️ Lecture impossible : ' + err.message; }
+}
+window.saveLeadsMode = async function () {
+  const mode = document.querySelector('input[name="ld-mode"]:checked').value;
+  const pilotIds = Array.from(document.querySelectorAll('#ld-pilot-list input[type=checkbox]:checked')).map(x => x.value);
+  if (mode === 'pilot' && pilotIds.length === 0) { alert('Coche au moins un consultant pilote.'); return; }
+  if (mode === 'all' && !confirm('Autoriser TOUS les consultants à transférer des leads à leur lignée ?')) return;
+  try {
+    await setDoc(doc(db, 'settings', 'leadsTransfer'), { mode, pilotIds });
+    showToast('✅ Transfert de leads : réglage enregistré.');
+    loadLeadsAdmin();
+  } catch (err) { alert('Erreur lors de l\'enregistrement: ' + err.message); }
 };
 
 window.syncAllProfilsPublics = async function () {
