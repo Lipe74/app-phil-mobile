@@ -22,9 +22,6 @@
   .page-head h1 { font-size:1.15rem; font-weight:800; color:var(--navy); }
   .ver-pill { background:var(--orange-pale); color:var(--orange); border:1px solid var(--orange); border-radius:999px; padding:3px 11px; font-size:11px; font-weight:700; white-space:nowrap; }
 
-  .instructions { background:#fff; border:1px solid var(--line); border-left:4px solid var(--orange); border-radius:var(--radius); padding:11px 16px; margin-bottom:14px; font-size:.85rem; color:#7a3b10; line-height:1.55; box-shadow:var(--shadow); }
-  .instructions strong { color:var(--orange); }
-
   .table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:var(--radius); margin-bottom:16px; box-shadow:var(--shadow); background:var(--white); border:1px solid var(--line); }
   table { width:100%; border-collapse:separate; border-spacing:0; background:var(--white); }
 
@@ -82,6 +79,31 @@
   .reset-btn { display:inline-flex; align-items:center; gap:8px; background:#fff; border:1.5px solid var(--line); border-radius:9px; padding:7px 16px; font-family:inherit; font-size:.8rem; font-weight:700; color:var(--mut); cursor:pointer; transition:all .15s; margin-bottom:14px; }
   .reset-btn:hover { border-color:var(--orange); color:var(--orange); }
 
+
+  /* Produit centré, en-tête de même bleu */
+  thead th:first-child, thead tr:nth-child(2) th:first-child { background:var(--navy2); text-align:center; padding-left:6px; }
+  .row-label { text-align:center; }
+
+  /* Cadres par groupe de colonnes (SC ou + en orange : réservé aux SC) */
+  #commTable td.gs { border-left:1px solid #c3cee0; }
+  #commTable td.ge { border-right:1px solid #c3cee0; }
+  #commTable td.g1 { background:#fff6ef; }
+  #commTable td.g1.gs { border-left:2px solid var(--orange); }
+  #commTable td.g1.ge { border-right:2px solid var(--orange); }
+  #commTable tbody tr:first-child td.gs, #commTable tbody tr:first-child td.ge { border-top:1px solid #c3cee0; }
+  #commTable tbody tr:last-child td.gs, #commTable tbody tr:last-child td.ge { border-bottom:1px solid #c3cee0; }
+  #commTable tbody tr:first-child td.g1 { border-top:2px solid var(--orange); }
+  #commTable tbody tr:last-child td.g1 { border-bottom:2px solid var(--orange); }
+
+  /* Colonne Total mise en évidence */
+  #commTable tbody td.subtotal-cell { background:#fff1e8; border-left:2px solid var(--orange); border-right:2px solid var(--orange); font-size:1.05rem; }
+  #commTable tbody tr:first-child td.subtotal-cell { border-top:2px solid var(--orange); }
+  #commTable tbody tr:last-child td.subtotal-cell { border-bottom:2px solid var(--orange); }
+  #commTable tbody tr:hover td.subtotal-cell { background:#ffe3d1; }
+
+  .notes-box { background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:10px 16px; margin-bottom:16px; font-size:.82rem; font-style:italic; color:#5b6b85; line-height:1.55; box-shadow:var(--shadow); }
+  .notes-box div + div { margin-top:4px; }
+
   #mini-total { display:none; }
 
   /* Connexion */
@@ -94,7 +116,6 @@
   /* Petit écran = GSM en portrait ou en paysage */
   @media (max-width:600px), (max-height:500px) {
     .container { padding:8px 8px 0; }
-    .instructions { display:none; }
     .page-head h1 { font-size:1rem; }
     #mini-total { display:flex; position:sticky; top:0; z-index:20; align-items:center; justify-content:space-between; background:var(--orange); color:#fff; border-radius:10px; padding:7px 14px; margin-bottom:8px; box-shadow:0 2px 10px rgba(0,0,0,.15); }
     #mini-total .l { font-size:.7rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:#fff3e8; }
@@ -108,6 +129,8 @@
     .stepper button { width:24px; height:24px; font-size:15px; }
     .stepper .qty-val { min-width:18px; font-size:.78rem; }
     .rate-cell { font-size:.64rem; padding:4px 3px; }
+    #commTable tbody td.subtotal-cell { font-size:.85rem; }
+    .notes-box { font-size:.74rem; padding:8px 12px; }
     .subtotal-cell { font-size:.78rem; padding:6px 8px 6px 4px; min-width:68px; }
     .na-cell { width:auto; }
     .total-bar { padding:12px 16px; }
@@ -137,9 +160,6 @@
 
   <div id="mini-total"><span class="l">Total commission</span><span class="a" id="miniTotal">0,00 €</span></div>
 
-  <div class="instructions">
-    <strong>Mode d'emploi :</strong> Utilisez les boutons <strong>+</strong> et <strong>−</strong> pour indiquer le nombre de ventes par produit et par type. Le total de votre commission se calcule automatiquement.
-  </div>
 <button class="reset-btn" onclick="resetAll()">↺ Réinitialiser</button>
 
   <div class="table-wrap">
@@ -147,7 +167,7 @@
     <thead>
       <tr>
         <th>Produit</th>
-        <th class="group-header" colspan="2">BC</th>
+        <th class="group-header" colspan="2">BUSINESS CONSULTANT</th>
         <th class="group-header" colspan="2">SC OU +</th>
         <th class="group-header" colspan="2">CONVERGENCE</th>
         <th class="group-header" colspan="2">PORTABILITÉ</th>
@@ -166,6 +186,11 @@
     </thead>
     <tbody id="tableBody"></tbody>
   </table>
+  </div>
+
+  <div class="notes-box">
+    <div>ℹ️ Les décodeurs supplémentaires, Ligne Fixe et options (TV, Disney, Netflix…) ne sont pas rémunérés.</div>
+    <div>ℹ️ Si vous ajoutez un contrat sur un numéro de client Orange existant, la Domiciliation ne sera pas comptée.</div>
   </div>
 
   <div class="total-bar">
@@ -289,8 +314,8 @@ const DEFAULT_PRODUCTS = [
   { id: "child",      label: "MOBILE CHILD",          cat: "mobile", rates: [1,   5,    null, null, null] },
   { id: "small",      label: "MOBILE SMALL",          cat: "mobile", rates: [10,  15,   null, null, null] },
   { id: "medium",     label: "MOBILE MEDIUM",         cat: "mobile", rates: [35,  40,   12,   20,   15]   },
-  { id: "unlimited",  label: "MOBILE UNLIMITED",      cat: "mobile", rates: [60,  65,   12,   20,   15]   },
   { id: "large",      label: "MOBILE LARGE",          cat: "mobile", rates: [50,  55,   12,   20,   15]   },
+  { id: "unlimited",  label: "MOBILE UNLIMITED",      cat: "mobile", rates: [60,  65,   12,   20,   15]   },
   { id: "eneco_elec", label: "ENECO ELECTRICITE",     cat: "energy", rates: [20,  25,   null, null, 20]   },
   { id: "eneco_gaz",  label: "ENECO GAZ",             cat: "energy", rates: [20,  25,   null, null, 20]   },
   { id: "chaudiere",  label: "Entretien chaudière",   cat: "energy", rates: [20,  25,   null, null, null] },
@@ -339,7 +364,7 @@ function buildTable() {
     p.rates.forEach((rate, ci) => {
       const key = getKey(pi, ci);
       const tdQty = document.createElement('td');
-      tdQty.className = 'qty-cell';
+      tdQty.className = 'qty-cell gs g' + ci;
 
       if (rate === null) {
         tdQty.className += ' na-cell';
@@ -355,7 +380,7 @@ function buildTable() {
       tr.appendChild(tdQty);
 
       const tdRate = document.createElement('td');
-      tdRate.className = 'rate-cell';
+      tdRate.className = 'rate-cell ge g' + ci;
       tdRate.textContent = rate !== null ? rate.toFixed(2) + ' €' : '';
       tr.appendChild(tdRate);
     });

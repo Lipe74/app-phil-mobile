@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.8 - Calculateur de commissions";
+  scope.APP_VERSION = "16.9 - Calculateur de commissions";
 })();
