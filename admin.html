@@ -245,7 +245,7 @@
   <div class="header">
     <div>
       <h1>🧰 Admin Phil-Mobile</h1>
-      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 16.0 - Tarifs Eneco & simulateur</div>
+      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 16.1 - Consultants par niveaux & Eneco</div>
     </div>
     <button onclick="adminLogout()">🚪 Déconnexion</button>
   </div>
@@ -841,6 +841,11 @@
             <div style="margin-top:6px;"><button class="btn btn-primary" onclick="enecoJsonApply()">Appliquer à l'aperçu</button></div>
           </div>
           <div id="eneco-current"></div>
+          <div style="margin-top:16px;border-top:2px solid #eef2f8;padding-top:12px;">
+            <div style="font-size:13px;font-weight:800;color:#0b2a5b;margin-bottom:4px;">🏠 Consommation estimée (nouveau client sans historique)</div>
+            <div style="font-size:11px;color:#888;margin-bottom:8px;">Valeurs de départ du simulateur quand le client n'a pas d'historique (kWh par an). Le consultant peut toujours les ajuster. Enregistrées à part : l'import mensuel des tarifs ne les touche pas.</div>
+            <div id="eneco-profils"></div>
+          </div>
         </div>
 
         <div class="admin-panel" id="panel-commissions">
@@ -2575,7 +2580,8 @@ const BN_PENDING = [
   { build: '15.3.1', title: "Changer l'ID : fiche seule possible", description: "- Après le récapitulatif, « Changer l'ID » demande si les données liées (clients, contrats, prospects, points, sponsors) doivent suivre le nouvel ID.\n- Réponse « Annuler » : seule la fiche du consultant change d'ID et les données restent sur l'ancien ID. Utile quand un ID a été repris par erreur à un autre consultant." },
   { build: '15.3.2', title: "Recréer une fiche consultant (compte existant)", description: "- Création d'un consultant : si l'e-mail a déjà un compte de connexion, l'admin propose de recréer seulement la fiche avec l'ID saisi.\n- Le mot de passe et l'accès du consultant ne changent pas, et l'admin reste connecté (pas de reconnexion).\n- Refusé si l'ID est déjà utilisé par une fiche existante." },
   { build: '15.4', title: "Mot de passe des consultants + sponsors normalisés", description: "- Nouveaux comptes : changement du mot de passe temporaire obligatoire à la première connexion.\n- Comptes existants : un popup demande « Avez-vous déjà changé le mot de passe d'origine ? ». Oui : plus jamais de popup. Non : fenêtre de changement du mot de passe.\n- Admin : pastille 🔑 dans la liste (changé le…, déclaré, changement demandé, pas confirmé) et bouton « 🔑 Demander un nouveau mot de passe » par compte, avec message au consultant. Les comptes administrateur sont exclus.\n- Mot de passe : 8 caractères minimum.\n- Admin : les ID sponsor saisis sont corrigés automatiquement (majuscules/minuscules) et un bouton « 🔠 Normaliser les sponsors » corrige les fiches existantes." },
-  { build: '16.0', title: "Tarifs Eneco dans l'admin + nouveau simulateur Eneco", description: "- Nouveau menu admin « ⚡ Tarifs Eneco » : tu déposes les cartes tarifaires Eneco du mois (PDF), l'app lit les prix, te montre les changements à valider, puis les enregistre.\n- Bouton « 📄 Générer le résumé PDF » : le document « Eneco – Liste des prix » est regénéré et remplace l'ancien dans les documents, avec les mêmes chiffres que le simulateur.\n- Simulateur Eneco reconstruit sur ces tarifs : produits Flex, Flex One et Fix One, électricité et gaz, frais de réseau selon le gestionnaire (ORES, RESA, Wavre, AIEG, AIESH), accises, certificats verts et redevances.\n- Solaire corrigé : l'injection est rémunérée au prix de chaque offre, sans double comptage.\n- Nouveau design, résultats plus clairs (meilleure offre, économie annuelle) et offre client PDF avec le détail du calcul et le mois de validité des prix." }
+  { build: '16.0', title: "Tarifs Eneco dans l'admin + nouveau simulateur Eneco", description: "- Nouveau menu admin « ⚡ Tarifs Eneco » : tu déposes les cartes tarifaires Eneco du mois (PDF), l'app lit les prix, te montre les changements à valider, puis les enregistre.\n- Bouton « 📄 Générer le résumé PDF » : le document « Eneco – Liste des prix » est regénéré et remplace l'ancien dans les documents, avec les mêmes chiffres que le simulateur.\n- Simulateur Eneco reconstruit sur ces tarifs : produits Flex, Flex One et Fix One, électricité et gaz, frais de réseau selon le gestionnaire (ORES, RESA, Wavre, AIEG, AIESH), accises, certificats verts et redevances.\n- Solaire corrigé : l'injection est rémunérée au prix de chaque offre, sans double comptage.\n- Nouveau design, résultats plus clairs (meilleure offre, économie annuelle) et offre client PDF avec le détail du calcul et le mois de validité des prix." },
+  { build: '16.1', title: "Consultants par niveaux + simulateur Eneco sans historique", description: "- Gestion Consultants : ton réseau est classé par niveau (N1 à N7) dans des sections repliables. Tu y vois tes consultants avec l'app et ceux importés par capture (hors app), fusionnés par ID Smart. Les niveaux 2 à 7 affichent leur sponsor et sont en lecture seule. Les fiches ajoutées à la main restent dans une section à part.\n- Les numéros de GSM s'affichent lisiblement (+32 497 13 32 02).\n- Simulateur Eneco : nouveau mode « Nouveau client / pas d'historique de consommation ». Tu indiques le foyer, le logement, le chauffage et l'eau chaude : l'app estime les kWh (modifiables). Les résultats et l'offre PDF signalent clairement une consommation estimée.\n- Admin : les valeurs d'estimation se règlent dans « ⚡ Tarifs Eneco »." },
 ];
 function bnNormBuild(b) { return String(b || '').replace(/^\s*build\s*/i, '').trim(); }
 // Notes du code pas encore publiées (comparaison avec les builds publiés dans Firestore), de la plus ancienne à la plus récente
@@ -7129,7 +7135,38 @@ function enecoTables(d) {
     h('Gaz — taxes et transport (c€/kWh)') +
     tbl(['Accise ≤ 12 000 kWh', 'Accise > 12 000 kWh', 'Transport', 'Raccordement'], [[enecoFmt(d.gaz.taxes.acciseLow, 4), enecoFmt(d.gaz.taxes.acciseHigh, 4), enecoFmt(d.gaz.taxes.transport, 3), enecoFmt(d.gaz.taxes.racc, 4)]]);
 }
+const ENECO_PROFILS_DEF = {elecBase:{"1":1800,"2":2800,"3":3500,"4":4200,"5":4900}, ecsElecParPers:600, chauffElec:{app:5000,mit:9000,ferme:13000}, gazChauff:{app:7000,mit:13000,ferme:19000}, gazEcsParPers:500};
+const ENECO_PROFILS_FIELDS = [
+  ['elecBase.1','Électricité de base · 1 personne'],['elecBase.2','Électricité de base · 2 personnes'],['elecBase.3','Électricité de base · 3 personnes'],['elecBase.4','Électricité de base · 4 personnes'],['elecBase.5','Électricité de base · 5 personnes et +'],
+  ['ecsElecParPers','Boiler électrique · par personne'],
+  ['chauffElec.app','Chauffage électrique · appartement'],['chauffElec.mit','Chauffage électrique · maison mitoyenne'],['chauffElec.ferme','Chauffage électrique · maison 4 façades'],
+  ['gazChauff.app','Chauffage gaz · appartement'],['gazChauff.mit','Chauffage gaz · maison mitoyenne'],['gazChauff.ferme','Chauffage gaz · maison 4 façades'],
+  ['gazEcsParPers','Eau chaude au gaz · par personne']
+];
+const enecoPGet = (o, path) => path.split('.').reduce((a, k) => (a === undefined || a === null) ? undefined : a[k], o);
+window.loadEnecoProfils = async function () {
+  const box = document.getElementById('eneco-profils'); if (!box) return;
+  let cur = ENECO_PROFILS_DEF;
+  try { const s = await getDoc(doc(db, 'settings', 'enecoProfils')); if (s.exists()) cur = s.data(); } catch (e) {}
+  box.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;">' + ENECO_PROFILS_FIELDS.map(f => {
+    const v = enecoPGet(cur, f[0]); const dv = enecoPGet(ENECO_PROFILS_DEF, f[0]);
+    return '<div><label style="font-size:11px;">' + f[1] + '</label><input type="number" min="0" step="100" data-pk="' + f[0] + '" value="' + (v === undefined ? dv : v) + '"></div>';
+  }).join('') + '</div><div style="margin-top:10px;display:flex;gap:8px;"><button class="btn btn-primary" onclick="enecoProfilsSave()">✅ Enregistrer</button><button class="btn btn-secondary" onclick="enecoProfilsReset()">↩️ Valeurs d\'origine</button></div>';
+};
+window.enecoProfilsSave = async function () {
+  const out = JSON.parse(JSON.stringify(ENECO_PROFILS_DEF));
+  let bad = false;
+  document.querySelectorAll('#eneco-profils input[data-pk]').forEach(i => {
+    const v = Number(i.value); if (!(v >= 0) || i.value === '') { bad = true; return; }
+    const ks = i.dataset.pk.split('.'); if (ks.length === 2) out[ks[0]][ks[1]] = v; else out[ks[0]] = v;
+  });
+  if (bad) { alert('Chaque valeur doit être un nombre positif.'); return; }
+  out.updatedAt = new Date().toISOString();
+  try { await setDoc(doc(db, 'settings', 'enecoProfils'), out); showToast('✅ Valeurs d\'estimation enregistrées.'); } catch (e) { alert('Erreur : ' + e.message); }
+};
+window.enecoProfilsReset = function () { if (!confirm('Remettre les valeurs d\'origine dans les champs ? (pas encore enregistré)')) return; document.querySelectorAll('#eneco-profils input[data-pk]').forEach(i => { i.value = enecoPGet(ENECO_PROFILS_DEF, i.dataset.pk); }); };
 window.loadEnecoAdmin = async function () {
+  loadEnecoProfils();
   const st = document.getElementById('eneco-status'), cur = document.getElementById('eneco-current');
   if (!st) return;
   try {

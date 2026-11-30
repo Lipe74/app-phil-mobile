@@ -116,13 +116,29 @@ table.det tr.tot td { font-weight:800; color:var(--navy); background:#f1f5fb; bo
   </div>
 </div>
 
-<div class="card">
+<div class="card" id="curCard">
   <div class="section-title">🧾 Situation actuelle</div>
   <div class="row-2">
     <div><label>Mensualité élec facturée (€)</label><input type="number" id="mensElec" value="120" min="0"></div>
     <div><label>Mensualité gaz facturée (€)</label><input type="number" id="mensGaz" value="0" min="0"></div>
   </div>
   <div class="hint">Sert de comparaison. Pour un chiffre plus juste, utilise la facture de régularisation (total annuel ÷ 12) plutôt que la mensualité.</div>
+</div>
+
+<div class="card">
+  <div class="switch" style="margin-top:0;"><input type="checkbox" id="estMode" onchange="toggleEst()"><label for="estMode"><b>Nouveau client / pas d'historique de consommation</b></label></div>
+  <div id="estBox" style="display:none;margin-top:10px;">
+    <div class="row-2">
+      <div><label>Personnes au foyer</label><select id="estPers"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></div>
+      <div><label>Logement</label><select id="estLog"><option value="app">Appartement</option><option value="mit" selected>Maison mitoyenne</option><option value="ferme">Maison 4 façades</option></select></div>
+    </div>
+    <div class="row-2">
+      <div><label>Chauffage</label><select id="estChauff"><option value="gaz">Gaz</option><option value="elec">Électrique</option><option value="autre" selected>Autre (mazout, pellets, PAC…)</option></select></div>
+      <div><label>Eau chaude</label><select id="estEcs"><option value="elec">Électrique (boiler)</option><option value="autre" selected>Autre (gaz, solaire…)</option></select></div>
+    </div>
+    <button class="actbtn" style="background:var(--blue);margin-bottom:6px;" onclick="estimer()">🧮 Estimer la consommation</button>
+    <div class="hint" id="estHint">Estimation prudente basée sur des moyennes belges. Les kWh ci-dessous sont modifiables : ajuste-les si tu connais mieux le client. Dès que le client a sa première facture annuelle, refais la simulation avec sa vraie consommation.</div>
+  </div>
 </div>
 
 <div class="card">
@@ -247,6 +263,30 @@ function calcFormule(fid, inp){
   return r;
 }
 
+// ----- Estimation (nouveau client sans historique) : valeurs de départ modifiables depuis l'admin (settings/enecoProfils) -----
+var EST_DEFAULT = {elecBase:{"1":1800,"2":2800,"3":3500,"4":4200,"5":4900}, ecsElecParPers:600, chauffElec:{app:5000,mit:9000,ferme:13000}, gazChauff:{app:7000,mit:13000,ferme:19000}, gazEcsParPers:500};
+function estProfils(){
+  var d = JSON.parse(JSON.stringify(EST_DEFAULT)), p = window.ENECO_PROFILS || null;
+  if (p) { ['elecBase','chauffElec','gazChauff'].forEach(function(k){ if (p[k]) Object.keys(p[k]).forEach(function(i){ var v=Number(p[k][i]); if (v>=0) d[k][i]=v; }); }); ['ecsElecParPers','gazEcsParPers'].forEach(function(k){ var v=Number(p[k]); if (p[k]!==undefined && v>=0) d[k]=v; }); }
+  return d;
+}
+function toggleEst(){
+  var on = $('estMode').checked;
+  $('estBox').style.display = on ? 'block' : 'none';
+  $('curCard').style.display = on ? 'none' : 'block';
+  if (on) estimer();
+}
+function estimer(){
+  var P = estProfils(), n = Math.min(5, Math.max(1, parseInt($('estPers').value,10)||2)), lg = $('estLog').value, ch = $('estChauff').value, ecs = $('estEcs').value;
+  var elec = P.elecBase[String(n)] || 3000, gaz = 0;
+  if (ecs==='elec') elec += P.ecsElecParPers * n;
+  if (ch==='elec') elec += P.chauffElec[lg] || 0;
+  if (ch==='gaz') { gaz = (P.gazChauff[lg] || 0) + (ecs==='autre' ? P.gazEcsParPers * n : 0); }
+  $('compteur').value = 'simple'; toggleCompteur();
+  $('simpleKwh').value = Math.round(elec/100)*100;
+  if (gaz>0) { $('gazCheck').checked = true; toggleBox('gazCheck','gazBox'); $('gaz').value = Math.round(gaz/100)*100; }
+  else { $('gazCheck').checked = false; toggleBox('gazCheck','gazBox'); }
+}
 function readInputs(){
   return {
     compteur: $('compteur').value,
@@ -254,7 +294,8 @@ function readInputs(){
     excl: $('hasExclusifNuit').checked ? num('nuitKwh') : 0,
     inject: $('solaire').checked ? num('inject') : 0,
     gaz: $('gazCheck').checked ? num('gaz') : 0,
-    grdElec: $('grdElec').value, grdGaz: $('grdGaz').value
+    grdElec: $('grdElec').value, grdGaz: $('grdGaz').value,
+    est: $('estMode').checked
   };
 }
 
@@ -263,11 +304,11 @@ function comparer(){
   var kwhTot = (inp.compteur==='simple'?inp.simple:inp.jour+inp.nuit) + inp.excl;
   if (kwhTot<=0 && inp.gaz<=0){ alert('Indique une consommation (électricité ou gaz).'); return; }
   var res = ['flex','flexone','fixone'].map(function(f){ return calcFormule(f, inp); });
-  var cur = (num('mensElec') + (inp.gaz>0 ? num('mensGaz') : 0));
+  var cur = inp.est ? 0 : (num('mensElec') + (inp.gaz>0 ? num('mensGaz') : 0));
   var best = res.reduce(function(a,b){ return b.total<a.total?b:a; });
   LAST = { inp:inp, res:res, cur:cur, best:best, label:T.label||T.month||'' };
 
-  $('res-current').innerHTML = cur>0 ? '<div class="current"><span>Facturation actuelle du client</span><span><b>'+eur(cur)+'</b> /mois · '+eur0(cur*12)+' /an</span></div>' : '';
+  $('res-current').innerHTML = inp.est ? '<div class="current" style="background:#fff7ed;border-color:#FF681D;"><span>⚠️ <b>Consommation estimée</b> (nouveau client, sans historique)</span><span>à confirmer avec la 1re facture annuelle</span></div>' : cur>0 ? '<div class="current"><span>Facturation actuelle du client</span><span><b>'+eur(cur)+'</b> /mois · '+eur0(cur*12)+' /an</span></div>' : '';
   $('res-offers').innerHTML = res.map(function(r){
     var d = cur>0 ? (cur*12 - r.total) : null;
     var eco = d===null ? '' : '<div class="eco '+(d>=0?'pos':'neg')+'">'+(d>=0?'Économie ':'Plus cher ')+eur0(Math.abs(d))+' /an</div>';
@@ -358,11 +399,11 @@ tr.tot td{font-weight:700;background:#f1f5fb;color:#0b2a5b}
 <div class="box">
 <b>Référence :</b> ${ref} &nbsp;·&nbsp; <b>Date :</b> ${today}<br>
 <b>Client :</b> ${esc(client)} &nbsp;·&nbsp; <b>Téléphone :</b> ${esc(phone)}<br>
-<span class="small">Consommation : ${esc(kwhTxt)}</span>
+<span class="small">Consommation${inp.est ? ' <b style="color:#FF681D;">estimée</b> (nouveau client, sans historique)' : ''} : ${esc(kwhTxt)}</span>
 </div>
 <div class="box"><h3>Comparatif annuel</h3><table>${detail}</table></div>
 <div class="box best">🏆 Offre la moins chère : Eneco ${esc(LAST.best.name)} — ${eur(LAST.best.mois)} par mois (${eur0(LAST.best.total)} par an)</div>
-<div class="box small">Simulation indicative, non contractuelle, basée sur les cartes tarifaires Eneco de ${esc(LAST.label)} (Wallonie, TVA comprise), les frais de réseau du gestionnaire choisi, les accises et redevances. Les prix évoluent chaque mois.</div>
+<div class="box small">${inp.est ? '<b>Consommation estimée</b> sur base de moyennes belges (composition du foyer, logement, chauffage) : le coût réel dépendra de la consommation effective. À réajuster avec la première facture annuelle.<br>' : ''}Simulation indicative, non contractuelle, basée sur les cartes tarifaires Eneco de ${esc(LAST.label)} (Wallonie, TVA comprise), les frais de réseau du gestionnaire choisi, les accises et redevances. Les prix évoluent chaque mois.</div>
 <div class="box" style="text-align:center;">
 <img src="${ci.logoUrl}" crossorigin="anonymous" width="90" onerror="this.onerror=null;this.removeAttribute('crossorigin');this.src='${fallbackLogo}'" style="display:block;margin:0 auto 10px;"><br>
 <b>${esc(ci.name.toUpperCase())}</b><br>${esc(ci.phone)}<br>${esc(ci.email)}
@@ -446,6 +487,7 @@ async function loadEnecoTarifs(){
       }
     }
   } catch (e) { console.log('Tarifs Eneco intégrés utilisés :', e.message); }
+  try { const ps = await getDoc(doc(db, 'settings', 'enecoProfils')); if (ps.exists()) window.ENECO_PROFILS = ps.data(); } catch (e) { console.log('Profils d\'estimation par défaut :', e.message); }
 }
 
 // Accès restreint : le contenu reste masqué tant que l'utilisateur n'est pas connecté.

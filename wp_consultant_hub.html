@@ -9633,6 +9633,11 @@ async function crmLoadCtrDates() {
     if (document.getElementById('crm-cl-list')) window.filterCrmList('clients');
   } catch (e) { console.log('Dates de contrat indisponibles:', e.message); }
 }
+// Affichage lisible d'un GSM belge : +32 497 13 32 02 (le numéro enregistré reste sans espaces)
+function crmTelDisp(raw) {
+  var n = pcNormTel(raw), m = /^\+32(4\d\d)(\d\d)(\d\d)(\d\d)$/.exec(n);
+  return m ? '+32 ' + m[1] + ' ' + m[2] + ' ' + m[3] + ' ' + m[4] : n;
+}
 function crmRenderCard(item, col) {
   var inactive = item.etat === 'desactive';
   var nm = ((item.prenom || '') + ' ' + (item.nom || '')).trim() || item.email || '--';
@@ -9640,7 +9645,7 @@ function crmRenderCard(item, col) {
   var br = inactive ? '#e5e7eb' : '#fdba74';
   var op = inactive ? '0.6' : '1';
   var isApp = item._source === 'consultants';   // vrai compte de l'app (pas une simple fiche) : géré dans l'admin
-  var isAuth = col === 'consultants' || isApp;
+  var isAuth = col === 'consultants' || isApp || item._source === 'capture';
   var canOffer = !!window.pmCurrentUser && (window.pmCurrentUser.isAdmin === true || window.pmCurrentUser.accountType === 'philmobile');
   var editBtn = isAuth ? '' : '<button onclick="openCrmModal(&#39;' + col + '&#39;,&#39;' + item._id + '&#39;)" style="padding:3px 10px;border:1px solid #f97316;border-radius:6px;background:#fff;color:#f97316;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">✏️ Modifier</button>';
   var toggleBtn = isAuth ? '' : (inactive
@@ -9678,13 +9683,15 @@ function crmRenderCard(item, col) {
   h += '</div>';
   if (item.societe) h += '<div style="font-size:11px;color:#888;margin-top:2px;">' + crmEsc(item.societe) + '</div>';
   if (item.type || item.tva) h += '<div style="font-size:12px;color:#555;margin-top:2px;">🏷️ ' + crmEsc([item.type, item.tva ? '🧾 TVA ' + item.tva : ''].filter(Boolean).join(' · ')) + '</div>';
+  if (item._sp) h += '<div style="font-size:12px;color:#6b7280;margin-top:2px;">👥 sponsor : <b>' + crmEsc(item._spNm || item._sp) + '</b>' + (item._spNm ? ' (' + crmEsc(item._sp) + ')' : '') + '</div>';
+  if (item._source === 'capture') h += '<div style="font-size:12px;color:#9ca3af;">📥 Hors app (import capture)' + (item._st ? ' · ' + crmEsc(item._st) : '') + '</div>';
   var _idS = item.idSmart || (item._source === 'consultants' ? item._id : '');
   var _dEn = item.dateEntree || item.dateDemarrage || '';
   if (_idS || _dEn) h += '<div style="font-size:12px;color:#555;margin-top:2px;">' + (_idS ? '🪪 ID Smart : <b>' + crmEsc(_idS) + '</b>' : '') + (_idS && _dEn ? ' · ' : '') + (_dEn ? '📅 Entrée : ' + crmEsc(/^\d{4}-\d{2}-\d{2}/.test(_dEn) ? pcFmtDate(_dEn) : _dEn) : '') + '</div>';
   if (isApp && !inactive) h += '<div style="font-size:12px;color:#166534;">✅ Compte actif dans l\'app' + (item.createdAt ? ' depuis le ' + crmEsc(pcFmtDate(item.createdAt)) : '') + '</div>';
   if (inactive && (item.dateSortie || item.motifSortie)) h += '<div style="font-size:12px;color:#92400e;">🚪 Sortie' + (item.dateSortie ? ' le ' + crmEsc(/^\d{4}-\d{2}-\d{2}/.test(item.dateSortie) ? pcFmtDate(item.dateSortie) : item.dateSortie) : '') + (item.motifSortie ? ' · ' + crmEsc(item.motifSortie) : '') + '</div>';
   if (item.accesDemandeAt) h += '<div style="font-size:12px;color:#0369a1;">🎁 Accès (app offerte) demandé le ' + crmEsc(pcFmtDate(item.accesDemandeAt)) + '</div>';
-  if (item.tel) h += '<div style="font-size:12px;color:#555;margin-top:5px;">Tel: ' + crmEsc(pcTelFmt(item.tel)) + '</div>';
+  if (item.tel) h += '<div style="font-size:12px;color:#555;margin-top:5px;">Tel: ' + crmEsc(crmTelDisp(item.tel)) + '</div>';
   if (item.email) h += '<div style="font-size:12px;color:#555;">Email: ' + crmEsc(item.email) + '</div>';
   if (item.cp || item.ville) h += '<div style="font-size:12px;color:#555;">' + crmEsc([item.adresse, item.cp, item.ville].filter(Boolean).join(' ')) + '</div>';
   if (item.titulaire) h += '<div style="font-size:12px;color:#555;">👤 Titulaire : ' + crmEsc(item.titulaire) + '</div>';
@@ -9721,7 +9728,18 @@ function crmRenderList(data, listId, col) {
   data = data.filter(function(x){ return !x._hidden; });
   var actifs = data.filter(function(x){ return x.etat !== 'desactive'; });
   var inactifs = data.filter(function(x){ return x.etat === 'desactive'; });
-  var h = actifs.map(function(x){ return crmRenderCard(x, col); }).join('');
+  var h = '';
+  var hasLv = col === 'consultantsCrm' && data.some(function(x){ return x._lv; });
+  if (hasLv) {
+    var byLv = {}, manual = [];
+    actifs.forEach(function(x){ if (x._lv) (byLv[x._lv] = byLv[x._lv] || []).push(x); else manual.push(x); });
+    for (var L = 1; L <= 7; L++) {
+      var arr = byLv[L]; if (!arr || !arr.length) continue;
+      var nApp = arr.filter(function(x){ return x._source !== 'capture'; }).length;
+      h += '<details' + (L === 1 ? ' open' : '') + ' style="margin-bottom:8px;"><summary style="font-size:13px;font-weight:800;color:#1a1a1a;cursor:pointer;padding:6px 2px;">N' + L + ' · ' + arr.length + ' consultant' + (arr.length > 1 ? 's' : '') + (nApp !== arr.length ? ' <span style="font-weight:500;color:#9ca3af;font-size:11px;">(' + nApp + ' avec l\'app)</span>' : '') + '</summary><div style="margin-top:4px;">' + arr.map(function(x){ return crmRenderCard(x, col); }).join('') + '</div></details>';
+    }
+    if (manual.length) h += '<details open style="margin-bottom:8px;"><summary style="font-size:13px;font-weight:800;color:#1a1a1a;cursor:pointer;padding:6px 2px;">✍️ Ajoutés à la main · ' + manual.length + '</summary><div style="margin-top:4px;">' + manual.map(function(x){ return crmRenderCard(x, col); }).join('') + '</div></details>';
+  } else h = actifs.map(function(x){ return crmRenderCard(x, col); }).join('');
   if (inactifs.length) h += '<details style="margin-top:10px;"><summary style="font-size:12px;color:#9ca3af;cursor:pointer;">Inactifs (' + inactifs.length + ')</summary><div style="margin-top:6px;">' + inactifs.map(function(x){ return crmRenderCard(x, col); }).join('') + '</div></details>';
   if (masques.length) h += '<details style="margin-top:10px;"><summary style="font-size:12px;color:#9ca3af;cursor:pointer;">Masqués de ma liste (' + masques.length + ')</summary><div style="margin-top:6px;">' + masques.map(function(x){ return crmRenderCard(x, col); }).join('') + '</div></details>';
   el.innerHTML = h;
@@ -9763,7 +9781,33 @@ function crmRebuildConsultants() {
     }
     return r;
   });
-  _crmCoData = auth.concat(crm);
+  auth.forEach(function (a) { a._lv = 1; });
+  // N2 à N7 : comptes de l'app plus bas dans la lignée + consultants importés par capture (hors app), fusionnés par ID Smart
+  var myId = (window.pmCurrentUser && window.pmCurrentUser.id) || '';
+  var seenId = {}; auth.forEach(function (a) { seenId[low(a._id)] = 1; });
+  var extra = [], capById = {};
+  ptsConsList().forEach(function (c) { if (c && c.id) capById[low(c.id)] = c; });
+  var nameOf = function (id) { var u = (typeof PM_USERS !== 'undefined' && PM_USERS[id]) || null; if (u) return u.fullName || u.name || ''; var c = capById[low(id)]; return c ? (c.nm || '') : ''; };
+  try {
+    ptsDownline(myId).forEach(function (lvArr, i) {
+      if (i === 0) return;
+      lvArr.forEach(function (u) {
+        seenId[low(u.id)] = 1;
+        var fn = (u.fullName || u.name || '').trim(), parts = fn.split(' ');
+        extra.push({ _id: u.id, _source: 'consultants', _lv: i + 1, _sp: u.uplineId || '', _spNm: nameOf(u.uplineId), prenom: parts.length > 1 ? parts.slice(0, -1).join(' ') : fn, nom: parts.length > 1 ? parts[parts.length - 1] : '', tel: u.phone || '', email: u.email || '', idSmart: u.id, etat: u.active === false ? 'desactive' : 'actif', _hidden: hidden.indexOf(u.id) >= 0 });
+      });
+    });
+  } catch (e) {}
+  Object.keys(capById).forEach(function (k) {
+    if (seenId[k]) return;
+    var c = capById[k], lv = parseInt(c.lv, 10);
+    if (!(lv >= 1 && lv <= 7) || /^cancelled$/i.test(c.st || '')) return;
+    var fn = String(c.nm || c.id).trim(), parts = fn.split(' ');
+    var m = crm.find(function (f) { return f.idSmart && low(f.idSmart) === k; });
+    if (m) crm = crm.filter(function (f) { return f !== m; });
+    extra.push({ _id: 'cap_' + c.id, _source: 'capture', _lv: lv, _sp: c.sp || '', _spNm: nameOf(c.sp || ''), _st: c.st || '', prenom: parts.length > 1 ? parts.slice(0, -1).join(' ') : fn, nom: parts.length > 1 ? parts[parts.length - 1] : '', tel: (m && m.tel) || '', email: (m && m.email) || '', idSmart: c.id, etat: 'actif', _hidden: false });
+  });
+  _crmCoData = auth.concat(extra, crm);
   _crmCoData.sort(function(a,b){ return (a.nom||'').localeCompare(b.nom||''); });
   crmRenderList(_crmCoData, 'crm-co-list', 'consultantsCrm');
 }
@@ -9774,6 +9818,7 @@ function crmLoadConsultants() {
   crmReady(function() {
     if (_crmCoUnsubs.length) return;
     var myId = window.pmCurrentUser.id;
+    try { ptsLoadB2b(window.pmCurrentUser).then(function(){ crmRebuildConsultants(); }); } catch (e) {}
     var onErr = function(err){ _crmCoUnsubs.forEach(function(u){ try { u(); } catch (e) {} }); _crmCoUnsubs = []; var e = document.getElementById('crm-co-list'); if (e) e.innerHTML = '<div style="color:#e24b4a;">' + err.message + '</div>'; };
     _crmCoUnsubs.push(window.onSnapshot(window.query(window.collection(window.db,'consultants'), window.where('uplineId','==',myId)), function(snap) {
       _crmCoSrc.auth = [];
