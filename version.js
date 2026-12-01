@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.12 - Design admin et tarifs Eneco";
+  scope.APP_VERSION = "16.13 - Commissions, simulateur Orange, menus admin";
 })();

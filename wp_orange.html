@@ -123,6 +123,30 @@
   #orange-sticky-summary.pm-compact .pm-sum-btns { flex-wrap:nowrap !important; gap:4px !important; }
   #orange-sticky-summary.pm-compact .pm-sum-btns button { padding:6px 8px !important; font-size:11px !important; }
 }
+
+/* ===== Build 16.13 : une couleur par famille (Mobile orange, Internet bleu marine, TV vert, Options gris, Promotions ambre, Offres turquoise) ===== */
+#section-internet { --fam:#0b2a5b; --famt:#0b2a5b; }
+#section-tv { --fam:#5aa31f; --famt:#2f7a1f; }
+#section-mobile { --fam:#ff681d; --famt:#c2410c; }
+#section-options, #section-extras { --fam:#64748b; --famt:#475569; }
+#section-love-anchor, #section-promotions { --fam:#f59e0b; --famt:#a15c00; }
+#section-offres { --fam:#14b8a6; --famt:#0f6e6a; }
+.section[id^="section-"] { background:linear-gradient(#fff,#fff) padding-box, linear-gradient(var(--fam,#FF681D),var(--fam,#FF681D)) border-box; }
+.section[id^="section-"] > .section-title { border-left:5px solid var(--fam,#FF681D); padding-left:12px; color:var(--famt,#222); }
+.pm-sep { width:1px; align-self:stretch; min-height:22px; background:#c3cee0; margin:0 3px; flex:0 0 1px; }
+#sticky-avie { background:#f0e9fb; border:1px solid #b8a2e6; border-radius:8px; padding:2px 9px; color:#4a2a8a; font-weight:700; }
+
+/* Carte résumé : fond blanc, cadre orange, blocs « Chaque mois / Une seule fois / Prix mensuel du client » */
+.summary { background:#fff; border:2px solid #ff5a14; border-radius:24px; padding:22px 24px; margin-bottom:16px; color:#222; }
+.summary .sum-label { color:#222; font-size:16px; display:flex; align-items:center; }
+.summary .sum-val { color:#222; font-size:16px; }
+.summary .sum-total-label { color:#222; }
+.summary .sum-total-val { color:#ff5a14; font-size:42px; }
+.summary .sum-divider { border-top:1px solid #e5e7eb; }
+.summary .sum-h { font-size:11px; font-weight:700; letter-spacing:.07em; color:#777; margin:14px 0 6px; padding-top:10px; border-top:1px solid #e5e7eb; }
+.summary .sum-h.first { margin-top:10px; padding-top:0; border-top:none; }
+.summary .sum-sub .sum-label, .summary .sum-sub .sum-val { font-size:14px; }
+.summary .sum-bar { display:inline-block; width:5px; height:15px; border-radius:2px; margin-right:9px; flex:0 0 5px; }
 </style>
 
 <div style="height:6px;width:100%;background:linear-gradient(90deg,#FF681D 0 33%,#84BD00 33% 66%,#00A7FF 66% 100%);"></div>
@@ -143,12 +167,13 @@
   </div>
 
   <div id="orange-sticky-summary" style="position:sticky;top:0;z-index:50;margin-bottom:16px;box-shadow:0 2px 10px rgba(0,0,0,.08);">
-    <div class="pm-sum-detail" style="font-size:11.5px;color:#333;margin-bottom:4px;">Prix sans promo : <span id="sticky-price-before-promo" style="font-weight:700;">0,00 €</span> <span style="font-size:10.5px;color:#888;">(Love déduite)</span> &nbsp;·&nbsp; <span style="white-space:nowrap;">🧡 Remise Love : <span id="sticky-price-love" style="font-weight:700;color:#cc4400;">- 0,00 €</span></span> &nbsp;·&nbsp; 🎁 Frais uniques : <span id="sticky-price-unique" style="font-weight:700;">0,00 €</span></div>
+    <div class="pm-sum-detail" style="font-size:11.5px;color:#333;margin-bottom:4px;">Prix sans promo : <span id="sticky-price-before-promo" style="font-weight:700;">0,00 €</span> <span style="font-size:10.5px;color:#888;">(Love déduite)</span> &nbsp;·&nbsp; <span style="white-space:nowrap;">🧡 Remise Love : <span id="sticky-price-love" style="font-weight:700;color:#cc4400;">- 0,00 €</span></span> &nbsp;·&nbsp; Frais de démarrage : <span id="sticky-price-unique" style="font-weight:700;">0,00 €</span></div>
     <div class="pm-sum-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
       <div class="pm-sum-prices" style="display:flex;gap:18px;flex-wrap:wrap;">
         <div style="font-size:12.5px;white-space:nowrap;"><span style="color:#16a34a;font-weight:700;">🟢<span class="pm-sum-lbl"> Aujourd'hui</span></span> <span id="sticky-price-today" style="font-weight:800;color:#222;">0,00 €</span></div>
         <div style="font-size:12.5px;white-space:nowrap;"><span style="color:#f97316;font-weight:700;">🟠<span class="pm-sum-lbl"> 6 mois</span></span> <span id="sticky-price-6m" style="font-weight:800;color:#222;">0,00 €</span></div>
         <div style="font-size:12.5px;white-space:nowrap;"><span style="color:#dc2626;font-weight:700;">🔴<span class="pm-sum-lbl"> 12 mois</span></span> <span id="sticky-price-12m" style="font-weight:800;color:#222;">0,00 €</span></div>
+        <div id="sticky-avie" style="display:none;font-size:12.5px;white-space:nowrap;">💜<span class="pm-sum-lbl"> Remise à vie</span> <span id="sticky-price-avie" style="font-weight:800;">- 0,00 €</span></div>
       </div>
       <div class="pm-sum-btns" style="display:flex;gap:6px;flex-wrap:wrap;">
         <button id="btn-tvac" onclick="setTVAC(true)" style="flex:0 0 auto;padding:7px 10px;border:none;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;background:#062B68;color:#fff;">TVAC</button>
@@ -185,8 +210,8 @@
   <div class="section" id="section-options">
     <div class="section-title"><i class="ti ti-settings" aria-hidden="true"></i> <span id="section-title-text-options">Options</span></div>
 
-    <div style="margin-bottom:10px;background:#fff8f4;border:1px solid #ffb680;border-radius:10px;padding:9px 13px;font-size:13px;color:#cc4400;font-weight:600;">
-      📌 FRAIS UNIQUES
+    <div style="margin-bottom:10px;background:#fff1ec;border:1px solid #f3b49c;border-radius:10px;padding:9px 13px;font-size:13px;color:#c2410c;font-weight:600;">
+      📌 FRAIS DE DÉMARRAGE
     </div>
 
 <div id="banner-frais-uniques" style="margin-top:8px;margin-bottom:12px;background:#fff8f4;border:1px solid #ffb680;border-radius:10px;padding:10px 14px;font-size:13px;color:#cc4400;font-weight:600;display:flex;align-items:flex-start;gap:7px;">
@@ -194,7 +219,7 @@
 </div>
 <div id="options-unique-rows"></div>
 
-    <div style="margin-top:15px;margin-bottom:10px;background:#e3f2fd;border:1px solid #1e88e5;border-radius:10px;padding:9px 13px;font-size:13px;color:#1e88e5;font-weight:600;">
+    <div style="margin-top:15px;margin-bottom:10px;background:#eaf0fa;border:1px solid #9db4dc;border-radius:10px;padding:9px 13px;font-size:13px;color:#0b2a5b;font-weight:600;">
       🌐 OPTION INTERNET
     </div>
     <div id="banner-options-mensuelles" style="margin-bottom:12px;background:#e3f2fd;border:1px solid #1e88e5;border-radius:10px;padding:10px 14px;font-size:13px;color:#1e88e5;font-weight:600;display:flex;align-items:flex-start;gap:7px;">
@@ -202,12 +227,12 @@
 </div>
     <div id="options-internet-rows"></div>
 
-    <div style="margin-top:15px;margin-bottom:10px;background:#f3e5f5;border:1px solid #8e24aa;border-radius:10px;padding:9px 13px;font-size:13px;color:#8e24aa;font-weight:600;">
+    <div style="margin-top:15px;margin-bottom:10px;background:#eef7e6;border:1px solid #a8d27d;border-radius:10px;padding:9px 13px;font-size:13px;color:#2f7a1f;font-weight:600;">
       📺 OPTION TV
     </div>
     <div id="options-tv-rows"></div>
 
-    <div style="margin-top:15px;margin-bottom:10px;background:#ffebee;border:1px solid #c2185b;border-radius:10px;padding:9px 13px;font-size:13px;color:#c2185b;font-weight:600;">
+    <div style="margin-top:15px;margin-bottom:10px;background:#eef7e6;border:1px solid #a8d27d;border-radius:10px;padding:9px 13px;font-size:13px;color:#2f7a1f;font-weight:600;">
       🎬 LES OPTIONS FILMS
     </div>
     <div id="options-films-rows"></div>
@@ -232,7 +257,7 @@
   </div>
 
   <div class="section" id="section-offres">
-    <div class="section-title"><i class="ti ti-tag" aria-hidden="true"></i> 🟠 OFFRES EN COURS</div>
+    <div class="section-title"><i class="ti ti-tag" aria-hidden="true"></i> OFFRES EN COURS</div>
     <div id="promos-unified-date" style="display:none;margin-bottom:10px;font-size:13px;font-weight:700;color:#0369a1;">📅 </div>
 
     <div id="promo-banner-important" style="margin-bottom:12px;background:#fff3e0;border:1px solid #ff9800;border-radius:10px;padding:10px 14px;font-size:13px;color:#e65100;font-weight:600;display:flex;align-items:flex-start;gap:7px;">
@@ -250,7 +275,7 @@
   
 <div class="section" id="section-extras">
   <div class="section-title">➕ Options en plus (proposées sur l'offre)</div>
-  <div style="margin-bottom:12px;background:#f3e5f5;border:1px solid #8e24aa;border-radius:10px;padding:10px 14px;font-size:13px;color:#8e24aa;font-weight:600;">
+  <div style="margin-bottom:12px;background:#eef1f5;border:1px solid #b7c0cd;border-radius:10px;padding:10px 14px;font-size:13px;color:#475569;font-weight:600;">
     Ces options s'affichent sur l'offre à titre de proposition. Elles ne changent pas le tarif (prix catalogue, sans remise).
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
@@ -326,50 +351,39 @@
 
 <div class="summary">
 
-    <div class="sum-row" style="margin-bottom:10px;">
+    <div class="sum-row" style="margin-bottom:6px;">
       <span class="sum-total-label" style="font-size:18px;">Prix affichés</span>
-      <span id="tva-badge" style="background:rgba(255,255,255,0.25);color:white;font-weight:700;font-size:14px;padding:5px 16px;border-radius:20px;">TVAC (21%)</span>
-    </div>
-    <div class="sum-row"><span class="sum-label">Total produits</span><span class="sum-val" id="s-products">0,00 €</span></div>
-    <div class="sum-row" style="padding-left:16px;opacity:0.85;"><span class="sum-label" style="font-size:13px;">📱 Total Mobiles (sans remise)</span><span class="sum-val" id="s-mobiles" style="font-size:13px;">0,00 €</span></div>
-    <div class="sum-row" style="padding-left:16px;opacity:0.85;"><span class="sum-label" style="font-size:13px;">🌐 Total Internet (sans remise)</span><span class="sum-val" id="s-internet" style="font-size:13px;">0,00 €</span></div>
-    <div class="sum-row" style="padding-left:16px;opacity:0.85;"><span class="sum-label" style="font-size:13px;">📺 Total TV (sans remise)</span><span class="sum-val" id="s-tv" style="font-size:13px;">0,00 €</span></div>
-    <div class="sum-row" style="padding-left:16px;opacity:0.85;"><span class="sum-label" style="font-size:13px;">⚙️ Total Options (sans remise)</span><span class="sum-val" id="s-options" style="font-size:13px;">0,00 €</span></div><div class="sum-row" id="home-row" style="display:none;"><span class="sum-label">🌐 Supplément Internet Home</span><span class="sum-val" id="s-home">+ 4,00 €</span></div><div class="sum-row"><span class="sum-label">📌 Frais uniques</span><span class="sum-val" id="s-frais">39,00 €</span></div>
-    <div class="sum-row"><span class="sum-label">Remise Orange Love mensuelle</span><span class="sum-val" id="s-love"><span style="font-size:18px;font-weight:700;font-family:Arial,sans-serif;color:#e54b16;">- 0,00 €</span></span></div>
-    
-<div class="sum-row">
-<span class="sum-label">🟠 Promotions 6 mois</span>
-<span class="sum-val" id="s-promos6">- 0,00 €</span>
-</div>
-<div class="sum-row">
-<span class="sum-label">🔴 Promotions 12 mois</span>
-<span class="sum-val" id="s-promos12">- 0,00 €</span>
-</div>
-<div class="sum-row">
-<span class="sum-label">💚 Promotions à vie</span>
-<span class="sum-val" id="s-promos-avie">- 0,00 €</span>
-</div>
-<div class="sum-row"><span class="sum-label">🎁 Promotions uniques</span><span class="sum-val" id="s-promos-unique">- 0,00 €</span></div>
-    <hr class="sum-divider">
-    <div class="sum-row">
-      <span class="sum-total-label">🏁 Tarifs après les promotions</span>
-      <span class="sum-total-val" id="s-total">0,00 €</span>
-    </div>
-    
-    <div class="sum-row" style="margin-top:12px;border-top:1px solid rgba(255,255,255,.35);padding-top:14px">
-      <span class="sum-label" style="color:#7CFF7C;font-weight:700;">🟢 Aujourd'hui</span>
-      <span class="sum-val" id="s-now" style="font-size:22px;font-weight:800;color:#7CFF7C;">0,00 €</span>
-    </div>
-    <div class="sum-row">
-      <span class="sum-label" style="color:#FFD166;font-weight:700;">🟠 Après 6 mois</span>
-      <span class="sum-val" id="s-6months" style="font-size:22px;font-weight:800;color:#FFD166;">0,00 €</span>
-    </div>
-    <div class="sum-row">
-      <span class="sum-label" style="color:#FF8A8A;font-weight:700;">🔴 Après 12 mois</span>
-      <span class="sum-val" id="s-12months" style="font-size:22px;font-weight:800;color:#FF8A8A;">0,00 €</span>
+      <span id="tva-badge" style="background:#ffe9db;color:#c2410c;font-weight:700;font-size:14px;padding:5px 16px;border-radius:20px;">TVAC (21%)</span>
     </div>
 
-    
+    <div class="sum-h first">CHAQUE MOIS</div>
+    <div class="sum-row"><span class="sum-label">Total produits</span><span class="sum-val" id="s-products">0,00 €</span></div>
+    <div class="sum-row sum-sub" style="padding-left:6px;"><span class="sum-label"><i class="sum-bar" style="background:#ff681d"></i>Mobiles</span><span class="sum-val" id="s-mobiles">0,00 €</span></div>
+    <div class="sum-row sum-sub" style="padding-left:6px;"><span class="sum-label"><i class="sum-bar" style="background:#0b2a5b"></i>Internet</span><span class="sum-val" id="s-internet">0,00 €</span></div>
+    <div class="sum-row sum-sub" style="padding-left:6px;"><span class="sum-label"><i class="sum-bar" style="background:#5aa31f"></i>TV</span><span class="sum-val" id="s-tv">0,00 €</span></div>
+    <div class="sum-row sum-sub" style="padding-left:6px;"><span class="sum-label"><i class="sum-bar" style="background:#64748b"></i>Options</span><span class="sum-val" id="s-options">0,00 €</span></div>
+    <div class="sum-row" id="home-row" style="display:none;"><span class="sum-label">🌐 Supplément Internet Home</span><span class="sum-val" id="s-home">+ 4,00 €</span></div>
+    <div class="sum-row"><span class="sum-label">Remise Orange Love mensuelle</span><span class="sum-val" id="s-love"><span style="font-weight:700;color:#c2410c;">- 0,00 €</span></span></div>
+    <div class="sum-row"><span class="sum-label"><i class="sum-bar" style="background:#f59e0b"></i>Promotions 6 mois</span><span class="sum-val" id="s-promos6" style="color:#a15c00;">- 0,00 €</span></div>
+    <div class="sum-row"><span class="sum-label"><i class="sum-bar" style="background:#dc2626"></i>Promotions 12 mois</span><span class="sum-val" id="s-promos12" style="color:#b42318;">- 0,00 €</span></div>
+
+    <div class="sum-h">UNE SEULE FOIS</div>
+    <div class="sum-row"><span class="sum-label"><i class="sum-bar" style="background:#f0663f"></i>Frais de démarrage</span><span class="sum-val" id="s-frais" style="color:#c2410c;">39,00 €</span></div>
+    <div class="sum-row"><span class="sum-label"><i class="sum-bar" style="background:#f0663f"></i>Remises sur démarrage</span><span class="sum-val" id="s-promos-unique" style="color:#c2410c;">- 0,00 €</span></div>
+
+    <div class="sum-h">PRIX MENSUEL DU CLIENT</div>
+    <div class="sum-row"><span class="sum-label"><i class="sum-bar" style="background:#22a447"></i><b style="color:#16a34a">Aujourd'hui</b></span><span class="sum-val" id="s-now" style="font-size:20px;font-weight:800;color:#16a34a;">0,00 €</span></div>
+    <div class="sum-row"><span class="sum-label"><i class="sum-bar" style="background:#f59e0b"></i><b style="color:#d97706">Après 6 mois</b></span><span class="sum-val" id="s-6months" style="font-size:20px;font-weight:800;color:#d97706;">0,00 €</span></div>
+    <div class="sum-row"><span class="sum-label"><i class="sum-bar" style="background:#dc2626"></i><b style="color:#dc2626">Après 12 mois</b></span><span class="sum-val" id="s-12months" style="font-size:20px;font-weight:800;color:#dc2626;">0,00 €</span></div>
+    <div class="sum-row"><span class="sum-label"><i class="sum-bar" style="background:#7c3aed"></i><b style="color:#4a2a8a">Remise à vie</b></span><span class="sum-val" id="s-promos-avie" style="color:#4a2a8a;">- 0,00 €</span></div>
+
+    <hr class="sum-divider">
+    <div class="sum-row">
+      <span class="sum-total-label">Tarif final</span>
+      <span class="sum-total-val" id="s-final">0,00 €</span>
+    </div>
+    <span id="s-total" style="display:none;">0,00 €</span>
+
   </div>
 
   <button class="reset-btn" onclick="shareWhatsApp()" style="margin-bottom:10px;background:#25D366;color:white;">📲 Envoyer sur WhatsApp</button><button class="reset-btn" onclick="copyResume()" style="margin-bottom:10px;background:#0d6efd;color:white;">📋 Copier le résumé</button><div style="background:#fff;border:1px solid #eee;border-radius:14px;padding:12px;margin:4px 0 12px;text-align:left;">
@@ -789,6 +803,10 @@ function applyOrangeBannerColor(elId, hex) {
   el.style.color = mixColorOrange(hex, [0, 0, 0], 0.35);
 }
 
+// Build 16.13 : couleur de famille imposée pour ces bandeaux (Internet bleu marine, TV vert, Mobile orange, Frais rouge-orangé, Option Internet bleu marine, Promotions ambre)
+const ORANGE_FAMILY_BANNER_COLORS = { internetInfo:'#0b2a5b', tvInfo:'#5aa31f', mobileInfo:'#ff681d', fraisUniques:'#f0663f', optionsMensuelles:'#0b2a5b', promosPermanentes:'#f59e0b' };
+Object.keys(ORANGE_FAMILY_BANNER_COLORS).forEach(k => applyOrangeBannerColor(ORANGE_BANNER_ELEMENT_IDS[k], ORANGE_FAMILY_BANNER_COLORS[k]));
+
 async function loadPromoBanners() {
   try {
     const snap = await getDoc(doc(db, 'settings', 'promoBanners'));
@@ -804,7 +822,7 @@ async function loadPromoBanners() {
         const iconEl = document.getElementById(elId + '-icon');
         if (iconEl) iconEl.textContent = d[key + 'Icon'];
       }
-      if (d[key + 'Color']) applyOrangeBannerColor(elId, d[key + 'Color']);
+      if (d[key + 'Color'] && !ORANGE_FAMILY_BANNER_COLORS[key]) applyOrangeBannerColor(elId, d[key + 'Color']);
     });
   } catch (err) {
     console.log('Chargement bandeaux impossible, valeurs par défaut conservées:', err.message);
@@ -903,16 +921,25 @@ async function loadSectionOrder() {
   if (nav) {
     const btnStyle = 'flex:0 0 auto;padding:7px 10px;border:none;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;';
     const homeButton = `<button onclick="window.scrollTo({top:0,behavior:'smooth'})" style="${btnStyle}background:#062B68;color:#fff;">🏠 Accueil</button>`;
-    const mainButtons = order.map(key => `
-      <button onclick="scrollToOrangeSection('${key}')" style="${btnStyle}background:#fff3e8;color:#f97316;">${ORANGE_SECTION_ICONS[key] || ''} ${names[key] || ORANGE_SECTION_DEFAULT_NAMES[key] || key}</button>
-    `).join('');
+    // Build 16.13 : une couleur par famille, traits de séparation entre produits / options / remises
+    const NAV_COL = { internet:['#e3eaf6','#0b2a5b'], tv:['#e3f4e1','#2f7a1f'], mobile:['#ffe9db','#c2410c'], options:['#e8ebf0','#475569'] };
+    const SEP = '<span class="pm-sep"></span>';
+    const parts = [homeButton, SEP];
+    order.forEach(key => {
+      const c = NAV_COL[key] || ['#fff3e8','#f97316'];
+      const b = `<button onclick="scrollToOrangeSection('${key}')" style="${btnStyle}background:${c[0]};color:${c[1]};">${ORANGE_SECTION_ICONS[key] || ''} ${names[key] || ORANGE_SECTION_DEFAULT_NAMES[key] || key}</button>`;
+      if (key === 'options') parts.push(SEP, b, SEP); else parts.push(b);
+    });
     // "Promotions" (remises permanentes) et "Offres" (offres en cours) : toujours en fin de menu,
     // non réordonnables (ce ne sont pas des blocs produits comme les 4 autres).
-    const extraButtons = `
-      <button onclick="scrollToOrangeSection('promotions')" style="${btnStyle}background:#e8f5e9;color:#2e7d32;">✅ Promotions</button>
-      <button onclick="scrollToOrangeSection('offres')" style="${btnStyle}background:#fff3e0;color:#e65100;">🟠 Offres</button>
-    `;
-    nav.innerHTML = homeButton + mainButtons + extraButtons;
+    parts.push(SEP,
+      `<button onclick="scrollToOrangeSection('promotions')" style="${btnStyle}background:#fff0cf;color:#a15c00;">✅ Promotions</button>`,
+      `<button onclick="scrollToOrangeSection('offres')" style="${btnStyle}background:#d8f3f1;color:#0f6e6a;">🏷️ Offres</button>`);
+    // pas de trait en double, ni au début, ni à la fin
+    const clean = [];
+    parts.forEach(x => { if (x === SEP && (!clean.length || clean[clean.length-1] === SEP)) return; clean.push(x); });
+    while (clean.length && clean[clean.length-1] === SEP) clean.pop();
+    nav.innerHTML = clean.join('');
   }
 }
 
@@ -1147,7 +1174,7 @@ function pmSyncAuto() {
   });
   pmApplyPromoVisibility();
 }
-var PM_CHIPS = { internet: ['Internet', '#E6F1FB', '#0C447C'], mobile: ['Mobile', '#EAF3DE', '#27500A'], tv: ['TV', '#FAEEDA', '#633806'], films: ['Streaming', '#EEEDFE', '#3C3489'], options: ['Option', '#F1EFE8', '#444441'], promo: ['Promo', '#E24B4A', '#ffffff'] };
+var PM_CHIPS = { internet: ['Internet', '#d9e3f5', '#0b2a5b'], mobile: ['Mobile', '#ffe3d0', '#9a3412'], tv: ['TV', '#dff0cf', '#2f5f12'], films: ['Streaming', '#dff0cf', '#2f5f12'], options: ['Option', '#e8ebf0', '#475569'], promo: ['Promo', '#E24B4A', '#ffffff'] };
 function pmChip(k) { var c = PM_CHIPS[k]; return c ? '<span class="pm-chip" style="display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:8px;margin-left:6px;vertical-align:middle;white-space:nowrap;background:' + c[1] + ';color:' + c[2] + ';">' + c[0] + '</span>' : ''; }
 function pmCatOfProduct(p) {
   var L = typeof productList !== 'undefined' ? productList : {};
@@ -2479,6 +2506,8 @@ function render() {
   const stickyUnique = document.getElementById('sticky-price-unique');
   if (stickyUnique) stickyUnique.textContent = fmt((frais - promUnique) * r);
   document.getElementById('s-total').textContent = fmt(total*r);
+  const stAVie = document.getElementById('sticky-avie');
+  if (stAVie) { stAVie.style.display = promAVie > 0.004 ? '' : 'none'; const spa = document.getElementById('sticky-price-avie'); if (spa) spa.textContent = '- ' + fmt(promAVie*r); }
   
 
   const after12 = after;
@@ -2492,6 +2521,7 @@ function render() {
   if(n) n.textContent = fmt(today*r);
   if(m6) m6.textContent = fmt(after6*r);
   if(m12) m12.textContent = fmt(after12*r);
+  const sFinal = document.getElementById('s-final'); if (sFinal) sFinal.textContent = fmt(after12*r);
   const stickyToday = document.getElementById('sticky-price-today');
   const sticky6m = document.getElementById('sticky-price-6m');
   const sticky12m = document.getElementById('sticky-price-12m');

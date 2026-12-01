@@ -124,6 +124,51 @@
   .notes-box { background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:10px 16px; margin-bottom:16px; font-size:.82rem; font-style:italic; color:#5b6b85; line-height:1.55; box-shadow:var(--shadow); }
   .notes-box div + div { margin-top:4px; }
 
+  /* ===== Build 16.13 : statut (BC / SC ou +), total en haut, en-tête figé ===== */
+  #hdrTotal { font-size:1.05rem; font-weight:800; letter-spacing:0; text-transform:none; color:#fff; font-variant-numeric:tabular-nums; }
+  #commTable thead tr:nth-child(2) th.col-total { padding:4px 8px; }
+  #commTable thead tr:first-child th:first-child { border-top-left-radius:14px; }
+  #commTable thead tr:first-child th.col-total { border-top-right-radius:14px; }
+
+  /* Colonne du statut mise en avant, l'autre grisée (mais visible) */
+  #commTable td.dim { background:#eceff4 !important; border-left:1px solid #c3cee0 !important; border-right:1px solid #c3cee0 !important; border-top:none !important; border-bottom:1px solid var(--line) !important; }
+  #commTable td.dim .stepper { opacity:.45; pointer-events:none; background:#e4e8ef; border-color:#d3d9e4; }
+  #commTable td.dim.rate-cell { color:#9aa5b8; }
+  #commTable thead th.dim { background:#7f8da6 !important; border-bottom:2px solid #a8b3c6 !important; color:#e6ebf4 !important; }
+  #commTable.st-bc td.g0 { background:#f1f5fc; }
+  #commTable.st-bc td.g0.gs { border-left:2px solid var(--navy); }
+  #commTable.st-bc td.g0.ge { border-right:2px solid var(--navy); }
+  #commTable.st-bc tbody tr:first-child td.g0 { border-top:2px solid var(--navy); }
+  #commTable.st-bc tbody tr:last-child td.g0 { border-bottom:2px solid var(--navy); }
+  #commTable.st-bc thead th.group-header:not(.dim):nth-child(2) { border-bottom-color:var(--navy) !important; background:#1b4d9c !important; }
+  #commTable.st-sc td.g1 { background:#fff6ef; }
+
+  /* Bouton Statut (en-tête) */
+  #statutBtn.locked { cursor:default; opacity:.9; }
+
+  /* Fenêtre de choix du statut */
+  #statut-modal { position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center; background:rgba(11,42,91,.55); padding:16px; }
+  #statut-modal .box { background:#fff; border-radius:18px; border-top:6px solid var(--orange); max-width:380px; width:100%; padding:24px 22px; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.3); }
+  #statut-modal h3 { color:var(--navy); font-size:1.15rem; margin-bottom:6px; }
+  #statut-modal p { color:var(--mut); font-size:.82rem; line-height:1.5; margin-bottom:16px; }
+  #statut-modal button { display:block; width:100%; border:none; border-radius:12px; padding:13px 14px; font-size:.95rem; font-weight:800; cursor:pointer; margin-bottom:10px; font-family:inherit; }
+  #statut-modal .b-bc { background:var(--navy); color:#fff; }
+  #statut-modal .b-sc { background:var(--orange); color:#fff; }
+  #statut-modal .note { font-size:.72rem; color:var(--mut); margin:2px 0 0; }
+
+  /* Bouton remonter (petits écrans) */
+  #toTop { position:fixed; right:14px; bottom:18px; z-index:60; width:44px; height:44px; border-radius:50%; border:none; background:var(--navy); color:#fff; font-size:20px; font-weight:800; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.3); display:none; align-items:center; justify-content:center; }
+  #toTop.show { display:flex; }
+
+  /* Grand écran : l'en-tête du tableau reste figé quand on défile */
+  @media (min-width:1000px) and (min-height:501px) {
+    .table-wrap { overflow:visible; }
+    #commTable thead tr:first-child th { height:34px; }
+    #commTable thead tr:nth-child(2) th { height:30px; }
+    #commTable thead th { position:sticky; top:0; z-index:6 !important; }
+    #commTable thead tr:nth-child(2) th { top:34px; }
+  }
+
   #mini-total { display:none; }
 
   /* Connexion */
@@ -142,6 +187,7 @@
     #mini-total { display:flex; position:sticky; top:0; z-index:20; align-items:center; justify-content:space-between; background:var(--orange); color:#fff; border-radius:10px; padding:7px 14px; margin-bottom:8px; box-shadow:0 2px 10px rgba(0,0,0,.15); }
     #mini-total .l { font-size:.7rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:#fff3e8; }
     #mini-total .a { font-size:1.15rem; font-weight:800; font-variant-numeric:tabular-nums; }
+    #commTable .dim { display:none; }
     thead th:first-child { min-width:0 !important; }
     thead th { font-size:.6rem; padding:7px 5px; }
     .row-label { padding:8px 7px 8px 9px; font-size:.7rem; white-space:normal; min-width:84px; line-height:1.2; }
@@ -174,12 +220,24 @@
   <button onclick="doLogin()">Connexion</button>
 </div>
 
+<div id="statut-modal">
+  <div class="box">
+    <h3>Quel est ton statut ?</h3>
+    <p>Le calculateur met en avant ta colonne de commissions. Tu pourras passer de Business Consultant à SC ou + plus tard, mais pas l'inverse.</p>
+    <button type="button" class="b-bc" onclick="chooseStatut('bc')">Business Consultant</button>
+    <button type="button" class="b-sc" onclick="chooseStatut('sc')">SC ou +</button>
+    <div class="note">Ce choix est enregistré sur ton profil.</div>
+  </div>
+</div>
+<button type="button" id="toTop" aria-label="Remonter" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
 <div id="app-content">
 <div class="container">
 
   <div class="hdr">
     <div class="hdr-title">💰 Simulateur de commissions <span class="hdr-by">· By Phil-Mobile</span></div>
     <div class="hdr-actions">
+      <button type="button" class="hdr-pill hdr-btn" id="statutBtn" onclick="changeStatut()">Statut : …</button>
       <button type="button" class="hdr-pill hdr-btn" onclick="resetAll()">↺ Réinitialiser</button>
       <button type="button" class="hdr-pill hdr-btn" id="pdfBtn" onclick="exportPdf()">📄 PDF</button>
       <span class="hdr-pill">Build : <span id="app-version-1">…</span></span>
@@ -207,7 +265,7 @@
         <th>Qté</th><th>€/u</th>
         <th>Qté</th><th>€/u</th>
         <th>Qté</th><th>€/u</th>
-        <th class="col-total"></th>
+        <th class="col-total"><span id="hdrTotal">0,00 €</span></th>
       </tr>
     </thead>
     <tbody id="tableBody"></tbody>
@@ -258,7 +316,10 @@ from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import {
   getFirestore,
   collection,
-  getDocs
+  getDocs,
+  doc,
+  getDoc,
+  updateDoc
 }
 from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
@@ -293,8 +354,39 @@ window.doLogin = async function () {
 onAuthStateChanged(auth, (user) => {
   document.getElementById('login-screen').style.display = user ? 'none' : 'block';
   document.getElementById('app-content').style.display = user ? 'block' : 'none';
-  if (user) loadCommissionsBareme();
+  if (user) { loadCommissionsBareme(); loadStatut(); }
 });
+
+// Statut commissions du consultant (champ remStatut dans consultants/{id} : 'bc' ou 'sc').
+// Un SC ou + ne peut plus redescendre (seul l'admin peut corriger). Copie locale en secours.
+const REM_ID = new URLSearchParams(location.search).get('consultantId') || '';
+const REM_LS = 'pm_rem_statut_' + (REM_ID || 'local');
+async function loadStatut() {
+  let v = null, remoteOk = false;
+  try { v = localStorage.getItem(REM_LS); } catch (e) {}
+  if (REM_ID) {
+    try {
+      const snap = await getDoc(doc(db, 'consultants', REM_ID));
+      if (snap.exists()) { const r = snap.data().remStatut; v = (r === 'bc' || r === 'sc') ? r : null; remoteOk = true; }
+    } catch (e) { console.log('Lecture du statut impossible (copie locale utilisée):', e.message); }
+  }
+  if (v !== 'bc' && v !== 'sc') v = null;
+  try { if (v) localStorage.setItem(REM_LS, v); else if (remoteOk) localStorage.removeItem(REM_LS); } catch (e) {}
+  window.setRemStatut(v);
+  if (!v) window.showStatutModal();
+}
+window.saveRemStatut = async function (v) {
+  try { localStorage.setItem(REM_LS, v); } catch (e) {}
+  if (!REM_ID) return true;
+  try {
+    await updateDoc(doc(db, 'consultants', REM_ID), { remStatut: v, remStatutAt: new Date().toISOString() });
+    return true;
+  } catch (e) {
+    console.log('Enregistrement du statut impossible:', e.message);
+    alert('Le statut est pris en compte sur cet appareil, mais son enregistrement a échoué. Vérifie ta connexion et réessaie.');
+    return false;
+  }
+};
 
 // Charge le barème depuis Firestore (collection "commissions", éditable dans l'admin) et
 // remplace les produits par défaut. En cas d'échec (offline, collection vide), le barème
@@ -350,6 +442,70 @@ const DEFAULT_PRODUCTS = [
 ];
 let products = DEFAULT_PRODUCTS;
 
+// ===== Statut : 'bc' = Business Consultant, 'sc' = SC ou +, null = pas encore choisi =====
+let statut = null;
+function dimCol() { return statut === 'bc' ? 1 : (statut === 'sc' ? 0 : -1); }
+
+function applyStatut() {
+  const t = document.getElementById('commTable');
+  if (!t) return;
+  t.classList.toggle('st-bc', statut === 'bc');
+  t.classList.toggle('st-sc', statut === 'sc');
+  const d = dimCol();
+  // en-têtes : ligne 1 (groupes) et ligne 2 (Qté / €/u)
+  t.querySelectorAll('thead tr:first-child th.group-header').forEach(function (th, i) { th.classList.toggle('dim', i === d); });
+  t.querySelectorAll('thead tr:nth-child(2) th').forEach(function (th, i) {
+    // i = 0 (Produit), 1-2 = BC, 3-4 = SC ...
+    const gi = i === 0 ? -1 : Math.floor((i - 1) / 2);
+    if (i === 0 || i === 11) return;
+    th.classList.toggle('dim', gi === d);
+  });
+  // cellules : colonne grisée = non modifiable et non comptée
+  for (let ci = 0; ci < 2; ci++) {
+    const off = (ci === d);
+    t.querySelectorAll('tbody td.g' + ci).forEach(function (td) {
+      td.classList.toggle('dim', off);
+      td.querySelectorAll('button').forEach(function (b) { b.disabled = off; });
+    });
+  }
+  if (d >= 0) clearCol(d);
+  // bouton Statut
+  const b = document.getElementById('statutBtn');
+  if (b) {
+    b.textContent = statut === 'bc' ? 'Statut : BC' : (statut === 'sc' ? 'Statut : SC ou + 🔒' : 'Statut : à choisir');
+    b.classList.toggle('locked', statut === 'sc');
+    b.title = statut === 'sc' ? 'Statut définitif (contacte l\'administrateur en cas d\'erreur)' : (statut === 'bc' ? 'Passer en SC ou +' : 'Choisir mon statut');
+  }
+}
+
+// Remet à zéro les quantités de la colonne grisée (elles ne comptent pas)
+function clearCol(ci) {
+  products.forEach(function (p, pi) {
+    const k = getKey(pi, ci);
+    if (!vals[k]) return;
+    vals[k] = 0;
+    const valEl = document.getElementById('val_' + k), st = document.getElementById('step_' + k);
+    if (valEl) valEl.textContent = '0';
+    if (st) st.classList.remove('has-value');
+  });
+}
+
+window.setRemStatut = function (v) { statut = (v === 'bc' || v === 'sc') ? v : null; applyStatut(); recalc(); };
+window.showStatutModal = function () { document.getElementById('statut-modal').style.display = 'flex'; };
+async function chooseStatut(v) {
+  document.getElementById('statut-modal').style.display = 'none';
+  window.setRemStatut(v);
+  if (window.saveRemStatut) await window.saveRemStatut(v);
+}
+function changeStatut() {
+  if (statut === 'sc') { alert('Le statut SC ou + est définitif. En cas d\'erreur, contacte l\'administrateur.'); return; }
+  if (statut === 'bc') {
+    if (confirm('Passer en SC ou + ?\n\nCe changement est définitif : tu ne pourras plus redescendre en Business Consultant (seul l\'administrateur pourra le corriger).')) chooseStatut('sc');
+    return;
+  }
+  window.showStatutModal();
+}
+
 const catClass = { fixe:"cat-blue", mobile:"cat-mobile", energy:"cat-energy", other:"cat-other" };
 
 // Store qty values
@@ -362,6 +518,7 @@ function fmt(v) {
 }
 
 function step(pi, ci, delta) {
+  if (ci === dimCol()) return;
   const key = getKey(pi, ci);
   const cur = vals[key] || 0;
   const next = Math.max(0, cur + delta);
@@ -419,6 +576,7 @@ function buildTable() {
 
     tbody.appendChild(tr);
   });
+  applyStatut();
 }
 
 function recalc() {
@@ -428,7 +586,7 @@ function recalc() {
   products.forEach((p, pi) => {
     let rowTotal = 0;
     p.rates.forEach((rate, ci) => {
-      if (rate === null) return;
+      if (rate === null || ci === dimCol()) return;
       rowTotal += (vals[getKey(pi,ci)] || 0) * rate;
     });
     grand += rowTotal;
@@ -441,6 +599,7 @@ function recalc() {
 
   document.getElementById('grandTotal').textContent = fmt(grand);
   const mt = document.getElementById('miniTotal'); if (mt) mt.textContent = fmt(grand);
+  const ht = document.getElementById('hdrTotal'); if (ht) ht.textContent = fmt(grand);
   for (const [cat, val] of Object.entries(catTotals)) {
     const el = document.getElementById('cat-' + cat);
     el.textContent = fmt(val);
@@ -485,7 +644,7 @@ async function exportPdf(){
   let grand = 0;
   products.forEach((p, pi) => {
     p.rates.forEach((rate, ci) => {
-      if (rate === null) return;
+      if (rate === null || ci === dimCol()) return;
       const q = vals[getKey(pi, ci)] || 0;
       if (q <= 0) return;
       const sub = q * rate;
@@ -530,6 +689,15 @@ async function exportPdf(){
     console.error(e); alert('Création du PDF impossible : ' + (e.message || e));
   } finally { btn.disabled = false; btn.textContent = old; }
 }
+</script>
+<script>
+(function () {
+  var btn = document.getElementById('toTop');
+  var small = window.matchMedia('(max-width:600px), (max-height:500px)');
+  function upd() { if (btn) btn.classList.toggle('show', small.matches && window.scrollY > 250); }
+  window.addEventListener('scroll', upd, { passive: true });
+  window.addEventListener('resize', upd);
+})();
 </script>
 <script>
 const appVersionNumberOnly = (window.APP_VERSION || '?').split(' - ')[0];
