@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.11 - Nouveau design";
+  scope.APP_VERSION = "16.12 - Design admin et tarifs Eneco";
 })();
