@@ -687,7 +687,7 @@ Outil pour les consultants Phil-Mobile
 </div>
 
 <button onclick="toggleMenu('crmMenu')" class="menu-item group-toggle">
-📊 Gestion Clients et Prospects <span id="qr-badge-crm" class="pm-qr-badge" style="display:none;"></span>
+📊 Gestion Clients et Prospects <span id="qr-badge-crm" class="pm-qr-badge" style="display:none;"></span><span id="rap-badge-crm" class="pm-qr-badge pm-rap-badge" style="display:none;"></span>
 </button>
 <div id="crmMenu" class="submenu">
   <button onclick="showCrmPanel('panel-contrats')" class="menu-item" id="btn-contrats">
@@ -697,10 +697,10 @@ Outil pour les consultants Phil-Mobile
     🎯 Simulateur commercial
   </button>
   <button onclick="showProspPanel('clients')" class="menu-item" id="btn-prosp-clients">
-    🎯 Prospects Clients <span id="qr-badge-pcl" class="pm-qr-badge" style="display:none;"></span>
+    🎯 Prospects Clients <span id="qr-badge-pcl" class="pm-qr-badge" style="display:none;"></span><span id="rap-badge-pcl" class="pm-qr-badge pm-rap-badge" style="display:none;"></span>
   </button>
   <button onclick="showProspPanel('consultants')" class="menu-item" id="btn-prosp-consultants">
-    🚀 Prospects Consultants <span id="qr-badge-pco" class="pm-qr-badge" style="display:none;"></span>
+    🚀 Prospects Consultants <span id="qr-badge-pco" class="pm-qr-badge" style="display:none;"></span><span id="rap-badge-pco" class="pm-qr-badge pm-rap-badge" style="display:none;"></span>
   </button>
   <button onclick="showCrmPanel('panel-rdvs')" class="menu-item" id="btn-rdvs">
     📅 Rdvs
@@ -1553,6 +1553,7 @@ STATUT: independant
                   <option value="">Tous les statuts</option>
                   <option value="Nouveau">🆕 Nouveau</option>
                   <option value="Contacté">📞 Contacté</option>
+                  <option value="À rappeler">🔔 À rappeler</option>
                   <option value="Rdv">📅 Rdv</option>
                   <option value="En attente">⏳ En attente</option>
                   <option value="Converti">✅ Converti</option>
@@ -1821,6 +1822,7 @@ OPERATEUR: Proximus
                   <option value="">Tous les statuts</option>
                   <option value="Nouveau">🆕 Nouveau</option>
                   <option value="Contacté">📞 Contacté</option>
+                  <option value="À rappeler">🔔 À rappeler</option>
                   <option value="Rdv">📅 Rdv</option>
                   <option value="En attente">⏳ En attente</option>
                   <option value="Converti">✅ Converti</option>
@@ -6586,6 +6588,7 @@ function doUnlock(user) {
   subscribeChatOnlineBadge();
   // QR Code prospects : bouton visible selon le mode (Pilote / Tous) défini dans l'admin
   initMonQr(user);
+  crmReady(function () { try { startRapBadges(user); } catch (e) {} });
   // Bandeau + calendrier : rdv prospects du jour
   initRdvBanner(user);
   majListen();   // ligne « Dernière build » dès la connexion
@@ -10206,6 +10209,7 @@ function pcToast(msg) {
 var PC_STAT_COL = {
   'Nouveau':    { bar: '#3b82f6', bg: '#f5f9ff', br: '#bfdbfe', ico: '🆕' },
   'Contacté':   { bar: '#f97316', bg: '#fff7ed', br: '#fdba74', ico: '📞' },
+  'À rappeler': { bar: '#0891b2', bg: '#ecfeff', br: '#a5f3fc', ico: '🔔' },
   'Rdv':        { bar: '#7c3aed', bg: '#f8f5ff', br: '#ddd6fe', ico: '📅' },
   'En attente': { bar: '#eab308', bg: '#fefce8', br: '#fde68a', ico: '⏳' },
   'Converti':   { bar: '#22c55e', bg: '#f3fbf5', br: '#bbf7d0', ico: '✅' },
@@ -10334,6 +10338,7 @@ function pclStatusStyle(s) {
   var map = {
     'Nouveau': 'background:#e8f0fe;color:#1a73e8;',
     'Contacté': 'background:#fff3e8;color:#f97316;',
+    'À rappeler': 'background:#cffafe;color:#0e7490;',
     'Rdv': 'background:#ede9fe;color:#6d28d9;',
     'En attente': 'background:#fef9c3;color:#a16207;',
     'Converti': 'background:#E8F5E9;color:#2E7D32;',
@@ -10344,7 +10349,7 @@ function pclStatusStyle(s) {
 }
 
 // Statuts proposés dans les listes Prospects (clients et consultants)
-var PC_STATUTS = ['Nouveau', 'Contacté', 'Rdv', 'En attente', 'Converti', 'Perdu', 'Test'];
+var PC_STATUTS = ['Nouveau', 'Contacté', 'À rappeler', 'Rdv', 'En attente', 'Converti', 'Perdu', 'Test'];
 
 // Statuts qui archivent automatiquement la fiche (Nouveau / Contacté la désarchivent)
 var PC_AUTO_ARCHIVE = ['Converti', 'Perdu', 'Test'];
@@ -10367,12 +10372,12 @@ function pcVisible(p, statutFilter) {
 // Statistiques du bandeau : total = fiches actives ; chaque statut compte toutes les fiches (archivées comprises) ; archivées comptées à part
 function pcFillStats(prefix, list) {
   var nbActives = list.filter(function (p) { return p.archive !== true; }).length;
-  var counts = { 'Nouveau': 0, 'Contacté': 0, 'Rdv': 0, 'En attente': 0, 'Converti': 0, 'Perdu': 0, 'Test': 0 };
+  var counts = { 'Nouveau': 0, 'Contacté': 0, 'À rappeler': 0, 'Rdv': 0, 'En attente': 0, 'Converti': 0, 'Perdu': 0, 'Test': 0 };
   list.forEach(function (p) { if (counts[p.statut] !== undefined) counts[p.statut]++; });
   var set = function (id, v) { var el = document.getElementById(prefix + '-stat-' + id); if (el) el.textContent = v; };
   set('total', nbActives);
   set('archives', list.length - nbActives);
-  Object.keys(counts).forEach(function (k) { set(k === 'En attente' ? 'Attente' : k, counts[k]); });
+  Object.keys(counts).forEach(function (k) { set(k === 'En attente' ? 'Attente' : (k === 'À rappeler' ? 'Rappeler' : k), counts[k]); });
 }
 
 // Reprise unique des fiches existantes : Converti / Perdu / Test sans champ "archive" sont archivées.
@@ -13759,12 +13764,100 @@ window.pcRdvIcs = function (kind, docId) {
 };
 
 // --- Affichage dans les fiches ---
+
+// ===== Build 16.14 : résultat du contact (Injoignable / Répondeur / En attente / Pas intéressé / Rdv) =====
+var PC_RES = {
+  injoignable: { ico: '🚫', label: 'Injoignable', statut: 'À rappeler' },
+  repondeur:   { ico: '📼', label: 'Répondeur',   statut: 'À rappeler' },
+  attente:     { ico: '⏳', label: 'En attente',  statut: 'En attente' },
+  perdu:       { ico: '❌', label: 'Pas intéressé', statut: 'Perdu' },
+  note:        { ico: '📝', label: 'Note', statut: '' }
+};
+function pcFmtDateTime(v) {
+  var d = new Date(v);
+  if (isNaN(d)) return '';
+  return d.toLocaleDateString('fr-BE') + ' à ' + d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' });
+}
+// Notes datées du suivi, affichées dans la fiche (anciennes d'abord)
+function pcResultNotes(p) {
+  var arr = (p && Array.isArray(p.suiviNotes)) ? p.suiviNotes : [];
+  if (!arr.length) return '';
+  return arr.map(function (n) {
+    var r = PC_RES[n.type] || { ico: '📝', label: n.label || 'Note' };
+    return '<div style="font-size:12px;color:#555;">' + r.ico + ' <b>' + pcEsc(r.label) + '</b> le ' + pcEsc(pcFmtDateTime(n.at)) + (n.text ? ' — ' + pcEsc(n.text) : '') + '</div>';
+  }).join('');
+}
+window.pcResultOpen = function (kind, docId) {
+  var p = pcFind(kind, docId);
+  if (!p) return;
+  var big = 'display:block;width:100%;margin-top:8px;padding:11px;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;text-align:left;';
+  var k = '\'' + kind + '\',\'' + docId + '\'';
+  pcModal(
+    '<h3 style="color:#f97316;margin:0 0 4px;font-size:15px;">📝 Résultat du contact</h3>'
+    + '<div style="font-size:12px;color:#666;margin-bottom:8px;">' + pcEsc(p.nom || '') + ' · statut actuel : <b>' + pcEsc(p.statut || 'Nouveau') + '</b></div>'
+    + '<textarea id="pc-res-note" rows="2" placeholder="Note (facultative, obligatoire pour « En attente »)" style="' + PC_INP + 'resize:vertical;"></textarea>'
+    + '<button style="' + big + 'background:#cffafe;color:#0e7490;" onclick="pcResultSave(' + k + ',\'injoignable\')">🚫 Injoignable <span style="font-weight:400;font-size:11px;">→ À rappeler</span></button>'
+    + '<button style="' + big + 'background:#cffafe;color:#0e7490;" onclick="pcResultSave(' + k + ',\'repondeur\')">📼 Répondeur <span style="font-weight:400;font-size:11px;">→ À rappeler</span></button>'
+    + '<button style="' + big + 'background:#fef9c3;color:#a16207;" onclick="pcResultSave(' + k + ',\'attente\')">⏳ En attente <span style="font-weight:400;font-size:11px;">+ note</span></button>'
+    + '<button style="' + big + 'background:#f1f1f1;color:#555;" onclick="pcResultSave(' + k + ',\'perdu\')">❌ Pas intéressé <span style="font-weight:400;font-size:11px;">→ Perdu (archivé)</span></button>'
+    + '<button style="' + big + 'background:#f3f4f6;color:#374151;" onclick="pcResultSave(' + k + ',\'note\')">📝 Juste une note <span style="font-weight:400;font-size:11px;">statut inchangé</span></button>'
+    + '<button style="' + big + 'background:#ede9fe;color:#6d28d9;" onclick="pcRdvOpen(' + k + ')">📅 Rdv <span style="font-weight:400;font-size:11px;">→ proposer un rendez-vous</span></button>'
+    + '<button style="' + PC_BTN_KO + 'width:100%;margin-top:12px;" onclick="pcModalClose()">Fermer</button>'
+  );
+};
+window.pcResultSave = async function (kind, docId, type) {
+  var p = pcFind(kind, docId), r = PC_RES[type];
+  if (!p || !r) return;
+  var note = (document.getElementById('pc-res-note').value || '').trim();
+  if (type === 'note' && !note) { alert('Écris ta note.'); return; }
+  if (type === 'attente' && !note) { alert('Ajoute une courte note pour « En attente » (ex. : doit se renseigner).'); return; }
+  var now = new Date();
+  var noteEntry = { suiviNotes: window.arrayUnion({ type: type, label: r.label, text: note, at: now.toISOString() }) };
+  var patch = type === 'note' ? Object.assign({ dateMaj: now.toISOString() }, noteEntry)
+    : Object.assign(pcStatusPatch(r.statut), pcRdvHistoryPatch(p, r.label), noteEntry, { rdv: null });
+  // Un appel sans réponse compte comme un contact téléphonique s'il n'y en avait pas encore
+  if ((type === 'injoignable' || type === 'repondeur') && !(p.contact1 && p.contact1.mode)) patch.contact1 = { mode: 'Téléphone', date: pcLocalDate(now) };
+  try {
+    await window.updateDoc(pcRef(kind, docId), patch);
+    pcToast(r.ico + ' ' + r.label + ' enregistré' + (r.statut ? ' — statut : ' + r.statut : ''));
+    pcModalClose(kind);
+  } catch (err) { alert('Erreur: ' + err.message); }
+};
+
+// Pastille « À rappeler » sur les menus (en direct)
+var _rapBadgeStarted = false, _rapCounts = { pcl: 0, pco: 0 };
+function rapBadgesRender() {
+  [['rap-badge-pcl', _rapCounts.pcl], ['rap-badge-pco', _rapCounts.pco], ['rap-badge-crm', _rapCounts.pcl + _rapCounts.pco]].forEach(function (x) {
+    var el = document.getElementById(x[0]);
+    if (!el) return;
+    el.textContent = '🔔 ' + (x[1] > 99 ? '99+' : x[1]);
+    el.style.display = x[1] > 0 ? 'inline-block' : 'none';
+  });
+}
+function startRapBadges(user) {
+  if (_rapBadgeStarted || !user || !window.onSnapshot) return;
+  _rapBadgeStarted = true;
+  var st = document.createElement('style');
+  st.textContent = '.pm-rap-badge{background:#0891b2 !important;}';
+  document.head.appendChild(st);
+  [['prospectsClients', 'pcl'], ['prospectsConsultants', 'pco']].forEach(function (cfg) {
+    var q = window.query(window.collection(window.db, cfg[0]), window.where('consultantId', '==', user.id), window.where('statut', '==', 'À rappeler'));
+    window.onSnapshot(q, function (snap) {
+      var n = 0;
+      snap.forEach(function (d) { if (d.data().archive !== true) n++; });
+      _rapCounts[cfg[1]] = n;
+      rapBadgesRender();
+    }, function (err) { console.log('Compteur À rappeler indisponible (' + cfg[0] + '):', err.message); });
+  });
+}
+// ===== FIN Build 16.14 =====
+
 function pcContactInfo(p) {
   var parts = [];
   [p.contact1, p.contact2].forEach(function (c, i) {
     if (c && c.mode) parts.push((i ? '2e' : '1er') + ' contact : ' + pcEsc(c.mode) + (c.date ? ' le ' + pcEsc(pcFmtDate(c.date)) : ''));
   });
-  return parts.length ? '<div style="font-size:12px;color:#555;">📞 ' + parts.join(' · ') + '</div>' : '';
+  return (parts.length ? '<div style="font-size:12px;color:#555;">📞 ' + parts.join(' · ') + '</div>' : '') + pcResultNotes(p);
 }
 // Lieu et remarque d'un rdv. Les anciens rdv (avant 14.88) avaient l'adresse dans la remarque : si elle ressemble à une adresse, elle sert de lieu
 function pcRdvParts(p) {
@@ -13793,7 +13886,7 @@ function pcRdvButtons(kind, p) {
   } else {
     b += '<button style="' + PC_BTN_SM + '" onclick="pcRdvOpen(' + k + ')">📅 Rdv</button>';
   }
-  if (kind === 'co') b += '<button style="' + PC_BTN_SM + '" onclick="pcBomOpen(' + k + ')">🎯 BOM</button>';
+  b += '<button style="' + PC_BTN_SM + '" onclick="pcResultOpen(' + k + ')">📝 Résultat</button>';
   return b;
 }
 // Filtre « Rdv » : rdv les plus proches d'abord
@@ -15492,7 +15585,7 @@ async function pcDupFilterRows(coll, rows) {
 }
 
 // --- Fusion ---
-var PC_STATUT_RANK = { 'Converti': 5, 'Rdv': 4, 'En attente': 3, 'Contacté': 2, 'Nouveau': 1, 'Test': 0, 'Perdu': 0 };
+var PC_STATUT_RANK = { 'Converti': 5, 'Rdv': 4, 'En attente': 3, 'À rappeler': 2, 'Contacté': 2, 'Nouveau': 1, 'Test': 0, 'Perdu': 0 };
 function pcIsEmpty(v) { return v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length); }
 function pcMergeRecs(keep, others, coll) {
   var all = [keep].concat(others), keys = {}, res = {};

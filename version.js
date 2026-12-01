@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.13 - Commissions, simulateur Orange, menus admin";
+  scope.APP_VERSION = "16.14 - Suivi rapide des prospects (À rappeler)";
 })();
