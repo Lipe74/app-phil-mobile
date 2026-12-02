@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.14 - Suivi rapide des prospects (À rappeler)";
+  scope.APP_VERSION = "16.15 - Photo écran client, menu admin fixe";
 })();

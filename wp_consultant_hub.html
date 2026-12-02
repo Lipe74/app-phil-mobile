@@ -1499,12 +1499,12 @@ STATUT: independant
                     <input id="pcl-gsms" autocomplete="nope" name="x-pcl-gsms" placeholder="0497 74 56 16, 0471 01 40 21…" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;">
                   </div>
                   <div id="pcl-factures-row" style="grid-column:span 2;">
-                    <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Factures (PDF) : mobile et/ou internet</div>
+                    <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Factures (PDF ou photo) : mobile et/ou internet</div>
                     <div id="pcl-factures-box"></div>
                     <div id="pcl-facture-status" style="display:none;font-size:12px;padding:6px 9px;border-radius:7px;margin-bottom:6px;"></div>
                     <div id="pcl-facture-review"></div>
-                    <label style="display:inline-block;border:1px dashed #f97316;background:#fff7ed;color:#f97316;border-radius:7px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;">📎 Joindre une facture (PDF)
-                      <input type="file" accept="application/pdf" style="display:none;" onchange="crmFactureAdd(this.files[0]); this.value='';">
+                    <label style="display:inline-block;border:1px dashed #f97316;background:#fff7ed;color:#f97316;border-radius:7px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;">📎 Joindre une facture (PDF ou photo)
+                      <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp" style="display:none;" onchange="crmFactureAdd(this.files[0]); this.value='';">
                     </label>
                   </div>
                   </div></div>
@@ -11197,7 +11197,7 @@ window.pclUseFactAddr = async function (docId) {
 // Bouton « 🧾 Ajouter une facture opérateur » de la fiche : choix du PDF, puis même lecture / contrôle que « Joindre une facture » de la fenêtre d'édition
 window.pclFactAddFromCard = function (docId) {
   var inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = 'application/pdf,.pdf'; inp.style.display = 'none';
+  inp.type = 'file'; inp.accept = 'application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp'; inp.style.display = 'none';
   inp.onchange = async function () {
     var f = inp.files && inp.files[0];
     inp.remove();
@@ -11271,7 +11271,7 @@ window.pclFactDelete = async function (docId, i) {
   var p = (window._pclData || []).find(function (x) { return x.docId === docId; });
   var f = p && Array.isArray(p.factures) ? p.factures[i] : null;
   if (!f) return;
-  if (!confirm('Supprimer la facture « ' + (f.name || 'facture.pdf') + ' » ?\n\nLe PDF sera effacé définitivement.')) return;
+  if (!confirm('Supprimer la facture « ' + (f.name || 'facture.pdf') + ' » ?\n\nLe fichier sera effacé définitivement.')) return;
   try {
     var ref = window.doc(window.db, 'prospectsClients', docId);
     var snap = await window.getDoc(ref);
@@ -11441,7 +11441,7 @@ window.pmNewOfferEneco = function (coll, docId) {
 function pmNewOfferBtn(coll, docId) {
   return '<button type="button" onclick="pmNewOffer(\'' + coll + '\',\'' + docId + '\')" style="padding:4px 9px;border:1px solid #062B68;border-radius:6px;background:#eef2ff;color:#062B68;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">➕ Offre Orange</button>'
     + '<button type="button" onclick="pmNewOfferEneco(\'' + coll + '\',\'' + docId + '\')" title="Simulateur Eneco : l\'offre sera rangée dans cette fiche" style="padding:4px 9px;border:1px solid #456b00;border-radius:6px;background:#f1f8e4;color:#456b00;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">⚡ Offre Eneco</button>'
-    + (coll === 'prospectsClients' ? '<button type="button" onclick="pclFactAddFromCard(\'' + docId + '\')" title="Joindre une facture d\'opérateur (PDF) : lue automatiquement" style="padding:4px 9px;border:1px solid #1d4ed8;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">🧾 Ajouter une facture opérateur</button><button type="button" onclick="pmNewComparatif(\'' + coll + '\',\'' + docId + '\')" title="Comparer avec la facture actuelle du prospect" style="padding:4px 9px;border:1px solid #062B68;border-radius:6px;background:#fff;color:#062B68;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">📊 Comparer</button>' : '');
+    + (coll === 'prospectsClients' ? '<button type="button" onclick="pclFactAddFromCard(\'' + docId + '\')" title="Joindre une facture ou une photo d\'écran client (PDF, JPG, PNG) : lue automatiquement" style="padding:4px 9px;border:1px solid #1d4ed8;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">🧾 Ajouter une facture opérateur</button><button type="button" onclick="pmNewComparatif(\'' + coll + '\',\'' + docId + '\')" title="Comparer avec la facture actuelle du prospect" style="padding:4px 9px;border:1px solid #062B68;border-radius:6px;background:#fff;color:#062B68;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">📊 Comparer</button>' : '');
 }
 window.pmOffreStatut = async function (coll, docId, offreId, statut) {
   try {
@@ -16232,10 +16232,18 @@ function crmFactRender() {
       + '</div><div style="display:flex;gap:5px;flex-shrink:0;">' + btns + '</div></div>';
   }).join('');
 }
+function crmFactMime(file) {
+  var n = String((file && file.name) || ''), t = String((file && file.type) || '');
+  if (/^image\/(jpeg|png|webp)$/.test(t)) return t;
+  if (/\.png$/i.test(n)) return 'image/png';
+  if (/\.webp$/i.test(n)) return 'image/webp';
+  if (/\.jpe?g$/i.test(n)) return 'image/jpeg';
+  return 'application/pdf';
+}
 function crmFactBuildPrompt() {
   return `Tu es un assistant d'extraction de données pour des factures belges de télécom et d'énergie (Proximus, Orange, VOO, Telenet, Base, Eneco, Engie, Luminus, ou autres).
 
-Le PDF joint est une facture. Réponds UNIQUEMENT avec un objet JSON valide, sans markdown, sans texte autour, respectant EXACTEMENT ce schéma :
+Le document joint (PDF ou photo) est une facture, OU une photo / capture d'un écran de dossier client d'un opérateur (blocs « Fix products », « Mobile products », « Pack », « cust nr »). Réponds UNIQUEMENT avec un objet JSON valide, sans markdown, sans texte autour, respectant EXACTEMENT ce schéma :
 
 { "fournisseur": "", "titulaire": "", "typeClient": "", "societe": "", "adresse": "", "cp": "", "ville": "", "tva": "", "email": "", "numeroClient": "", "numeroFacture": "", "dateFacture": "", "montantTvac": 0, "service": "", "smartphone": false, "easySwitch": "" }
 
@@ -16256,13 +16264,14 @@ Règles :
 - "easySwitch" = l'Easy Switch id (nombre d'environ 14 chiffres, repéré par le libellé « Easy Switch id », en général en première page à côté du numéro de client). Chaîne vide si absent. Ne le confonds jamais avec le numéro de client ou le numéro de facture.
 - "gsms" (clé supplémentaire autorisée, à ajouter à l'objet JSON) = tableau des numéros de téléphone des lignes : GSM listés comme « Mobile - 04xx xx xx xx » dans le bloc « Numéros mobiles » (ou dans le détail des lignes mobiles) ET numéros de téléphone fixe (« Fixe - 04 xxx xx xx », 0xx xxx xx xx), un par ligne, recopiés chiffre pour chiffre, sans doublon. N'y mets JAMAIS un identifiant Internet ou TV (longs numéros de 9 chiffres ou plus qui ne sont pas des numéros de téléphone), ni le numéro de client, de facture, d'Easy Switch ou d'IBAN. [] si aucun numéro mobile n'apparaît.
 - "smartphoneInfo" (clé supplémentaire autorisée) = si "smartphone" est true, le nom de l'appareil ou la ligne de la facture qui le prouve (ex. « iPhone 16 Plus 256GB White, offre conjointe »), sinon "". "finOffre" (clé supplémentaire autorisée) = date de fin de l'offre conjointe de l'appareil, au format AAAA-MM-JJ (ex. phrase « expirera le 07/07/2027 »), sinon "".
+- Si le document est un écran de dossier client (et non une facture) : même schéma. "titulaire" = nom du client en "Prénom Nom" (l'écran affiche souvent « NOM Prénom (FR) » : inverse l'ordre et retire « (FR) » ou « (NL) »), "fournisseur" = l'opérateur affiché (ex. Proximus), "numeroClient" = le numéro client (« cust nr »), adresse / cp / ville du client, "service" selon les blocs présents (fixe, internet, TV = Internet ; mobile = Mobile ; les deux = Mobile + Internet), "gsms" = les numéros mobiles et fixes listés ; "numeroFacture", "dateFacture" vides, "montantTvac" 0. Si une valeur n'est pas lisible sur la photo, laisse "" plutôt que de deviner.
 - N'ajoute AUCUN champ en dehors de ce schéma.`;
 }
 async function crmFactExtract(file) {
   if (!window.geminiImportModel) throw new Error("Le service de lecture n'est pas encore configuré.");
   var base64 = await ctrFileToBase64(file);
   var result = await window.geminiImportModel.generateContent([
-    { inlineData: { mimeType: 'application/pdf', data: base64 } },
+    { inlineData: { mimeType: crmFactMime(file), data: base64 } },
     { text: crmFactBuildPrompt() }
   ]);
   var raw = result.response.text();
@@ -16277,7 +16286,7 @@ async function crmFactUpload(clientId, file) {
   var path = 'facturesClients/' + window.pmCurrentUser.id + '/' + clientId + '/' + Date.now() + '_' + safe;
   // Un fichier choisi dans une page ouverte dans le hub (comparatif, simulateur) vient d'une autre fenêtre : Firebase ne le reconnaît
   // pas comme un Blob et enverrait un fichier VIDE. On le recopie donc dans un Blob de cette fenêtre avant l'envoi.
-  var ctype = file.type || 'application/pdf', body = file;
+  var ctype = crmFactMime(file), body = file;
   if (!(file instanceof Blob)) body = new Blob([new Uint8Array(await file.arrayBuffer())], { type: ctype });
   if (!body.size) throw new Error('fichier vide');
   var up = await window.uploadBytes(window.storageRef(window.storage, path), body, { contentType: ctype });
@@ -16319,10 +16328,10 @@ function crmFactCleanMeta(d, file) {
 }
 window.crmFactureAdd = async function (file) {
   if (!file) return;
-  if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') { crmFactStatus('err', '❌ Seuls les fichiers PDF sont acceptés.'); return; }
+  if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf' && !/^image\/(jpeg|png|webp)$/.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) { crmFactStatus('err', '❌ Formats acceptés : PDF ou photo (JPG, PNG).'); return; }
   if (file.size > 10 * 1024 * 1024) { crmFactStatus('err', '❌ Fichier trop lourd (10 Mo maximum).'); return; }
   var rv = document.getElementById(crmFactCtx().review); if (rv) rv.innerHTML = '';
-  crmFactStatus('wait', '🤖 Lecture de la facture en cours…');
+  crmFactStatus('wait', '🤖 Lecture du document en cours…');
   var data = null, readErr = '';
   try { data = await crmFactExtract(file); } catch (e) { console.error(e); readErr = e.message || 'lecture impossible'; }
   var meta = crmFactCleanMeta(data, file);
@@ -16402,7 +16411,7 @@ window.crmFactReread = async function (i) {
       crmFactStatus('wait', '🤖 Relecture de la facture…');
       var url = await window.getDownloadURL(window.storageRef(window.storage, f.path));
       var blob = await (await fetch(url)).blob();
-      var d = await crmFactExtract(new File([blob], f.name || 'facture.pdf', { type: 'application/pdf' }));
+      var d = await crmFactExtract(new File([blob], f.name || 'facture.pdf', { type: crmFactMime({ name: f.name, type: blob.type }) }));
       var m = crmFactCleanMeta(d, { name: f.name });
       Object.keys(m).forEach(function (k) { if (k !== 'name' && k !== 'uploadedAt') f[k] = m[k]; });
       await crmFactPersist();
