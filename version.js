@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.15 - Photo écran client, menu admin fixe";
+  scope.APP_VERSION = "16.16 - Niveaux consultants et statut réseau";
 })();
