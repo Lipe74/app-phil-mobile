@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.16 - Niveaux consultants et statut réseau";
+  scope.APP_VERSION = "16.18 - Référents, notes de rdv, trimestre";
 })();

@@ -1795,10 +1795,11 @@ OPERATEUR: Proximus
                   <div style="grid-column:span 2;"><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Langues</div><input id="pco-langues" placeholder="" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
                   <div style="grid-column:span 2;"><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Résumé du profil</div><textarea id="pco-cv-resume" rows="3" placeholder="Résumé court" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></textarea></div>
                   </div></div>
-<div class="crm-sec"><div class="crm-sh" style="background:#e8590c;">👥 Référencé par (facultatif)</div><div class="crm-sb" style="grid-template-columns:1fr 1fr 1fr;">
-                    <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Prénom</div><input id="pco-ref-prenom" placeholder="Prénom" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
-                    <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Nom</div><input id="pco-ref-nom" placeholder="Nom" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
-                    <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">GSM</div><input id="pco-ref-tel" placeholder="0470..." style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
+<div class="crm-sec" style="overflow:visible;"><div class="crm-sh" style="background:#e8590c;border-radius:11px 11px 0 0;">👥 Référencé par (facultatif)</div><div class="crm-sb" style="grid-template-columns:1fr 1fr 1fr;position:relative;">
+                    <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Prénom</div><input id="pco-ref-prenom" name="x-pco-ref-prenom" autocomplete="nope" data-lpignore="true" data-1p-ignore oninput="refSuggest('pco')" onfocus="refSuggest('pco')" onblur="refHideSug('pco')" placeholder="Prénom" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
+                    <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">Nom</div><input id="pco-ref-nom" name="x-pco-ref-nom" autocomplete="nope" data-lpignore="true" data-1p-ignore oninput="refSuggest('pco')" onfocus="refSuggest('pco')" onblur="refHideSug('pco')" placeholder="Nom" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
+                    <div><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:3px;">GSM</div><input id="pco-ref-tel" name="x-pco-ref-tel" autocomplete="nope" data-lpignore="true" data-1p-ignore placeholder="0470..." style="width:100%;padding:8px;border:1px solid #ddd;border-radius:7px;box-sizing:border-box;font-size:13px;"></div>
+                    <div id="pco-ref-sug" style="display:none;position:absolute;left:0;right:0;top:100%;margin-top:2px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:50;max-height:300px;overflow-y:auto;"></div>
                   </div></div>
                   <div class="crm-sec"><div class="crm-sh" style="background:#6b7280;">📝 Notes</div><div class="crm-sb">
                   <div style="grid-column:span 2;">
@@ -6865,7 +6866,7 @@ function renderDashboard() {
   }
   try { ptsRefresh(); } catch (e) {}
 
-  // Métriques (Contrats ce mois / Orange / Eneco / ASP ce mois) — lues depuis Firestore (wp_contrats.html)
+  // Métriques (Contrats ce trimestre / Orange / Eneco / ASP ce trimestre) — lues depuis Firestore (wp_contrats.html)
   refreshAccueilMetrics(u);
 
   // Mes rémunérations — visible pour tous ; alimenté par les notes de rémunération importées par le consultant
@@ -7795,7 +7796,7 @@ function ptsConsMerge(rows) {
     if (n.id.toLowerCase() === me || seen[n.id]) return;
     seen[n.id] = 1;
     var o = by[n.id];
-    if (o) { upd++; n.ed = o.ed || {}; n.lm = o.lm || 0; n.pc = (Number(o.pp) !== n.pp) ? now : (o.pc || now); }
+    if (o) { upd++; n.ed = o.ed || {}; n.pc = (Number(o.pp) !== n.pp) ? now : (o.pc || now); }
     else { add++; n.ed = {}; n.pc = now; }
     n.man = 0; by[n.id] = n;
   });
@@ -7954,7 +7955,8 @@ function ptsConsRowHtml(x, f) {
   var h = '<div style="border:1px solid ' + (f.flags.length ? '#fecaca' : '#e5e7eb') + ';border-radius:10px;margin-top:6px;background:#fff;">'
     + '<div onclick="ptsConsToggle(\'' + x.id + '\')" style="cursor:pointer;display:flex;align-items:center;gap:6px;padding:7px 10px;flex-wrap:wrap;font-size:12px;">'
     + '<span style="width:9px;height:9px;border-radius:50%;background:' + dot + ';flex-shrink:0;"></span><b>' + pcEsc(f.user ? (f.user.fullName || f.user.name || x.nm) : (x.nm || x.id)) + '</b>'
-    + (x.ti ? chip(pcEsc(ptsConsAbbr(x.ti)), '#f3f4f6', '#6b7280') : '') + (x.lm ? chip('N' + ptsConsLv(x) + ' ✋', '#fef3c7', '#b45309') : chip('N' + ptsConsLv(x), C + '1a', C)) + (f.user ? (x.via ? chip('via l\'app', C + '1a', C) : '') : chip('hors app', '#f3f4f6', '#9ca3af')) + (f.user && /test/i.test(f.user.accountType || '') ? chip('🧪 test', '#eff6ff', '#2563eb') : '')
+    + (x.ti ? chip(pcEsc(ptsConsAbbr(x.ti)), '#f3f4f6', '#6b7280') : '') + '<select onclick="event.stopPropagation()" onchange="ptsConsLvSet(\'' + x.id + '\',this.value)" title="Niveau (choisis-le à la main)" style="font-size:10px;font-weight:700;border:1px solid ' + (x.lm ? '#f59e0b' : C + '66') + ';background:' + (x.lm ? '#fef3c7' : C + '1a') + ';color:' + (x.lm ? '#b45309' : C) + ';border-radius:99px;padding:1px 4px;cursor:pointer;">'
+      + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) { return '<option value="' + k + '"' + (ptsConsLv(x) === k ? ' selected' : '') + '>N' + k + (x.lm && ptsConsLv(x) === k ? ' ✋' : '') + '</option>'; }).join('') + '</select>' + (f.user ? (x.via ? chip('via l\'app', C + '1a', C) : '') : chip('hors app', '#f3f4f6', '#9ca3af')) + (f.user && /test/i.test(f.user.accountType || '') ? chip('🧪 test', '#eff6ff', '#2563eb') : '')
     + (f.flags.length ? chip('⚠️ ' + f.flags.length, '#fef2f2', '#b91c1c') : '')
     + '<span style="margin-left:auto;color:#6b7280;"><b style="color:#111827;">' + ptsFmt(x.pp) + '</b> pts ' + (open ? '▾' : '▸') + '</span>'
     + ptsConsLine(x, f, ptsQuarter(new Date())) + '</div>';
@@ -7990,7 +7992,7 @@ function ptsConsReminder() {
     + '<p style="margin:0 0 6px;"><b>Ensuite</b>, pour rester « Active » : 10 ASP personnels (encore actifs un mois après la fin du trimestre), ou 1 PQS, ou 1 QS1 dans l\'équipe, par trimestre. Le statut d\'un trimestre dépend du trimestre précédent : les ASP du 3<sup>e</sup> trimestre décident déjà du suivant.</p>'
     + '<p style="margin:0 0 6px;"><b>Sinon</b> : Not qualified (100 % du perso, 50 % du Fidelity et de l\'Upline), puis Pending (perso seulement, il compte encore pour ton titre MLM), puis Cancelled s\'il ne fait aucun ASP (définitif). Un petit contrat de 0,5 ASP suffit à rester Pending, et 10 ASP, un PQS ou un QS1 le remettent « Active ».</p>'
     + '<p style="margin:0 0 6px;"><b>Statut en réseau</b> (Smartplan 3.1) : <b>SC</b> = 3 directs actifs, 5 consultants actifs dans l\'équipe (niveaux 1 à 7, directs compris), 70 ASP d\'équipe et 70 ASP personnels. <b>EC</b> = 6 directs, 15 dans l\'équipe, 200 ASP d\'équipe et 200 personnels. <b>PC</b> = 8 directs, 30 dans l\'équipe, 600 / 600 et 3 EC ou plus. <b>MC</b> = 10 directs, 60, 2 500 / 1 500 et 3 PC+. <b>NMC</b> = 11 directs, 100, 10 000 / 3 500 et 3 MC+. <b>PMC</b> = 12 directs, 200, 25 000 / 10 000 et 3 NMC+. Avec 5 directs et 1 consultant en dessous, tu es SC.</p>'
-    + '<p style="margin:0 0 6px;"><b>Niveau</b> : choisis-le à la main sur la ligne du consultant (N1 = direct). Ton choix l\'emporte sur le niveau calculé.</p>'
+    + '<p style="margin:0 0 6px;"><b>Niveau</b> : choisis-le à la main sur la ligne du consultant (N1 = direct). Ton choix l\'emporte sur le niveau calculé, jusqu\'au prochain import My Smart : les niveaux de My Smart reprennent alors le dessus.</p>'
     + '<p style="margin:0;color:#6b7280;">Dans ce tableau, un consultant compte dans tes directs (N1) et dans tes consultants (niveaux 1 à 7) tant qu\'il n\'est ni Cancelled ni New. Source : Smartplan, statuts et qualification.</p></div></details>';
 }
 function ptsConsHtml() {
@@ -8055,7 +8057,7 @@ window.ptsConsFormSave = async function (editId) {
 };
 window.ptsConsLvSet = async function (id, val) {
   var x = ptsConsEnsure(id); if (!x) return;
-  var v = parseInt(val, 10); x.lm = (v >= 1 && v <= 9) ? v : 0;
+  var v = parseInt(val, 10); x.lm = (v >= 1 && v <= 9 && (parseInt(x.lm, 10) >= 1 || v !== (parseInt(x.lv, 10) || 1))) ? v : 0;
   _pts.cons = ptsConsList().slice().sort(function (a, b) { return (ptsConsLv(a) - ptsConsLv(b)) || String(a.nm).localeCompare(String(b.nm)); });
   if (await ptsConsSave()) pcToast('✅ Niveau enregistré : ' + (x.nm || x.id) + ' en N' + ptsConsLv(x));
 };
@@ -8096,7 +8098,7 @@ async function refreshAccueilMetrics(u) {
     const consultantId = u.isAdmin ? null : (u.id || pmCurrentUser?.id);
     const snap = await window.getDocs(window.collection(window.db, 'contrats'));
     const now = new Date();
-    const curYear = now.getFullYear(), curMonth = now.getMonth();
+    const curYear = now.getFullYear(), curQ = Math.floor(now.getMonth() / 3);
 
     snap.forEach(d => {
       const c = d.data();
@@ -8104,7 +8106,7 @@ async function refreshAccueilMetrics(u) {
       if (c.etatContrat === 'Annulé' || c.etatContrat === 'Refusé') return;
 
       const cDate = c.dateContrat ? new Date(c.dateContrat) : new Date(c.date);
-      if (cDate.getFullYear() !== curYear || cDate.getMonth() !== curMonth) return;
+      if (cDate.getFullYear() !== curYear || Math.floor(cDate.getMonth() / 3) !== curQ) return;
 
       contratsCeMois++;
       aspMois += c.aspTotal || 0;
@@ -8123,10 +8125,10 @@ async function refreshAccueilMetrics(u) {
   }
 
   metricsEl.innerHTML = `
-    <div class="pm-mc"><div class="pm-mc-label">Contrats ce mois</div><div class="pm-mc-val">${contratsCeMois}</div></div>
+    <div class="pm-mc"><div class="pm-mc-label">Contrats ce trimestre</div><div class="pm-mc-val">${contratsCeMois}</div></div>
     <div class="pm-mc"><div class="pm-mc-label">Orange</div><div class="pm-mc-val" style="color:#E65100;">${totalO}</div></div>
     <div class="pm-mc"><div class="pm-mc-label">Eneco</div><div class="pm-mc-val" style="color:#2E7D32;">${totalE}</div></div>
-    <div class="pm-mc"><div class="pm-mc-label">ASP ce mois</div><div class="pm-mc-val" style="color:#f97316;">${Math.round(aspMois*10)/10}</div></div>
+    <div class="pm-mc"><div class="pm-mc-label">ASP ce trimestre</div><div class="pm-mc-val" style="color:#f97316;">${Math.round(aspMois*10)/10}</div></div>
   `;
 }
 
@@ -11780,7 +11782,7 @@ function pclRenderList(list) {
   var term = (document.getElementById('pcl-search').value || '').toLowerCase();
   var statutFilter = document.getElementById('pcl-filter-statut').value;
   var filtered = list.filter(function (p) {
-    var txt = ((p.nom || '') + (p.tel || '') + pcTelSearch(p.tel) + (p.email || '') + (p.ville || '') + (p.adresse || '') + (p.societe || '') + (p.gsms || []).map(pcTelSearch).join(' ')).toLowerCase();
+    var txt = ((p.nom || '') + (p.tel || '') + pcTelSearch(p.tel) + (p.email || '') + (p.ville || '') + (p.adresse || '') + (p.societe || '') + (p.referencePrenom || '') + ' ' + (p.referenceNom || '') + (p.gsms || []).map(pcTelSearch).join(' ')).toLowerCase();
     return (!term || txt.indexOf(term) >= 0) && pcVisible(p, statutFilter);
   });
   // Ordre alphabétique (prénom) ; le filtre « Rdv » garde les rdv les plus proches d'abord
@@ -12035,6 +12037,7 @@ function refMatch(p, q) {
 // ----- Liste de suggestions dans la fiche Prospect Client -----
 var REF_CTX = {
   pcl: { p: 'pcl-ref-prenom', n: 'pcl-ref-nom', t: 'pcl-ref-tel', s: 'pcl-ref-sug', after: function () { if (typeof window.pclAutoOrigine === 'function') window.pclAutoOrigine(); } },
+  pco: { p: 'pco-ref-prenom', n: 'pco-ref-nom', t: 'pco-ref-tel', s: 'pco-ref-sug', after: function () {} },
   crm: { p: 'crm-referencePrenom', n: 'crm-referenceNom', t: 'crm-reference', s: 'crm-ref-sug', after: function () {} }
 };
 function refCtx(k) { if (k) _ref.ctx = REF_CTX[k] || REF_CTX.pcl; return _ref.ctx || REF_CTX.pcl; }
@@ -12889,6 +12892,7 @@ window.pcoSaveProspect = async function (afterAction) {
       catch (eCv) { console.error(eCv); alert('Fiche enregistrée, mais le CV n\'a pas pu être joint : ' + (eCv.message || eCv) + '\nTu peux le rajouter depuis la fiche.'); }
     }
     pcToast('✅ Prospect enregistré.');
+    try { refEnsureFromProspect(data); } catch (e) {}   // référent saisi à la main : enregistré dans « Référents Orange »
     if (afterAction === 'contact' || afterAction === 'rdv' || afterAction === 'bom') { pcContinueAfterSave('co', pcoEditId || newRef.id, data, afterAction); return; }
     pcoEditId = null;
     pcoResetForm();
@@ -12914,7 +12918,7 @@ function pcoRenderList(list) {
   var term = (document.getElementById('pco-search').value || '').toLowerCase();
   var statutFilter = document.getElementById('pco-filter-statut').value;
   var filtered = list.filter(function (p) {
-    var txt = ((p.nom || '') + (p.tel || '') + pcTelSearch(p.tel) + (p.email || '')).toLowerCase();
+    var txt = ((p.nom || '') + (p.tel || '') + pcTelSearch(p.tel) + (p.email || '') + (p.referencePrenom || '') + ' ' + (p.referenceNom || '')).toLowerCase();
     return (!term || txt.indexOf(term) >= 0) && pcVisible(p, statutFilter);
   });
   filtered = pcSortRdv(filtered, statutFilter);
@@ -13286,14 +13290,32 @@ window.pcRdvDoneOpen = function (kind, docId) {
   pcModal(
     '<h3 style="color:#f97316;margin:0 0 4px;font-size:15px;">✅ Rdv terminé</h3>'
     + '<div style="font-size:12px;color:#666;margin-bottom:10px;">' + pcEsc(p.nom || '') + (p.rdv && p.rdv.date ? ' · ' + pcEsc(pcFmtRdv(p.rdv.date)) : '') + '</div>'
-    + '<div style="font-size:13px;margin-bottom:4px;">Quelle suite ?</div>'
-    + '<button style="' + big + 'background:#ede9fe;color:#6d28d9;" onclick="pcRdvOpen(\'' + kind + '\',\'' + docId + '\')">🔁 Nouveau rdv</button>'
+    + '<textarea id="pc-rd-note" rows="2" placeholder="Note sur le rdv (facultative)" style="' + PC_INP + 'resize:vertical;"></textarea>'
+    + '<div style="font-size:13px;margin:8px 0 4px;">Quelle suite ?</div>'
+    + '<button style="' + big + 'background:#ede9fe;color:#6d28d9;" onclick="pcRdvNoteSave(\'' + kind + '\',\'' + docId + '\');pcRdvOpen(\'' + kind + '\',\'' + docId + '\')">🔁 Nouveau rdv</button>'
     + '<button style="' + big + 'background:#fef9c3;color:#a16207;" onclick="pcRdvWait(\'' + kind + '\',\'' + docId + '\')">⏳ En attente</button>'
     + '<button style="' + big + 'background:#f1f1f1;color:#555;" onclick="pcRdvLost(\'' + kind + '\',\'' + docId + '\')">❌ ' + lbl + ' perdu</button>'
-    + '<button style="' + big + 'background:#E8F5E9;color:#2E7D32;" onclick="pcConvertOpen(\'' + kind + '\',\'' + docId + '\')">✅ ' + lbl + ' converti</button>'
+    + '<button style="' + big + 'background:#E8F5E9;color:#2E7D32;" onclick="pcRdvNoteSave(\'' + kind + '\',\'' + docId + '\');pcConvertOpen(\'' + kind + '\',\'' + docId + '\')">✅ ' + lbl + ' converti</button>'
     + (kind === 'cl' ? '<button style="' + big + 'background:#e0f2fe;color:#0369a1;" onclick="pcBecomeConsultant(\'' + docId + '\')">🧑‍💼 Il devient consultant</button>' : '')
+    + '<button style="' + big + 'background:#f3f4f6;color:#374151;" onclick="pcRdvNoteOnly(\'' + kind + '\',\'' + docId + '\')">📝 Juste la note <span style="font-weight:400;font-size:11px;">statut inchangé</span></button>'
     + '<button style="' + PC_BTN_KO + 'width:100%;margin-top:12px;" onclick="pcModalClose()">Fermer</button>'
   );
+};
+// Note écrite à la fin d'un rdv (datée, ajoutée au suivi de la fiche)
+function pcRdNoteText() { var e = document.getElementById('pc-rd-note'); return e ? (e.value || '').trim() : ''; }
+function pcRdNotePatch(type) {
+  var t = pcRdNoteText(); if (!t) return {};
+  var r = PC_RES[type] || PC_RES.rdvfin;
+  return { suiviNotes: window.arrayUnion({ type: type, label: r.label, text: t, at: new Date().toISOString() }) };
+}
+window.pcRdvNoteSave = function (kind, docId) {
+  var patch = pcRdNotePatch('rdvfin'); if (!patch.suiviNotes) return;
+  window.updateDoc(pcRef(kind, docId), patch).catch(function (e) { alert('Note non enregistrée : ' + e.message); });
+};
+window.pcRdvNoteOnly = async function (kind, docId) {
+  if (!pcRdNoteText()) { alert('Écris ta note.'); return; }
+  try { await window.updateDoc(pcRef(kind, docId), Object.assign({ dateMaj: new Date().toISOString() }, pcRdNotePatch('rdvfin'))); pcToast('📝 Note enregistrée'); pcModalClose(kind); }
+  catch (err) { alert('Erreur: ' + err.message); }
 };
 // Le prospect client devient consultant : fiche dans Prospects Consultants ; la vente lui est laissée (Perdu pour moi, archivé, hors stats)
 window.pcBecomeConsultant = async function (docId) {
@@ -13325,7 +13347,7 @@ window.pcRdvWait = async function (kind, docId) {
   var p = pcFind(kind, docId);
   if (!p) return;
   try {
-    await window.updateDoc(pcRef(kind, docId), Object.assign(pcStatusPatch('En attente'), pcRdvHistoryPatch(p, 'En attente'), { rdv: null }));
+    await window.updateDoc(pcRef(kind, docId), Object.assign(pcStatusPatch('En attente'), pcRdvHistoryPatch(p, 'En attente'), pcRdNotePatch('attente'), { rdv: null }));
     pcToast('⏳ Fiche passée en attente.');
     pcModalClose(kind);
   } catch (err) { alert('Erreur: ' + err.message); }
@@ -13335,7 +13357,7 @@ window.pcRdvLost = async function (kind, docId) {
   if (!p) return;
   if (!confirm('Passer « ' + (p.nom || '') + ' » en Perdu ? La fiche sera archivée (réversible).')) return;
   try {
-    await window.updateDoc(pcRef(kind, docId), Object.assign(pcStatusPatch('Perdu'), pcRdvHistoryPatch(p, 'Perdu'), { rdv: null }));
+    await window.updateDoc(pcRef(kind, docId), Object.assign(pcStatusPatch('Perdu'), pcRdvHistoryPatch(p, 'Perdu'), pcRdNotePatch('perdu'), { rdv: null }));
     pcToast('❌ Fiche passée en Perdu et archivée.');
     pcModalClose(kind);
   } catch (err) { alert('Erreur: ' + err.message); }
@@ -13788,6 +13810,8 @@ var PC_RES = {
   injoignable: { ico: '🚫', label: 'Injoignable', statut: 'À rappeler' },
   repondeur:   { ico: '📼', label: 'Répondeur',   statut: 'À rappeler' },
   attente:     { ico: '⏳', label: 'En attente',  statut: 'En attente' },
+  chomage:     { ico: '🏛️', label: 'En attente du chômage', statut: 'En attente' },
+  rdvfin:      { ico: '✅', label: 'Rdv terminé', statut: '' },
   perdu:       { ico: '❌', label: 'Pas intéressé', statut: 'Perdu' },
   note:        { ico: '📝', label: 'Note', statut: '' }
 };
@@ -13817,6 +13841,7 @@ window.pcResultOpen = function (kind, docId) {
     + '<button style="' + big + 'background:#cffafe;color:#0e7490;" onclick="pcResultSave(' + k + ',\'injoignable\')">🚫 Injoignable <span style="font-weight:400;font-size:11px;">→ À rappeler</span></button>'
     + '<button style="' + big + 'background:#cffafe;color:#0e7490;" onclick="pcResultSave(' + k + ',\'repondeur\')">📼 Répondeur <span style="font-weight:400;font-size:11px;">→ À rappeler</span></button>'
     + '<button style="' + big + 'background:#fef9c3;color:#a16207;" onclick="pcResultSave(' + k + ',\'attente\')">⏳ En attente <span style="font-weight:400;font-size:11px;">+ note</span></button>'
+    + '<button style="' + big + 'background:#fef9c3;color:#a16207;" onclick="pcResultSave(' + k + ',\'chomage\')">🏛️ Chômage / CPAS <span style="font-weight:400;font-size:11px;">→ En attente du chômage</span></button>'
     + '<button style="' + big + 'background:#f1f1f1;color:#555;" onclick="pcResultSave(' + k + ',\'perdu\')">❌ Pas intéressé <span style="font-weight:400;font-size:11px;">→ Perdu (archivé)</span></button>'
     + '<button style="' + big + 'background:#f3f4f6;color:#374151;" onclick="pcResultSave(' + k + ',\'note\')">📝 Juste une note <span style="font-weight:400;font-size:11px;">statut inchangé</span></button>'
     + '<button style="' + big + 'background:#ede9fe;color:#6d28d9;" onclick="pcRdvOpen(' + k + ')">📅 Rdv <span style="font-weight:400;font-size:11px;">→ proposer un rendez-vous</span></button>'
@@ -13828,6 +13853,7 @@ window.pcResultSave = async function (kind, docId, type) {
   if (!p || !r) return;
   var note = (document.getElementById('pc-res-note').value || '').trim();
   if (type === 'note' && !note) { alert('Écris ta note.'); return; }
+  if (type === 'chomage' && !note) note = 'En attente du chômage / CPAS';
   if (type === 'attente' && !note) { alert('Ajoute une courte note pour « En attente » (ex. : doit se renseigner).'); return; }
   var now = new Date();
   var noteEntry = { suiviNotes: window.arrayUnion({ type: type, label: r.label, text: note, at: now.toISOString() }) };
