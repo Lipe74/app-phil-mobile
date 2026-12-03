@@ -5651,11 +5651,13 @@ window.renderAgendaList = function () {
   }
 
   if (events.length === 0) {
+    window._agendaShown = [];
     el.innerHTML = '<div style="font-size:12px;color:#9ca3af;">Aucun événement trouvé.</div>';
     return;
   }
+  window._agendaShown = events.filter(e => !e.cancelled);
 
-  let html = '';
+  let html = '<button onclick="agendaExportAll()" style="width:100%;margin-bottom:6px;padding:9px;border:1px solid #1a56db;border-radius:10px;background:#e8f0fe;color:#1a56db;font-size:12px;font-weight:700;cursor:pointer;">📲 Exporter ces événements vers mon agenda (' + window._agendaShown.length + ')</button>';
   AGENDA_CATEGORY_ORDER.forEach(cat => {
     const inCat = events.filter(e => e.category === cat);
     if (inCat.length === 0) return;
@@ -5678,7 +5680,8 @@ window.renderAgendaList = function () {
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">`;
       g.items.forEach(e => {
         const cancelled = !!e.cancelled;
-        html += `<span style="font-size:11px;border-radius:6px;padding:5px 9px;background:${cancelled ? '#fde2e1' : color + '15'};color:${cancelled ? '#c0392b' : '#374151'};${cancelled ? 'text-decoration:line-through;' : ''}">📆 ${formatDateFRAgenda(e.date)}${cancelled ? ' — Annulé' : ''}${!cancelled && e.remark ? ` · 📝 ${escapeHtmlAgenda(e.remark)}` : ''}</span>`;
+        const calEv = cancelled ? null : window.agendaCalEvent(e);
+        html += `<span style="font-size:11px;border-radius:6px;padding:5px 9px;background:${cancelled ? '#fde2e1' : color + '15'};color:${cancelled ? '#c0392b' : '#374151'};${cancelled ? 'text-decoration:line-through;' : ''}">📆 ${formatDateFRAgenda(e.date)}${cancelled ? ' — Annulé' : ''}${!cancelled && e.remark ? ` · 📝 ${escapeHtmlAgenda(e.remark)}` : ''}${calEv ? ` <button type="button" onclick="pmCalOpen('${pmCalReg(calEv)}')" title="Ajouter à mon agenda" style="border:1px solid #c7d2fe;background:#fff;border-radius:6px;padding:0 6px;margin-left:4px;font-size:11px;cursor:pointer;">📲</button>` : ''}</span>`;
       });
       html += `</div></div>`;
     });
@@ -13781,26 +13784,95 @@ function pcBomInfo(p) {
 }
 
 // --- Calendrier (.ics : Outlook, Apple, Google), durée 1 h, rappel 30 min avant ---
+// ===== Build 16.19 : export des rdv et des événements vers Google Agenda / Apple (fichier .ics) =====
+var _pmCal = {}, _pmCalN = 0;
+function pmCalReg(ev) { var id = 'c' + (++_pmCalN); _pmCal[id] = ev; return id; }
+function pmCalLoc(d) { return d.getFullYear() + pcZ(d.getMonth() + 1) + pcZ(d.getDate()) + 'T' + pcZ(d.getHours()) + pcZ(d.getMinutes()) + '00'; }
+function pmCalDay(d) { return d.getFullYear() + pcZ(d.getMonth() + 1) + pcZ(d.getDate()); }
+function pmCalUtc(d) { return d.getUTCFullYear() + pcZ(d.getUTCMonth() + 1) + pcZ(d.getUTCDate()) + 'T' + pcZ(d.getUTCHours()) + pcZ(d.getUTCMinutes()) + pcZ(d.getUTCSeconds()) + 'Z'; }
+function pmCalEsc(t) { return String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+// ev : { uid, title, start (Date), end (Date), allDay, loc, desc, alarm }
+function pmCalIcs(evs) {
+  var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Phil-Mobile//Agenda//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  evs.forEach(function (e) {
+    var end = e.end || new Date(e.start.getTime() + 3600000);
+    lines.push('BEGIN:VEVENT', 'UID:' + e.uid + '@phil-mobile.be', 'DTSTAMP:' + pmCalUtc(new Date()),
+      e.allDay ? 'DTSTART;VALUE=DATE:' + pmCalDay(e.start) : 'DTSTART:' + pmCalLoc(e.start),
+      e.allDay ? 'DTEND;VALUE=DATE:' + pmCalDay(new Date(e.start.getFullYear(), e.start.getMonth(), e.start.getDate() + 1)) : 'DTEND:' + pmCalLoc(end),
+      'SUMMARY:' + pmCalEsc(e.title));
+    if (e.desc) lines.push('DESCRIPTION:' + pmCalEsc(e.desc));
+    if (e.loc) lines.push('LOCATION:' + pmCalEsc(e.loc));
+    if (e.alarm) lines.push('BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:' + pmCalEsc(e.title), 'END:VALARM');
+    lines.push('END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
+function pmCalDownload(evs, name) {
+  var blob = new Blob([pmCalIcs(evs)], { type: 'text/calendar;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = String(name || 'phil-mobile').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+}
+window.pmCalGoogle = function (id) {
+  var e = _pmCal[id]; if (!e) return;
+  var end = e.end || new Date(e.start.getTime() + 3600000);
+  var dates = e.allDay ? pmCalDay(e.start) + '/' + pmCalDay(new Date(e.start.getFullYear(), e.start.getMonth(), e.start.getDate() + 1)) : pmCalLoc(e.start) + '/' + pmCalLoc(end);
+  var url = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(e.title) + '&dates=' + dates + '&ctz=Europe%2FBrussels'
+    + (e.desc ? '&details=' + encodeURIComponent(e.desc) : '') + (e.loc ? '&location=' + encodeURIComponent(e.loc) : '');
+  window.open(url, '_blank', 'noopener');
+  pcModalClose();
+};
+window.pmCalApple = function (id) {
+  var e = _pmCal[id]; if (!e) return;
+  pmCalDownload([e], e.title);
+  pcModalClose();
+};
+window.pmCalOpen = function (id) {
+  var e = _pmCal[id]; if (!e) return;
+  var big = 'display:block;width:100%;margin-top:8px;padding:12px;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;text-align:left;';
+  pcModal('<h3 style="color:#f97316;margin:0 0 4px;font-size:15px;">📲 Ajouter à mon agenda</h3>'
+    + '<div style="font-size:12px;color:#666;margin-bottom:8px;">' + pcEsc(e.title) + '<br>' + pcEsc(e.allDay ? e.start.toLocaleDateString('fr-BE') : pcFmtDateTime(e.start)) + '</div>'
+    + '<button style="' + big + 'background:#e8f0fe;color:#1a56db;" onclick="pmCalGoogle(\'' + id + '\')">🗓️ Google Agenda <span style="font-weight:400;font-size:11px;">ouvre l\'événement déjà rempli</span></button>'
+    + '<button style="' + big + 'background:#f3f4f6;color:#111827;" onclick="pmCalApple(\'' + id + '\')">🍎 Apple / autre agenda <span style="font-weight:400;font-size:11px;">fichier .ics</span></button>'
+    + '<button style="' + PC_BTN_KO + 'width:100%;margin-top:12px;" onclick="pcModalClose()">Fermer</button>');
+};
+// Rdv d'un prospect
+function pcRdvEvent(kind, p, docId) {
+  var s = new Date(p.rdv.date), pr = pcRdvParts(p);
+  var desc = [p.tel ? 'Tél : ' + pcTelFmt(p.tel) : '', p.email ? 'Email : ' + p.email : '', pr.note || p.rdv.note || ''].filter(Boolean).join('\n');
+  return { uid: (docId || p.docId) + '-' + s.getTime(), title: 'Rdv ' + (kind === 'cl' ? 'client' : 'consultant') + ' — ' + (p.nom || ''), start: s, end: new Date(s.getTime() + 3600000), loc: pr.lieu || p.rdv.note || '', desc: desc, alarm: true };
+}
 window.pcRdvIcs = function (kind, docId) {
   var p = pcFind(kind, docId);
   if (!p || !p.rdv || !p.rdv.date) return;
-  var s = new Date(p.rdv.date), e = new Date(s.getTime() + 3600000);
-  var loc = function (d) { return d.getFullYear() + pcZ(d.getMonth() + 1) + pcZ(d.getDate()) + 'T' + pcZ(d.getHours()) + pcZ(d.getMinutes()) + '00'; };
-  var utc = function (d) { return d.getUTCFullYear() + pcZ(d.getUTCMonth() + 1) + pcZ(d.getUTCDate()) + 'T' + pcZ(d.getUTCHours()) + pcZ(d.getUTCMinutes()) + pcZ(d.getUTCSeconds()) + 'Z'; };
-  var esc = function (t) { return String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); };
-  var desc = [p.tel ? 'Tél : ' + pcTelFmt(p.tel) : '', p.email ? 'Email : ' + p.email : '', p.rdv.note || ''].filter(Boolean).join('\n');
-  var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Phil-Mobile//Rdv//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    'BEGIN:VEVENT', 'UID:' + docId + '-' + s.getTime() + '@phil-mobile.be', 'DTSTAMP:' + utc(new Date()),
-    'DTSTART:' + loc(s), 'DTEND:' + loc(e), 'SUMMARY:' + esc('Rdv ' + (kind === 'cl' ? 'client' : 'consultant') + ' — ' + (p.nom || '')),
-    'DESCRIPTION:' + esc(desc), (pcRdvParts(p).lieu || p.rdv.note) ? 'LOCATION:' + esc(pcRdvParts(p).lieu || p.rdv.note) : '',
-    'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:Rdv dans 30 minutes', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'
-  ].filter(Boolean);
-  var blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'rdv-' + (p.nom || 'prospect').replace(/[^A-Za-z0-9]+/g, '-') + '.ics';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  window.pmCalOpen(pmCalReg(pcRdvEvent(kind, p, docId)));
+};
+// Tous les rdv d'aujourd'hui et à venir (clients et consultants) dans un seul fichier
+window.rdvExportAll = function () {
+  var evs = [];
+  ['cl', 'co'].forEach(function (k) { var sp = rdvPageSplit(k); sp.today.concat(sp.next).forEach(function (p) { if (p.rdv && p.rdv.date) evs.push(pcRdvEvent(k, p)); }); });
+  if (!evs.length) { alert('Aucun rdv à exporter.'); return; }
+  pmCalDownload(evs, 'mes-rdv-phil-mobile');
+  pcToast('📲 ' + evs.length + ' rdv exporté(s) : ouvre le fichier pour les ajouter à ton agenda');
+};
+// Événements de l'agenda Phil-Mobile (formations, team meetings…)
+window.agendaCalEvent = function (e) {
+  var d = String(e.date || '').split('-'); if (d.length < 3) return null;
+  var tm = function (t) { var m = String(t || '').match(/(\d{1,2})[:h](\d{2})/); return m ? [parseInt(m[1], 10), parseInt(m[2], 10)] : null; };
+  var a = tm(e.timeStart), b = tm(e.timeEnd), y = +d[0], mo = +d[1] - 1, da = +d[2];
+  var ev = { uid: 'agenda-' + (e.docId || e.date + '-' + String(e.title || '').length) + '-' + e.date, title: e.title || 'Événement Phil-Mobile', loc: e.lieu || '', desc: [e.remark || '', 'Inscription via My Smart → Events'].filter(Boolean).join('\n') };
+  if (a) { ev.start = new Date(y, mo, da, a[0], a[1]); ev.end = b ? new Date(y, mo, da, b[0], b[1]) : new Date(ev.start.getTime() + 3600000); if (ev.end <= ev.start) ev.end = new Date(ev.start.getTime() + 3600000); }
+  else { ev.start = new Date(y, mo, da); ev.allDay = true; }
+  return ev;
+};
+window.agendaExportAll = function () {
+  var evs = (window._agendaShown || []).map(window.agendaCalEvent).filter(Boolean);
+  if (!evs.length) { alert('Aucun événement à exporter.'); return; }
+  pmCalDownload(evs, 'agenda-phil-mobile');
+  pcToast('📲 ' + evs.length + ' événement(s) exporté(s) : ouvre le fichier pour les ajouter à ton agenda');
 };
 
 // --- Affichage dans les fiches ---
@@ -13924,7 +13996,7 @@ function pcRdvButtons(kind, p) {
   var k = '\'' + kind + '\',\'' + p.docId + '\'';
   var b = '<button style="' + PC_BTN_SM + '" onclick="pcContactOpen(' + k + ')">☎️ Contact</button>';
   if (p.statut === 'Rdv' && p.rdv && p.rdv.date) {
-    b += '<button style="' + PC_BTN_SM + '" onclick="pcRdvIcs(' + k + ')">📅 Calendrier</button>'
+    b += '<button style="' + PC_BTN_SM + '" onclick="pcRdvIcs(' + k + ')">📲 Agenda</button>'
       + '<button style="' + PC_BTN_SM + '" onclick="pcRdvOpen(' + k + ')">🗓 Modifier le rdv</button>'
       + '<button style="padding:4px 9px;border:1px solid #86efac;border-radius:6px;background:#dcfce7;color:#166534;font-size:11px;font-weight:700;cursor:pointer;" onclick="pcRdvDoneOpen(' + k + ')">✅ Rdv terminé</button>';
   } else {
@@ -14035,8 +14107,10 @@ function rdvPageRender() {
       + (on ? 'background:' + (red ? '#c0392b' : '#6d28d9') + ';color:#fff;' : 'background:#f5f3ff;color:' + (red ? '#c0392b' : '#6d28d9') + ';') + '">' + t[1] + ' (' + cur[t[0]].length + ')</button>';
   }).join('');
   var list = cur[_rdvPg.tab], el = document.getElementById('rdvpg-list');
-  if (!list.length) { el.innerHTML = '<div style="color:#9ca3af;font-size:13px;text-align:center;padding:24px 0;">Aucun rdv.</div>'; return; }
-  el.innerHTML = list.map(function (p) {
+  var nExp = ['cl', 'co'].reduce(function (n, k) { return n + sp[k].today.length + sp[k].next.length; }, 0);
+  var expBtn = nExp ? '<button onclick="rdvExportAll()" style="width:100%;margin-bottom:10px;padding:9px;border:1px solid #1a56db;border-radius:10px;background:#e8f0fe;color:#1a56db;font-size:12px;font-weight:700;cursor:pointer;">📲 Exporter tous mes rdv à venir (' + nExp + ') vers mon agenda</button>' : '';
+  if (!list.length) { el.innerHTML = expBtn + '<div style="color:#9ca3af;font-size:13px;text-align:center;padding:24px 0;">Aucun rdv.</div>'; return; }
+  el.innerHTML = expBtn + list.map(function (p) {
     var late = _rdvPg.tab === 'late';
     return '<div style="border:1px solid ' + (late ? '#fca5a5' : '#e5e7eb') + ';border-left:4px solid ' + (late ? '#c0392b' : '#8b5cf6') + ';border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff;">'
       + '<div style="font-size:13px;font-weight:700;color:' + (late ? '#c0392b' : '#5b21b6') + ';">' + pcEsc(pcFmtRdv(p.rdv.date)) + '</div>'
