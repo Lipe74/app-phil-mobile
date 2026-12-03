@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f1115">
+<title>Mon garage GTA Online</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0f1115;--card:#181b22;--card2:#1f232c;--line:#2a2f3a;--txt:#e8ebf1;--mut:#8f98a8;
+  --acc:#f5a623;--ok:#2ecc71;--okbg:#10301f;--bad:#e5484d;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+#splash{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);background:var(--bg);z-index:100;text-align:center;padding:20px}
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:100%;max-width:360px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.login-card .logo{font-size:44px;text-align:center}
+.login-card h1{margin:0;text-align:center;font-size:20px}
+.login-card h1 span{color:var(--acc)}
+.login-card p{margin:0;text-align:center;color:var(--mut);font-size:13px}
+.login-card label{display:block;font-size:12px;font-weight:700;color:var(--mut)}
+.login-card input{display:block;width:100%;margin-top:4px;background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px 12px;font-size:16px;outline:none}
+.login-card input:focus{border-color:var(--acc)}
+.login-card button{background:var(--acc);color:#1a1200;border:0;border-radius:10px;padding:12px;font-size:15px;font-weight:700;cursor:pointer}
+.login-card .err{color:var(--bad);font-size:13px}
+.stripe{height:3px;background:linear-gradient(90deg,#f97316 0 33%,#84BD00 33% 66%,#00A7FF 66%)}
+header{position:sticky;top:0;z-index:20;background:rgba(15,17,21,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 12px 8px 12px}
+.top{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+h1.t{font-size:18px;margin:0;letter-spacing:.3px}
+h1.t span{color:var(--acc)}
+h1.t small{color:var(--mut);font-size:10px;font-weight:400;margin-left:4px}
+.right{display:flex;align-items:center;gap:10px}
+.total{font-size:13px;color:var(--mut);text-align:right}
+.total b{color:var(--ok);font-size:15px}
+.out{background:var(--card);color:var(--mut);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;cursor:pointer}
+.bar{height:6px;background:var(--card2);border-radius:99px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--ok));transition:width .3s}
+.tabs,.subs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.tabs::-webkit-scrollbar,.subs::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:99px;padding:7px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.chip small{color:var(--mut);margin-left:4px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#1a1200;font-weight:600}
+.chip.on small{color:#4a3500}
+.subs .chip{padding:5px 10px;font-size:12px}
+.subs .chip.on{background:var(--card2);border-color:var(--acc);color:var(--acc)}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.search{flex:1 1 180px;position:relative}
+.search input{width:100%;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:16px;outline:none}
+.search input:focus{border-color:var(--acc)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:var(--card);color:var(--mut);border:0;padding:9px 11px;font-size:13px;cursor:pointer}
+.seg button.on{background:var(--card2);color:var(--txt);font-weight:600}
+main{padding:12px;max-width:1400px;margin:0 auto}
+.count{color:var(--mut);font-size:13px;margin:2px 2px 10px;display:flex;justify-content:space-between;gap:8px}
+#sync{white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;content-visibility:auto;contain-intrinsic-size:auto 360px;transition:border-color .2s}
+.card.own{border-color:var(--ok);background:linear-gradient(180deg,var(--okbg),var(--card) 40%)}
+.pic{position:relative;aspect-ratio:16/8;background:#0b0d11;display:flex;align-items:center;justify-content:center}
+.pic img{width:100%;height:100%;object-fit:contain}
+.badge{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.65);color:var(--txt);font-size:11px;padding:3px 8px;border-radius:99px}
+.own .pic::after{content:"✓ DANS MON GARAGE";position:absolute;top:8px;right:8px;background:var(--ok);color:#06210f;font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px;letter-spacing:.4px}
+.body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:7px;flex:1}
+.nm{font-size:16px;font-weight:700;line-height:1.2}
+.br{font-size:12px;color:var(--mut)}
+.info{display:flex;flex-wrap:wrap;gap:5px}
+.info span{background:var(--card2);border-radius:8px;padding:3px 8px;font-size:12px;color:var(--txt)}
+.line{font-size:12.5px;line-height:1.35;color:#c7cdd8}
+.line b{color:var(--acc);font-weight:600}
+.line.na{color:var(--mut)}
+.qrow{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ok)}
+.qrow .qb{width:34px;height:34px;border-radius:9px;border:1px solid var(--ok);background:var(--card2);color:var(--ok);font-size:20px;line-height:1;cursor:pointer;padding:0}
+.qrow input{width:56px;height:34px;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:9px;color:var(--txt);font-size:16px;font-weight:700;-moz-appearance:textfield}
+.qrow input::-webkit-outer-spin-button,.qrow input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px}
+.foot a{color:var(--mut);font-size:12px;text-decoration:underline}
+.tg{display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;user-select:none;font-size:14px;font-weight:600}
+.tg input{width:20px;height:20px;accent-color:var(--ok);margin:0;cursor:pointer}
+.own .tg{background:var(--ok);border-color:var(--ok);color:#06210f}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:26px 0 40px}
+.acts button{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13px;cursor:pointer}
+.acts button.danger{color:var(--bad)}
+#top{position:fixed;right:14px;bottom:14px;width:42px;height:42px;border-radius:50%;border:0;background:var(--acc);color:#1a1200;font-size:20px;font-weight:700;cursor:pointer;display:none;z-index:30}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:9px 14px;border-radius:10px;font-size:13px;display:none;z-index:40;max-width:90vw;text-align:center}
+#toast.error{border-color:var(--bad);color:#ffb4b6}
+</style>
+</head>
+<body>
+<div id="splash">Chargement…</div>
+
+<div id="login" hidden>
+  <form class="login-card" id="loginForm">
+    <div class="logo">🚗</div>
+    <h1>Mon garage <span>GTA Online</span></h1>
+    <p>Accès privé</p>
+    <label>E-mail<input name="email" type="email" autocomplete="username" value="infos@phil-mobile.be" required></label>
+    <label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="loginErr" hidden></p>
+    <button type="submit">Se connecter</button>
+  </form>
+</div>
+
+<div id="app" hidden>
+<div class="stripe"></div>
+<header>
+  <div class="top">
+    <h1 class="t">🚗 Mon garage <span>GTA Online</span><small>Build 2</small></h1>
+    <div class="right">
+      <div class="total"><b id="tOwn">0</b> / <span id="tAll">0</span> modèles<br><span id="tQty"></span></div>
+      <button class="out" id="bOut" type="button">Déconnexion</button>
+    </div>
+  </div>
+  <div class="bar"><i id="tBar"></i></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="subs" id="subs"></div>
+  <div class="tools">
+    <div class="search"><input id="q" type="search" placeholder="Rechercher (nom, marque…)" autocomplete="off"></div>
+    <div class="seg" id="seg">
+      <button data-f="all" class="on">Tous</button>
+      <button data-f="own">Je l'ai</button>
+      <button data-f="miss">Manquants</button>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="count"><span id="count"></span><span id="sync"></span></div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" style="display:none">Aucun véhicule trouvé.</div>
+  <div class="acts">
+    <button id="bExp">⬇ Exporter ma progression</button>
+    <button id="bImp">⬆ Importer</button>
+    <button id="bRst" class="danger">Tout décocher</button>
+    <input id="fImp" type="file" accept="application/json,.json" style="display:none">
+  </div>
+</main>
+<button id="top" aria-label="Haut de page">↑</button>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="data.js"></script>
+<script>
+// Filet de sécurité : si Firebase ne se charge pas (pas de connexion au premier lancement)
+setTimeout(function(){ var s=document.getElementById('splash'); if(s) s.innerHTML='Impossible de charger la connexion.<br>Vérifie ta connexion internet puis recharge la page.'; }, 10000);
+</script>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, doc, onSnapshot, setDoc, deleteField } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+
+const OWNER = 'infos@phil-mobile.be';
+const fbApp = initializeApp({
+  apiKey: 'AIzaSyDagghvP8ujE0fdUcYsOfmLaXps2ZSUexo',
+  authDomain: 'phil-mobile.firebaseapp.com',
+  projectId: 'phil-mobile',
+  storageBucket: 'phil-mobile.firebasestorage.app',
+  messagingSenderId: '193213939481',
+  appId: '1:193213939481:web:f8a750e89f0e645b62cf88'
+}, 'gta'); // nom distinct : la session GTA ne remplace pas celle du Hub
+const auth = getAuth(fbApp);
+const db = initializeFirestore(fbApp, { localCache: persistentLocalCache() });
+const ref = doc(db, 'gta', 'main'); // { owned: { idVehicule: quantite }, updatedAt }
+
+var DATA = window.GTA_DATA || [];
+var LS_KEY = 'gta_garage_v1';      // copie locale (même format que l'ancienne version : { id: quantité })
+var LS_SYNCED = 'gta_synced_v2';   // fusion de l'ancienne liste locale déjà faite ?
+var MAXQ = 99;
+
+var CLASS_FR = {
+  SUPER:'Super', SPORT:'Sportives', SPORT_CLASSIC:'Sportives classiques', MUSCLE:'Muscle cars',
+  OFF_ROAD:'Tout-terrain', SUV:'SUV', SEDAN:'Berlines', COUPE:'Coupés', COMPACT:'Compactes',
+  VAN:'Fourgons', UTILITY:'Utilitaires', COMMERCIAL:'Commerciaux', EMERGENCY:'Urgences',
+  MILITARY:'Militaires', SERVICE:'Services', INDUSTRIAL:'Industriels', OPEN_WHEEL:'Monoplaces',
+  MOTORCYCLE:'Motos', CYCLE:'Vélos', HELICOPTER:'Hélicoptères', PLANE:'Avions', BOAT:'Bateaux'
+};
+var TOPS = [
+  {id:'cars',  label:'🚗 Voitures',   cls:['SUPER','SPORT','SPORT_CLASSIC','MUSCLE','OFF_ROAD','SUV','SEDAN','COUPE','COMPACT','VAN','UTILITY','COMMERCIAL','EMERGENCY','MILITARY','SERVICE','INDUSTRIAL','OPEN_WHEEL']},
+  {id:'bikes', label:'🏍️ Motos',      cls:['MOTORCYCLE']},
+  {id:'cycles',label:'🚲 Vélos',       cls:['CYCLE']},
+  {id:'heli',  label:'🚁 Hélicos',     cls:['HELICOPTER']},
+  {id:'planes',label:'✈️ Avions',      cls:['PLANE']},
+  {id:'boats', label:'⛵ Bateaux',     cls:['BOAT']}
+];
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function norm(s){ return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
+function toast(m, isErr){ var t=$('toast'); t.textContent=m; t.className=isErr?'error':''; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){ t.style.display='none'; }, isErr?6000:2200); }
+function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+
+// ---------- État : owned = { id: quantité (1..99) } ----------
+var knownIds = {};
+DATA.forEach(function(v){ knownIds[v.n]=1; });
+function sanitize(o){
+  var r={}; if(!o || typeof o!=='object') return r;
+  Object.keys(o).forEach(function(id){
+    var q=parseInt(o[id],10);
+    if(knownIds[id] && q>0) r[id]=Math.min(q,MAXQ);
+  });
+  return r;
+}
+var owned = {};
+try { owned = sanitize(JSON.parse(lsGet(LS_KEY) || '{}')); } catch(e){ owned = {}; }
+var st = { top:'cars', sub:'', f:'all', q:'' };
+var uiReady = false;
+
+var topOf = {};
+TOPS.forEach(function(t){ t.cls.forEach(function(c){ topOf[c]=t.id; }); });
+DATA.forEach(function(v){ v._top = topOf[v.c] || 'cars'; v._s = norm(v.nm+' '+(v.b||'')+' '+(CLASS_FR[v.c]||'')); });
+
+function inTop(topId){ return DATA.filter(function(v){ return v._top===topId; }); }
+function ownCount(list){ var n=0; list.forEach(function(v){ if(owned[v.n]) n++; }); return n; }
+function qtyTotal(list){ var n=0; list.forEach(function(v){ n+=owned[v.n]||0; }); return n; }
+
+function failFs(e){
+  console.error(e);
+  toast(e && e.code==='permission-denied' ? 'Accès refusé par Firestore.' : 'Erreur de synchronisation : '+((e && e.message)||e), true);
+}
+
+// ---------- Sauvegarde (copie locale + Firestore) ----------
+function saveLocal(){ lsSet(LS_KEY, JSON.stringify(owned)); }
+function pushOne(id){
+  saveLocal();
+  var o={}; o[id] = owned[id] ? owned[id] : deleteField();
+  setDoc(ref, { owned:o, updatedAt:Date.now() }, { merge:true }).catch(failFs);
+}
+function pushAll(){
+  saveLocal();
+  setDoc(ref, { owned:owned, updatedAt:Date.now() }).catch(failFs);
+}
+
+// ---------- Rendu ----------
+function renderTabs(){
+  var h='';
+  TOPS.forEach(function(t){
+    var l=inTop(t.id); if(!l.length) return;
+    h+='<button class="chip'+(st.top===t.id?' on':'')+'" data-top="'+t.id+'">'+t.label+'<small>'+ownCount(l)+'/'+l.length+'</small></button>';
+  });
+  $('tabs').innerHTML=h;
+  var top=TOPS.filter(function(t){return t.id===st.top;})[0];
+  var subs='';
+  if(top && top.cls.length>1){
+    var l2=inTop(top.id);
+    subs+='<button class="chip'+(st.sub===''?' on':'')+'" data-sub="">Toutes</button>';
+    top.cls.forEach(function(c){
+      var li=l2.filter(function(v){return v.c===c;}); if(!li.length) return;
+      subs+='<button class="chip'+(st.sub===c?' on':'')+'" data-sub="'+c+'">'+CLASS_FR[c]+'<small>'+ownCount(li)+'/'+li.length+'</small></button>';
+    });
+  }
+  $('subs').innerHTML=subs;
+  $('subs').style.display=subs?'flex':'none';
+}
+
+function renderTotals(){
+  var n=ownCount(DATA), q=qtyTotal(DATA);
+  $('tOwn').textContent=n; $('tAll').textContent=DATA.length;
+  $('tQty').textContent = q>n ? q+' véhicules en tout' : '';
+  $('tBar').style.width=(DATA.length?(n*100/DATA.length):0)+'%';
+}
+
+function qrow(v){
+  var q=owned[v.n]||0; if(!q) return '';
+  return '<div class="qrow">Quantité'+
+    '<button type="button" class="qb" data-q="-1" aria-label="Moins">−</button>'+
+    '<input type="number" inputmode="numeric" min="1" max="'+MAXQ+'" value="'+q+'" aria-label="Quantité">'+
+    '<button type="button" class="qb" data-q="1" aria-label="Plus">+</button></div>';
+}
+
+function card(v){
+  var own=!!owned[v.n];
+  var info='';
+  if(v.vmax) info+='<span>⚡ '+v.vmax+' km/h</span>';
+  if(v.pl) info+='<span>💺 '+v.pl+' pl.</span>';
+  if(v.prix) info+='<span>💰 '+esc(v.prix)+'</span>';
+  var acq = v.acq ? '<div class="line"><b>🛒 Où l\'obtenir :</b> '+esc(v.acq)+'</div>' : '';
+  var lieu = v.lieu ? '<div class="line"><b>📍 Où le trouver / voler :</b> '+esc(v.lieu)+'</div>' : '';
+  if(!acq && !lieu) acq='<div class="line na">Infos d\'obtention non disponibles — voir le lien ci-dessous.</div>';
+  var link = v.slug
+    ? '<a href="https://www.gtabase.com/grand-theft-auto-v/vehicles/'+encodeURIComponent(v.slug)+'" target="_blank" rel="noopener">Fiche complète ↗</a>'
+    : '<a href="https://www.google.com/search?q='+encodeURIComponent('GTA Online '+(v.b?v.b+' ':'')+v.nm+' où acheter ou trouver')+'" target="_blank" rel="noopener">Chercher ↗</a>';
+  return '<div class="card'+(own?' own':'')+'" data-id="'+esc(v.n)+'">'+
+    '<div class="pic"><img loading="lazy" decoding="async" alt="'+esc(v.nm)+'" src="img/'+encodeURIComponent(v.n)+'.webp" onerror="this.style.opacity=.2"><span class="badge">'+esc(CLASS_FR[v.c]||v.c)+'</span></div>'+
+    '<div class="body">'+
+      '<div><div class="nm">'+esc(v.nm)+'</div>'+(v.b?'<div class="br">'+esc(v.b)+'</div>':'')+'</div>'+
+      (info?'<div class="info">'+info+'</div>':'')+acq+lieu+qrow(v)+
+      '<div class="foot">'+link+'<label class="tg"><input type="checkbox"'+(own?' checked':'')+'> Je l\'ai</label></div>'+
+    '</div></div>';
+}
+
+function filtered(){
+  var q=norm(st.q.trim());
+  return DATA.filter(function(v){
+    if(v._top!==st.top) return false;
+    if(st.sub && v.c!==st.sub) return false;
+    var o=!!owned[v.n];
+    if(st.f==='own' && !o) return false;
+    if(st.f==='miss' && o) return false;
+    if(q && v._s.indexOf(q)<0) return false;
+    return true;
+  });
+}
+function catList(){ return DATA.filter(function(v){return v._top===st.top && (!st.sub||v.c===st.sub);}); }
+
+var shown=0;
+function renderCount(){
+  var all=catList();
+  $('count').textContent = shown+' affiché'+(shown>1?'s':'')+' · '+ownCount(all)+' / '+all.length+' dans cette catégorie';
+}
+function renderList(){
+  var l=filtered(); shown=l.length;
+  $('grid').innerHTML=l.map(card).join('');
+  $('empty').style.display=l.length?'none':'block';
+  renderCount();
+}
+function renderAll(){ renderTabs(); renderTotals(); renderList(); }
+
+// Met à jour une seule carte (sans perdre le défilement)
+function refreshCard(id){
+  var el=$('grid').querySelector('.card[data-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]'); if(!el) return;
+  var v=DATA.filter(function(x){return x.n===id;})[0]; if(!v) return;
+  var tmp=document.createElement('div'); tmp.innerHTML=card(v);
+  el.replaceWith(tmp.firstChild);
+}
+
+function setQty(id, q){
+  q = Math.max(0, Math.min(MAXQ, parseInt(q,10)||0));
+  if(q>0) owned[id]=q; else delete owned[id];
+  pushOne(id);
+  if(st.f!=='all'){ refreshCard(id); renderTabs(); renderTotals(); renderCount(); setTimeout(renderList,300); return; }
+  refreshCard(id); renderTabs(); renderTotals(); renderCount();
+}
+
+// ---------- Événements de la page ----------
+function bindUI(){
+  $('tabs').addEventListener('click',function(e){
+    var b=e.target.closest('[data-top]'); if(!b) return;
+    st.top=b.getAttribute('data-top'); st.sub=''; st.q=''; $('q').value=''; renderAll(); window.scrollTo(0,0);
+  });
+  $('subs').addEventListener('click',function(e){
+    var b=e.target.closest('[data-sub]'); if(!b) return;
+    st.sub=b.getAttribute('data-sub'); renderTabs(); renderList();
+  });
+  $('seg').addEventListener('click',function(e){
+    var b=e.target.closest('[data-f]'); if(!b) return;
+    st.f=b.getAttribute('data-f');
+    Array.prototype.forEach.call($('seg').children,function(x){ x.classList.toggle('on',x===b); });
+    renderList();
+  });
+  var qt;
+  $('q').addEventListener('input',function(){
+    clearTimeout(qt); var v=this.value; qt=setTimeout(function(){ st.q=v; renderList(); },120);
+  });
+  $('grid').addEventListener('change',function(e){
+    var c=e.target.closest('.card'); if(!c) return;
+    var id=c.getAttribute('data-id');
+    if(e.target.type==='checkbox') setQty(id, e.target.checked ? 1 : 0);
+    else if(e.target.type==='number') setQty(id, e.target.value||1);
+  });
+  $('grid').addEventListener('click',function(e){
+    var b=e.target.closest('.qb'); if(!b) return;
+    var c=b.closest('.card'), id=c.getAttribute('data-id');
+    var cur=owned[id]||1, next=cur+parseInt(b.getAttribute('data-q'),10);
+    setQty(id, Math.max(1,next)); // le − s'arrête à 1 : pour retirer, décocher « Je l'ai »
+  });
+  $('bExp').addEventListener('click',function(){
+    var blob=new Blob([JSON.stringify({v:2,owned:owned})],{type:'application/json'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='gta-garage.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+    toast('Progression exportée');
+  });
+  $('bImp').addEventListener('click',function(){ $('fImp').click(); });
+  $('fImp').addEventListener('change',function(){
+    var f=this.files[0]; if(!f) return;
+    var r=new FileReader();
+    r.onload=function(){
+      try{
+        var j=JSON.parse(r.result), map={};
+        if(Array.isArray(j.owned)) j.owned.forEach(function(id){ map[id]=1; }); // ancien format (liste)
+        else map=j.owned||{};
+        owned=sanitize(map); pushAll(); renderAll(); toast('Progression importée');
+      }catch(e){ toast('Fichier invalide', true); }
+    };
+    r.readAsText(f); this.value='';
+  });
+  $('bRst').addEventListener('click',function(){
+    if(!ownCount(DATA)){ toast('Rien à décocher'); return; }
+    if(confirm('Tout décocher ? Pense à exporter avant si besoin.')){ owned={}; pushAll(); renderAll(); }
+  });
+  $('bOut').addEventListener('click',function(){ signOut(auth).then(function(){ location.reload(); }); });
+  var topBtn=$('top');
+  window.addEventListener('scroll',function(){ topBtn.style.display=window.scrollY>600?'block':'none'; },{passive:true});
+  topBtn.addEventListener('click',function(){ window.scrollTo({top:0,behavior:'smooth'}); });
+}
+
+// ---------- Connexion ----------
+$('loginForm').addEventListener('submit', async function(ev){
+  ev.preventDefault();
+  var f=ev.target, err=$('loginErr'); err.hidden=true;
+  try{
+    await signInWithEmailAndPassword(auth, f.email.value.trim(), f.password.value);
+    f.password.value='';
+  }catch(e){
+    err.textContent = e.code==='auth/network-request-failed' ? 'Pas de connexion internet.' : 'Identifiants incorrects.';
+    err.hidden=false;
+  }
+});
+
+function sameMap(a,b){
+  var ka=Object.keys(a), kb=Object.keys(b);
+  if(ka.length!==kb.length) return false;
+  return ka.every(function(k){ return a[k]===b[k]; });
+}
+var unsub = null;
+function syncStatus(snap){
+  var el=$('sync');
+  if(!navigator.onLine) el.textContent='⏳ Hors ligne';
+  else if(snap.metadata.hasPendingWrites) el.textContent='⏳ Synchronisation…';
+  else if(snap.metadata.fromCache) el.textContent='☁ En attente du serveur…';
+  else el.textContent='☁ Synchronisé';
+}
+
+onAuthStateChanged(auth, async function(user){
+  if(unsub){ unsub(); unsub=null; }
+  if(user && (user.email||'').toLowerCase()!==OWNER){
+    await signOut(auth);
+    toast('Ce compte n’a pas accès à cette page.', true);
+    return;
+  }
+  var sp=$('splash'); if(sp) sp.remove();
+  $('login').hidden=!!user;
+  $('app').hidden=!user;
+  if(!user) return;
+
+  if(!uiReady){ bindUI(); uiReady=true; }
+  renderAll();
+  var firstServer=true;
+  unsub = onSnapshot(ref, { includeMetadataChanges:true }, function(snap){
+    syncStatus(snap);
+    if(snap.metadata.hasPendingWrites) return;   // c'est mon propre changement : déjà affiché
+    if(snap.metadata.fromCache && !snap.exists()) return; // cache vide : on attend le serveur (la copie locale reste affichée)
+    var remote = snap.exists() ? sanitize((snap.data()||{}).owned) : {};
+    if(!snap.metadata.fromCache && firstServer){
+      firstServer=false;
+      // Première synchro de cet appareil : on ajoute à Firestore ce qui n'y est pas encore (ancienne liste locale)
+      if(lsGet(LS_SYNCED)!=='1'){
+        var local=sanitize(owned), add={}, n=0;
+        Object.keys(local).forEach(function(id){ if(!remote[id]){ add[id]=local[id]; remote[id]=local[id]; n++; } });
+        if(n){ setDoc(ref, { owned:add, updatedAt:Date.now() }, { merge:true }).catch(failFs); }
+        lsSet(LS_SYNCED,'1');
+      }
+    }
+    if(sameMap(owned, remote)) return;           // rien de nouveau : on ne redessine pas (évite de perdre le focus)
+    owned = remote; saveLocal(); renderAll();
+  }, failFs);
+});
+window.addEventListener('online', function(){ var s=$('sync'); if(s && s.textContent==='⏳ Hors ligne') s.textContent='☁ Reconnexion…'; });
+window.addEventListener('offline', function(){ var s=$('sync'); if(s) s.textContent='⏳ Hors ligne'; });
+</script>
+</body>
+</html>
