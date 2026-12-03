@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Fuel — Admin</title>
+<meta name="theme-color" content="#062B68">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css?v=1.0">
+</head>
+<body class="v-golf">
+<div id="splash">Chargement…</div>
+
+<div id="app" hidden>
+  <header>
+    <img src="icons/icon-192.png" alt="">
+    <div class="title"><b>Fuel Admin</b><small data-build></small></div>
+    <a href="index.html">Retour</a>
+    <button type="button" id="logout">Quitter</button>
+  </header>
+  <div class="stripe"></div>
+
+  <main>
+    <section id="tab-fills">
+      <div class="card">
+        <h2>Pleins</h2>
+        <label>Véhicule<select id="filter"></select></label>
+        <ul class="list" id="fills"></ul>
+      </div>
+    </section>
+
+    <section id="tab-vehicles" hidden>
+      <div id="vehicle-list"></div>
+      <button type="button" class="btn" id="add-vehicle">+ Ajouter un véhicule</button>
+    </section>
+
+    <section id="tab-csv" hidden>
+      <div class="card">
+        <h2>Importer un CSV</h2>
+        <p class="muted">Format Fuelio, un fichier par véhicule. Rien n'est écrit avant votre confirmation.</p>
+        <label>Fichier<input type="file" id="csv-file" accept=".csv,text/csv"></label>
+        <div id="preview" hidden>
+          <label>Importer dans<select id="csv-vehicle"></select></label>
+          <p id="csv-summary"></p>
+          <ul class="warnings" id="csv-warnings" hidden></ul>
+          <div class="table-wrap"><table id="csv-table"></table></div>
+          <label class="check"><input type="checkbox" id="csv-update"> Remplacer les pleins déjà présents par ceux du fichier</label>
+          <button type="button" class="btn primary" id="csv-import">Confirmer l'import</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Exporter en CSV</h2>
+        <div class="row" id="export"></div>
+      </div>
+    </section>
+
+    <section id="tab-backup" hidden>
+      <div class="card">
+        <h2>Sauvegarde</h2>
+        <p class="muted">Un seul fichier avec véhicules, pleins, stations et prix. Rangez-le dans Google Drive ou ailleurs.</p>
+        <p id="last-backup" class="muted"></p>
+        <button type="button" class="btn primary" id="backup">Sauvegarder / partager</button>
+      </div>
+      <div class="card">
+        <h2>Restauration</h2>
+        <p class="muted">Les éléments du fichier sont ajoutés ou remplacés. Ce qui n'est pas dans le fichier n'est pas supprimé.</p>
+        <label>Fichier de sauvegarde<input type="file" id="restore-file" accept=".json,.txt,application/json,text/plain"></label>
+      </div>
+    </section>
+
+    <section id="tab-prices" hidden>
+      <form class="card" id="prices-form" novalidate>
+        <h2>Prix maximum officiel (€/L)</h2>
+        <p class="muted">Tarif légal publié par le SPF Économie. À mettre à jour quand il change.</p>
+        <label>Essence 95<input type="text" name="e10" inputmode="decimal"></label>
+        <label>Essence 98<input type="text" name="sp98" inputmode="decimal"></label>
+        <label>Diesel<input type="text" name="diesel" inputmode="decimal"></label>
+        <label>Valable au<input name="date" type="date"></label>
+        <button class="btn primary" type="submit">Enregistrer les prix</button>
+      </form>
+    </section>
+  </main>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="fills" aria-selected="true"><i>⛽</i>Pleins</button>
+    <button type="button" role="tab" data-tab="vehicles" aria-selected="false"><i>🚗</i>Véhicules</button>
+    <button type="button" role="tab" data-tab="csv" aria-selected="false"><i>📄</i>CSV</button>
+    <button type="button" role="tab" data-tab="backup" aria-selected="false"><i>🛟</i>Sauvegarde</button>
+    <button type="button" role="tab" data-tab="prices" aria-selected="false"><i>💶</i>Prix</button>
+  </nav>
+
+  <dialog id="edit">
+    <form id="edit-form" novalidate>
+      <h2>Modifier le plein</h2>
+      <label>Véhicule<select name="vehicleId"></select></label>
+      <div id="edit-fields"></div>
+      <p class="row">
+        <button class="btn" type="submit">Enregistrer</button>
+        <button class="btn" type="button" id="edit-cancel">Annuler</button>
+        <button class="btn danger" type="button" id="edit-delete">Supprimer</button>
+      </p>
+    </form>
+  </dialog>
+</div>
+
+<script type="module">
+import { state, start, save, remove, saveMany, toast, $, fillFormHTML, wireFillForm, readFillForm, fillsOf, vehicleClass } from './app.js';
+import { FUELS, esc, num, fmt, fmtDate, nowLocal, computeVehicle, parseFuelio, buildCSV, guessVehicle, paymentLabel } from './core.js';
+
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* navigation privée */ } }
+};
+const vehicleOptions = selected => state.vehicles.map(v => `<option value="${esc(v.id)}" ${v.id === selected ? 'selected' : ''}>${esc(v.name)} (${esc(v.company)})</option>`).join('');
+
+let editing = null;
+let parsed = null;
+let pricesDirty = false;
+
+document.querySelector('nav.tabs').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-tab]');
+  if (!b) return;
+  document.querySelectorAll('nav.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  ['fills', 'vehicles', 'csv', 'backup', 'prices'].forEach(t => { $('#tab-' + t).hidden = t !== b.dataset.tab; });
+  window.scrollTo(0, 0);
+});
+
+function render() {
+  const filter = $('#filter');
+  const selected = filter.value || state.vehicles[0]?.id;
+  filter.innerHTML = vehicleOptions(selected);
+  const current = state.vehicles.find(v => v.id === filter.value);
+  document.body.className = current ? vehicleClass(current) : '';
+  renderFills();
+  // Ne pas écraser une fiche véhicule ou des prix en cours de saisie
+  if (!$('#vehicle-list').contains(document.activeElement)) renderVehicles();
+  $('#export').innerHTML = state.vehicles.map(v => `<button type="button" class="btn" data-export="${esc(v.id)}">⬇ ${esc(v.name)}</button>`).join('');
+  if (!pricesDirty) {
+    const f = $('#prices-form').elements, p = state.prices;
+    ['e10', 'sp98', 'diesel'].forEach(k => { f[k].value = p[k] ? String(p[k]).replace('.', ',') : ''; });
+    f.date.value = p.date || nowLocal().slice(0, 10);
+  }
+  const last = store.get('fuel.lastBackup');
+  $('#last-backup').textContent = last ? `Dernière sauvegarde depuis cet appareil : ${fmtDate(last)}.` : 'Aucune sauvegarde faite depuis cet appareil.';
+  if (parsed) renderPreview();
+}
+
+/* ---------- Pleins ---------- */
+function renderFills() {
+  const rows = computeVehicle(fillsOf($('#filter').value)).rows.reverse();
+  $('#fills').innerHTML = rows.map(f => `
+    <li>
+      <span class="main"><b>${fmtDate(f.date)} · ${fmt(f.odo, 0)} km</b>
+        <span class="muted">${fmt(f.liters)} L · ${fmt(f.total)} € · ${paymentLabel(f.payment)}<br>${esc(f.station)}</span></span>
+      <span class="side">${f.cons === null ? '' : `<span class="badge ${f.suspect ? 'warn' : ''}">${fmt(f.cons)}</span> `}
+        <button type="button" class="btn small" data-edit="${esc(f.id)}">Modifier</button></span>
+    </li>`).join('') || '<li class="muted">Aucun plein pour ce véhicule.</li>';
+}
+$('#filter').addEventListener('change', render);
+
+$('#fills').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-edit]');
+  if (!b) return;
+  editing = state.fills.find(f => f.id === b.dataset.edit);
+  if (!editing) return;
+  $('#edit-form').elements.vehicleId.innerHTML = vehicleOptions(editing.vehicleId);
+  $('#edit-fields').innerHTML = fillFormHTML(editing);
+  $('#edit').showModal();
+});
+wireFillForm($('#edit-form'));
+$('#edit-form').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const fill = readFillForm(ev.target, ev.target.elements.vehicleId.value, editing);
+  if (!fill) return;
+  save('fills', fill);
+  $('#edit').close();
+  toast('Plein modifié ✔');
+});
+$('#edit-cancel').addEventListener('click', () => $('#edit').close());
+$('#edit-delete').addEventListener('click', () => {
+  if (!confirm(`Supprimer définitivement le plein du ${fmtDate(editing.date)} ?`)) return;
+  remove('fills', editing.id);
+  $('#edit').close();
+  toast('Plein supprimé.');
+});
+
+/* ---------- Véhicules ---------- */
+function vehicleForm(v) {
+  return `<form class="card" data-vehicle="${esc(v.id)}">
+    <h2>${esc(v.name || 'Nouveau véhicule')}</h2>
+    <div class="grid2">
+      <label>Nom<input type="text" name="name" value="${esc(v.name)}" required></label>
+      <label>Activité<input type="text" name="company" value="${esc(v.company)}"></label>
+      <label>Plaque<input type="text" name="plate" value="${esc(v.plate)}"></label>
+      <label>Carburant<select name="fuel">${Object.entries(FUELS).map(([k, l]) => `<option value="${k}" ${k === v.fuel ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="wide">Kilométrage à l'achat<input type="text" name="purchaseOdo" inputmode="numeric" value="${esc(v.purchaseOdo)}"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="active" ${v.active === false ? '' : 'checked'}> Véhicule utilisé (décocher pour l'archiver)</label>
+    <button class="btn" type="submit">Enregistrer</button>
+  </form>`;
+}
+function renderVehicles() { $('#vehicle-list').innerHTML = state.vehicles.map(vehicleForm).join(''); }
+
+$('#add-vehicle').addEventListener('click', () => {
+  if ($('#vehicle-list [data-vehicle=""]')) return;
+  $('#vehicle-list').insertAdjacentHTML('beforeend', vehicleForm({ id: '', fuel: 'e10', active: true }));
+});
+$('#vehicle-list').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const f = ev.target, e = f.elements;
+  if (!e.name.value.trim()) return toast('Le nom est obligatoire.', true);
+  const old = state.vehicles.find(v => v.id === f.dataset.vehicle) || { order: state.vehicles.length + 1 };
+  document.activeElement.blur();
+  save('vehicles', {
+    ...old,
+    name: e.name.value.trim(), company: e.company.value.trim(), plate: e.plate.value.trim().toUpperCase(),
+    fuel: e.fuel.value, purchaseOdo: num(e.purchaseOdo.value), active: e.active.checked
+  });
+  toast('Véhicule enregistré ✔');
+});
+
+/* ---------- CSV ---------- */
+$('#csv-file').addEventListener('change', async ev => {
+  const file = ev.target.files[0];
+  parsed = null;
+  $('#preview').hidden = true;
+  if (!file) return;
+  try {
+    parsed = parseFuelio(await file.text());
+    const guess = guessVehicle(parsed, state.vehicles);
+    $('#csv-vehicle').innerHTML = '<option value="">— Choisir le véhicule —</option>' + vehicleOptions(guess?.id);
+    if (!guess) $('#csv-vehicle').value = '';
+    renderPreview();
+    $('#preview').hidden = false;
+  } catch (e) { toast(e.message, true); }
+});
+
+function renderPreview() {
+  const select = $('#csv-vehicle');
+  const known = new Map(state.fills.map(f => [f.id, f]));
+  const fresh = parsed.fills.filter(f => !known.has(f.id)).length;
+  $('#csv-summary').textContent = `${parsed.fills.length} plein(s) lu(s) : ${fresh} nouveau(x), ${parsed.fills.length - fresh} déjà présent(s). ${parsed.stations.length} station(s) favorite(s).`;
+  const messages = [...parsed.errors, ...parsed.warnings];
+  $('#csv-warnings').hidden = !messages.length;
+  $('#csv-warnings').innerHTML = messages.map(m => `<li>${esc(m)}</li>`).join('');
+  $('#csv-table').innerHTML = '<tr><th>Date</th><th>Km</th><th>Litres</th><th>Montant</th><th>L/100</th><th>Paiement</th></tr>' +
+    computeVehicle(parsed.fills).rows.map(f => `<tr><td>${fmtDate(f.date)}</td><td>${fmt(f.odo, 0)}</td><td>${fmt(f.liters)}</td><td>${fmt(f.total)} €</td><td>${fmt(f.cons)}</td><td>${paymentLabel(f.payment)}</td></tr>`).join('');
+  $('#csv-import').disabled = !select.value || !parsed.fills.length;
+}
+$('#csv-vehicle').addEventListener('change', renderPreview);
+
+$('#csv-import').addEventListener('click', async ev => {
+  const vehicle = state.vehicles.find(v => v.id === $('#csv-vehicle').value);
+  if (!vehicle || !parsed) return;
+  const update = $('#csv-update').checked;
+  const known = new Map(state.fills.map(f => [f.id, f]));
+  const entries = parsed.fills
+    .filter(f => update || !known.has(f.id))
+    .map(f => ({ col: 'fills', id: f.id, data: { ...f, vehicleId: vehicle.id, createdAt: known.get(f.id)?.createdAt || Date.now(), updatedAt: Date.now() } }));
+  const count = entries.length;
+  const stationIds = new Set(state.stations.map(s => s.id));
+  parsed.stations.filter(s => !stationIds.has(s.id)).forEach(s => entries.push({ col: 'stations', id: s.id, data: s }));
+  // Complète la fiche véhicule sans écraser ce qui est déjà renseigné
+  const plate = vehicle.plate || parsed.vehicle.plate.trim().toUpperCase();
+  const purchaseOdo = vehicle.purchaseOdo ?? parsed.vehicle.purchaseOdo;
+  if (plate !== vehicle.plate || purchaseOdo !== vehicle.purchaseOdo) {
+    entries.push({ col: 'vehicles', id: vehicle.id, data: { ...vehicle, plate, purchaseOdo } });
+  }
+  ev.target.disabled = true;
+  try {
+    await saveMany(entries);
+    parsed = null;
+    $('#preview').hidden = true;
+    $('#csv-file').value = '';
+    toast(`${count} plein(s) importé(s) dans ${vehicle.name} ✔`);
+  } catch (e) {
+    toast('Import impossible : ' + e.message, true);
+    ev.target.disabled = false;
+  }
+});
+
+function download(file) {
+  const url = URL.createObjectURL(file);
+  const a = Object.assign(document.createElement('a'), { href: url, download: file.name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+$('#export').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-export]');
+  if (!b) return;
+  const v = state.vehicles.find(x => x.id === b.dataset.export);
+  const name = v.name.replace(/[^A-Za-z0-9_-]+/g, '-');
+  download(new File([buildCSV(v, fillsOf(v.id), state.stations)], `fuel-${name}-${nowLocal().slice(0, 10)}.csv`, { type: 'text/csv' }));
+});
+
+/* ---------- Sauvegarde / restauration ---------- */
+$('#backup').addEventListener('click', async () => {
+  const today = nowLocal().slice(0, 10);
+  const content = JSON.stringify({
+    app: 'fuel', version: 1, exportedAt: new Date().toISOString(),
+    vehicles: state.vehicles, fills: state.fills, stations: state.stations, prices: state.prices
+  }, null, 1);
+  // Sur téléphone : menu de partage (Drive, Fichiers, mail…). Certains navigateurs refusent le .json, d'où le repli .txt
+  const candidates = [
+    new File([content], `fuel-sauvegarde-${today}.json`, { type: 'application/json' }),
+    new File([content], `fuel-sauvegarde-${today}.txt`, { type: 'text/plain' })
+  ];
+  const mobile = matchMedia('(pointer: coarse)').matches;
+  const shareable = mobile && candidates.find(f => navigator.canShare?.({ files: [f] }));
+  try {
+    if (shareable) await navigator.share({ files: [shareable], title: 'Sauvegarde Fuel' });
+    else download(candidates[0]);
+  } catch (e) {
+    if (e.name === 'AbortError') return; // partage annulé
+    download(candidates[0]);
+  }
+  store.set('fuel.lastBackup', today);
+  render();
+});
+
+$('#restore-file').addEventListener('change', async ev => {
+  const input = ev.target, file = input.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const lists = ['vehicles', 'fills', 'stations'];
+    const validId = x => x && typeof x.id === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(x.id);
+    if (data.app !== 'fuel' || !lists.every(k => Array.isArray(data[k]) && data[k].every(validId))) throw new Error('Ce fichier n’est pas une sauvegarde Fuel.');
+    if (!data.fills.every(f => typeof f.date === 'string' && f.odo > 0 && f.liters > 0 && typeof f.vehicleId === 'string')) throw new Error('La sauvegarde contient des pleins invalides.');
+    if (!confirm(`Restaurer la sauvegarde du ${fmtDate(data.exportedAt)} ?\n${data.vehicles.length} véhicule(s), ${data.fills.length} plein(s), ${data.stations.length} station(s).`)) return;
+    const entries = lists.flatMap(col => data[col].map(x => ({ col, id: x.id, data: x })));
+    if (data.prices?.date) entries.push({ col: 'config', id: 'prices', data: data.prices });
+    await saveMany(entries);
+    toast('Sauvegarde restaurée ✔');
+  } catch (e) {
+    toast('Restauration impossible : ' + e.message, true);
+  } finally { input.value = ''; }
+});
+
+/* ---------- Prix ---------- */
+$('#prices-form').addEventListener('input', () => { pricesDirty = true; });
+$('#prices-form').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const e = ev.target.elements;
+  const prices = { id: 'prices', date: e.date.value };
+  for (const k of ['e10', 'sp98', 'diesel']) {
+    prices[k] = num(e[k].value);
+    if (prices[k] !== null && !(prices[k] > 0.4 && prices[k] < 4)) return toast('Prix invalide : ' + e[k].value, true);
+  }
+  pricesDirty = false;
+  save('config', prices);
+  toast('Prix enregistrés ✔');
+});
+
+start(render);
+</script>
+</body>
+</html>

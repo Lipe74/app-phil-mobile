@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Fuel — Suivi carburant</title>
+<meta name="theme-color" content="#062B68">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fuel">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css?v=1.0">
+</head>
+<body class="v-golf">
+<div id="splash">Chargement…</div>
+
+<div id="app" hidden>
+  <header>
+    <img src="icons/icon-192.png" alt="">
+    <div class="title"><b>Fuel</b><small data-build></small></div>
+    <button type="button" id="install" hidden>Installer</button>
+    <a href="admin.html">Admin</a>
+  </header>
+  <div class="stripe"></div>
+
+  <main>
+    <div class="vehicles" id="vehicles"></div>
+
+    <section id="tab-fill">
+      <form class="card" id="fill-form" novalidate>
+        <h2>Nouveau plein</h2>
+        <p class="muted" id="last-odo"></p>
+        <div id="fields"></div>
+        <p class="row">
+          <button type="button" class="btn small" id="attach-gps">📍 Joindre ma position</button>
+          <span class="muted" id="gps-status"></span>
+        </p>
+        <button class="btn primary" type="submit">Enregistrer le plein</button>
+      </form>
+    </section>
+
+    <section id="tab-stations" hidden>
+      <div class="card">
+        <h2>Stations autour de moi</h2>
+        <p id="max-price"></p>
+        <div class="row">
+          <button type="button" class="btn" id="locate">📍 Chercher les stations</button>
+          <a class="btn" href="https://seety.co/cheapest-gas-stations/belgium" target="_blank" rel="noopener">💶 Voir les prix sur Seety</a>
+        </div>
+        <p class="muted" id="station-status"></p>
+        <ul class="list" id="stations"></ul>
+        <p class="muted">Carte : © contributeurs OpenStreetMap. Les prix affichés sous une station sont ceux que vous y avez payés.</p>
+      </div>
+    </section>
+
+    <section id="tab-stats" hidden>
+      <div class="stats" id="stats"></div>
+      <div class="card"><h2>Dépenses par paiement</h2><ul class="list" id="payments"></ul></div>
+      <div class="card"><h2>Historique</h2><ul class="list" id="history"></ul></div>
+    </section>
+  </main>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="fill" aria-selected="true"><i>⛽</i>Plein</button>
+    <button type="button" role="tab" data-tab="stations" aria-selected="false"><i>📍</i>Stations</button>
+    <button type="button" role="tab" data-tab="stats" aria-selected="false"><i>📊</i>Suivi</button>
+  </nav>
+</div>
+
+<script type="module">
+import { state, start, save, toast, $, fillFormHTML, wireFillForm, readFillForm, activeVehicles, fillsOf, vehicleClass, fuelLabel } from './app.js';
+import { esc, fmt, fmtDate, computeVehicle, distanceM, paymentLabel, nowLocal } from './core.js';
+
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* navigation privée */ } }
+};
+
+let vehicleId = store.get('fuel.vehicle') || 'golf';
+let position = null;     // position jointe au plein en cours
+let chosenStation = '';  // identifiant de la station choisie dans la liste
+let found = [];          // stations trouvées autour de moi
+let formReady = false;
+
+const form = $('#fill-form');
+wireFillForm(form);
+
+const vehicle = () => activeVehicles().find(v => v.id === vehicleId) || activeVehicles()[0];
+
+function resetForm() {
+  $('#fields').innerHTML = fillFormHTML();
+  position = null;
+  chosenStation = '';
+  $('#gps-status').textContent = '';
+  formReady = true;
+}
+
+function render() {
+  const v = vehicle();
+  if (!v) return;
+  vehicleId = v.id;
+  document.body.className = vehicleClass(v);
+
+  $('#vehicles').innerHTML = activeVehicles().map(x => `
+    <button type="button" class="vehicle ${vehicleClass(x)}" data-id="${esc(x.id)}" aria-pressed="${x.id === v.id}">
+      <b>${esc(x.name)}</b><small>${esc(x.company)} · ${esc(fuelLabel(x))}</small>
+    </button>`).join('');
+
+  if (!formReady) resetForm();
+
+  const s = computeVehicle(fillsOf(v.id));
+  $('#last-odo').textContent = s.maxOdo ? `Dernier kilométrage : ${fmt(s.maxOdo, 0)} km` : 'Premier plein de ce véhicule.';
+
+  const tile = (label, value, unit) => `<div class="stat"><span>${label}</span><b>${value}</b><small>${unit}</small></div>`;
+  $('#stats').innerHTML =
+    tile('Moyenne', fmt(s.avg), 'L/100') +
+    tile('Dernier calcul', fmt(s.last), 'L/100') +
+    tile('Coût', fmt(s.costPer100), '€/100 km') +
+    tile('Dépenses', fmt(s.spent), '€') +
+    tile('Pleins', s.count, '') +
+    tile('Litres', fmt(s.liters, 0), 'L') +
+    tile('Distance suivie', fmt(s.km, 0), 'km') +
+    tile('Compteur', fmt(s.maxOdo, 0), 'km');
+
+  $('#payments').innerHTML = Object.entries(s.byPayment).sort((a, b) => b[1] - a[1])
+    .map(([k, total]) => `<li><span class="main">${paymentLabel(k)}</span><span class="side"><b>${fmt(total)} €</b></span></li>`).join('')
+    || '<li class="muted">Aucun plein.</li>';
+
+  $('#history').innerHTML = [...s.rows].reverse().map(f => `
+    <li>
+      <span class="main"><b>${fmtDate(f.date)} · ${esc(f.station || 'Station inconnue')}</b>
+        <span class="muted">${fmt(f.odo, 0)} km · ${fmt(f.liters)} L · ${fmt(f.ppl, 3)} €/L · ${paymentLabel(f.payment)}</span></span>
+      <span class="side"><b>${fmt(f.total)} €</b><br>
+        ${f.cons === null ? `<span class="muted">${f.missed ? 'plein manquant' : '—'}</span>`
+          : `<span class="badge ${f.suspect ? 'warn' : ''}">${fmt(f.cons)} L/100${f.suspect ? ' à vérifier' : ''}</span>`}</span>
+    </li>`).join('') || '<li class="muted">Aucun plein encodé.</li>';
+
+  const p = state.prices;
+  const max = p[v.fuel];
+  $('#max-price').innerHTML = max
+    ? `Prix maximum officiel ${esc(fuelLabel(v))} : <span class="price">${fmt(max, 3)} €/L</span> <span class="muted">(au ${fmtDate(p.date)})</span>`
+    : '<span class="muted">Prix maximum officiel non renseigné (à encoder dans l’admin).</span>';
+  renderStations();
+}
+
+$('#vehicles').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-id]');
+  if (!b) return;
+  vehicleId = b.dataset.id;
+  store.set('fuel.vehicle', vehicleId);
+  render();
+});
+
+document.querySelector('nav.tabs').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-tab]');
+  if (b) showTab(b.dataset.tab);
+});
+function showTab(name) {
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+  ['fill', 'stations', 'stats'].forEach(t => { $('#tab-' + t).hidden = t !== name; });
+  window.scrollTo(0, 0);
+}
+
+form.addEventListener('submit', ev => {
+  ev.preventDefault();
+  const fill = readFillForm(form, vehicle().id);
+  if (!fill) return;
+  save('fills', { ...fill, lat: position?.lat ?? null, lng: position?.lng ?? null, stationId: chosenStation, createdAt: Date.now() });
+  resetForm();
+  render();
+  showTab('stats');
+  toast(navigator.onLine ? 'Plein enregistré ✔' : 'Plein enregistré, synchronisation au retour du réseau.');
+});
+
+// Application rouverte après une pause : remet l'heure actuelle si la saisie n'est pas commencée
+document.addEventListener('visibilitychange', () => {
+  const e = form.elements;
+  if (!document.hidden && e.date && !e.odo.value && !e.liters.value) e.date.value = nowLocal();
+});
+
+/* ---------- Position et stations ---------- */
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('GPS indisponible sur cet appareil.'));
+    navigator.geolocation.getCurrentPosition(
+      p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      e => reject(new Error(e.code === 1 ? 'Position refusée : autorisez la localisation pour ce site.' : 'Position introuvable, réessayez.')),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }
+    );
+  });
+}
+
+$('#attach-gps').addEventListener('click', async () => {
+  $('#gps-status').textContent = 'Recherche…';
+  try {
+    position = await getPosition();
+    $('#gps-status').textContent = 'Position jointe ✔';
+  } catch (e) { $('#gps-status').textContent = e.message; }
+});
+
+async function overpass(query) {
+  const servers = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+  for (const url of servers) {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 25000);
+    try {
+      const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: query }), signal: abort.signal });
+      if (r.ok) return await r.json();
+    } catch { /* serveur suivant */ } finally { clearTimeout(timer); }
+  }
+  throw new Error('Service de cartes indisponible, réessayez dans un instant.');
+}
+
+$('#locate').addEventListener('click', async () => {
+  const button = $('#locate'), status = $('#station-status');
+  button.disabled = true;
+  status.textContent = 'Localisation…';
+  try {
+    const here = await getPosition();
+    status.textContent = 'Recherche des stations (10 km)…';
+    const json = await overpass(`[out:json][timeout:20];nwr["amenity"="fuel"](around:10000,${here.lat},${here.lng});out center tags;`);
+    found = json.elements.map(e => {
+      const t = e.tags || {}, lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon;
+      return {
+        id: `osm:${e.type[0]}${e.id}`, lat, lng,
+        name: t.brand || t.name || t.operator || 'Station',
+        address: [[t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '), t['addr:city']].filter(Boolean).join(', '),
+        distance: distanceM(here.lat, here.lng, lat, lng),
+        here
+      };
+    }).filter(s => s.lat != null).sort((a, b) => a.distance - b.distance).slice(0, 20);
+    status.textContent = found.length ? `${found.length} station(s), de la plus proche à la plus éloignée.` : 'Aucune station trouvée dans un rayon de 10 km.';
+    renderStations();
+  } catch (e) {
+    status.textContent = e.message;
+  } finally { button.disabled = false; }
+});
+
+// Dernier prix payé à cet endroit, pour le même carburant
+function lastPaid(s) {
+  const fuel = vehicle().fuel;
+  const same = new Set(state.vehicles.filter(v => v.fuel === fuel).map(v => v.id));
+  return state.fills
+    .filter(f => same.has(f.vehicleId) && f.ppl && (f.stationId === s.id || (f.lat != null && f.lng != null && distanceM(s.lat, s.lng, f.lat, f.lng) < 150)))
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+
+function renderStations() {
+  $('#stations').innerHTML = found.map((s, i) => {
+    const paid = lastPaid(s);
+    const favorite = state.stations.some(f => distanceM(s.lat, s.lng, f.lat, f.lng) < 150);
+    return `<li>
+      <span class="main"><b>${favorite ? '⭐ ' : ''}${esc(s.name)}</b>
+        <span class="muted">${s.distance < 1000 ? Math.round(s.distance) + ' m' : fmt(s.distance / 1000, 1) + ' km'}${s.address ? ' · ' + esc(s.address) : ''}</span>
+        ${paid ? `<br><span class="price">${fmt(paid.ppl, 3)} €/L</span> <span class="muted">payé le ${fmtDate(paid.date)}</span>` : ''}</span>
+      <span class="side">
+        <a class="btn small" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}">Y aller</a>
+        <button type="button" class="btn small" data-pick="${i}">Choisir</button>
+      </span></li>`;
+  }).join('');
+}
+
+$('#stations').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-pick]');
+  if (!b) return;
+  const s = found[b.dataset.pick];
+  form.elements.station.value = s.address ? `${s.name} - ${s.address}` : s.name;
+  chosenStation = s.id;
+  position = { lat: s.lat, lng: s.lng };
+  $('#gps-status').textContent = 'Station et position jointes ✔';
+  showTab('fill');
+});
+
+// Une station saisie à la main remplace celle choisie dans la liste
+form.addEventListener('input', ev => {
+  if (ev.target.name === 'station' && chosenStation) { chosenStation = ''; position = null; $('#gps-status').textContent = ''; }
+});
+
+/* ---------- Installation en application ---------- */
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', ev => {
+  ev.preventDefault();
+  installPrompt = ev;
+  $('#install').hidden = false;
+});
+$('#install').addEventListener('click', async () => {
+  installPrompt?.prompt();
+  await installPrompt?.userChoice;
+  installPrompt = null;
+  $('#install').hidden = true;
+});
+
+start(render);
+</script>
+</body>
+</html>
