@@ -128,6 +128,9 @@
 .menu-item[data-bar]{ background-image:var(--bar);background-repeat:no-repeat;background-size:5px 100%;background-position:left center;padding-left:16px; }
 .menu-item[data-bar]:hover{ background-image:var(--bar); }
 .active-item[data-bar]{ background-image:var(--bar) !important; }
+.menu-item[data-sim]{ background-color:var(--simbg) !important;color:#1f2937; }
+.menu-item[data-sim]:hover{ filter:brightness(.96); }
+.menu-item[data-sim].active-item{ background-color:var(--pm-accent,#f97316) !important;color:#fff !important; }
 .pm-fav-grouphead{ display:flex;align-items:center;gap:5px;margin:8px 0 4px 18px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em; }
 .pm-fav-grouphead img{ width:15px;height:15px;object-fit:contain; }
 .pm-fav-grouphead i{ display:inline-block;width:8px;height:8px;border-radius:50%; }
@@ -252,7 +255,7 @@ body, #outils-form, #rem-lock { background:#f3f6fb !important; }
 .script-panel { border-color:#e3e9f2 !important; box-shadow:0 1px 8px rgba(11,42,91,.07); }
 #welcome-panel > div:has(> #pm-dashboard-info) { border:1px solid #e3e9f2 !important; border-radius:14px !important; box-shadow:0 1px 8px rgba(11,42,91,.07); }
 #welcome-panel > div:has(> #pm-dashboard-info) > div:first-child { color:#0b2a5b !important; border-bottom:2px solid #84BD00; display:inline-block; padding-bottom:4px; }
-#pm-points-card, #pm-gifts-card, #pm-voy-card, #pm-exp-card, #pm-decl-card, #pm-evol-card { border:1px solid #e3e9f2; border-radius:14px !important; box-shadow:0 1px 8px rgba(11,42,91,.07); }
+#pm-points-card, #pm-obj-card, #pm-gifts-card, #pm-voy-card, #pm-exp-card, #pm-decl-card, #pm-evol-card { border:1px solid #e3e9f2; border-radius:14px !important; box-shadow:0 1px 8px rgba(11,42,91,.07); }
 </style>
 <script>
 /* ===== INTERRUPTEUR : true = essai, achat, renouvellement et parrainage de l'app réactivés ===== */
@@ -2063,6 +2066,7 @@ STATUT: independant
             <div id="pm-nav-pts" style="display:none;gap:6px;overflow-x:auto;padding:2px 0 8px;margin-bottom:2px;-webkit-overflow-scrolling:touch;"></div>
             <!-- Blocs points / évolution / équipe (Build 14.160) : un encadré par thème, repliable -->
             <div id="pm-points-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
+            <div id="pm-obj-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
             <div id="pm-gifts-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
             <div id="pm-voy-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
             <div id="pm-exp-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
@@ -2787,6 +2791,7 @@ function pmFamInfo(fk) {
   var ov = (window._pmTheme && window._pmTheme.families && window._pmTheme.families[fk]) || {};
   return { label: base.label, color: ov.color || base.color, color2: '', logo: '' };
 }
+var PM_SIM_COL = { 'menu-sim-orange': ['#ff681d', '#fff1e8'], 'menu-sim-eneco': ['#5aa31f', '#eef8e6'], 'menu-sim-rem': ['#64748b', '#f1f5f9'] };
 function pmFamilyOf(btn) {
   if (btn.dataset.doccat) return 'doc:' + btn.dataset.doccat;
   if (PM_ID_FAMILY[btn.id]) return PM_ID_FAMILY[btn.id];
@@ -2804,6 +2809,14 @@ function pmApplyMenuStyle() {
     btn.dataset.famkey = fk; btn.dataset.famlabel = info.label; btn.dataset.famcolor = info.color; btn.dataset.famlogo = info.logo || '';
     btn.dataset.bar = '1';
     btn.style.setProperty('--bar', pmBarCss(info));
+  });
+  // Build 16.20 : simulateurs en couleur (fond pâle + barre)
+  Object.keys(PM_SIM_COL).forEach(function (id) {
+    var b = document.getElementById(id); if (!b) return;
+    var k = PM_SIM_COL[id];
+    b.dataset.sim = '1'; b.dataset.bar = '1';
+    b.style.setProperty('--bar', 'linear-gradient(to bottom,' + k[0] + ',' + k[0] + ')');
+    b.style.setProperty('--simbg', k[1]);
   });
   c.querySelectorAll('button.pm-sec-toggle').forEach(function (t) {
     var m = (t.getAttribute('onclick') || '').match(/toggleSection\('([^']+)'\)/);
@@ -3212,6 +3225,7 @@ function pmRenderFavoritesList() {
     origClone.querySelectorAll('.pm-qr-badge, .pm-maj-badge').forEach(function (b) { b.remove(); });
     btn.textContent = origClone.textContent.replace(/\s+/g, ' ').trim();
     if (orig.dataset.bar) { btn.dataset.bar = '1'; btn.style.setProperty('--bar', orig.style.getPropertyValue('--bar')); }
+    if (orig.dataset.sim) { btn.dataset.sim = '1'; btn.style.setProperty('--simbg', orig.style.getPropertyValue('--simbg')); }
     var origLogo = orig.querySelector('img.pm-doc-logo');
     if (origLogo) { var fl = origLogo.cloneNode(true); btn.insertBefore(fl, btn.firstChild); btn.insertBefore(document.createTextNode(' '), fl.nextSibling); btn.style.display = 'flex'; btn.style.alignItems = 'center'; btn.style.gap = '6px'; }
     var origBadge = orig.querySelector('.pm-qr-badge');
@@ -6921,7 +6935,7 @@ var PTS_MLM = [
   { code: 'NMC', fr: 11, co: 100, asp: 10000, pa: 3500,  cr: 'MC',  lvl: 7, ib: 250 },
   { code: 'PMC', fr: 12, co: 200, asp: 25000, pa: 10000, cr: 'NMC', lvl: 7, ib: 300 }
 ];
-var PTS_C = { pts: '#f97316', evol: '#6366f1', mlm: '#9333ea', team: '#0d9488', gift: '#ec4899', voy: '#0ea5e9', exp: '#ca8a04', decl: '#475569' };
+var PTS_C = { pts: '#f97316', evol: '#6366f1', mlm: '#9333ea', team: '#0d9488', gift: '#ec4899', voy: '#0ea5e9', exp: '#ca8a04', decl: '#475569', obj: '#e11d48' };
 var PTS_MOIS = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
 var _pts = { contracts: null, at: 0, last: null, teamAt: 0, teamData: null, sync: '', b2b: null, b2bLoaded: false, manualQ: {}, manualV: {}, claws: [], manualUpd: {}, net: {}, teamQ: {}, teamListHtml: '', edit: '', cons: [], consUpd: '', consPanel: '', consRow: '', consPrev: null, consBusy: '', consTxt: '', teamById: {} };
 
@@ -7116,6 +7130,7 @@ function ptsMini(val, max, color) {
 // ----- Repli des blocs + raccourcis (Build 14.160) -----
 var PTS_NAV = [
   { id: 'pm-points-card', ic: '🎯', lb: 'Mes points', col: 'pts' },
+  { id: 'pm-obj-card', ic: '🏁', lb: 'Objectif', col: 'obj' },
   { id: 'pm-gifts-card', ic: '🎁', lb: 'Gifts', col: 'gift' },
   { id: 'pm-voy-card', ic: '✈️', lb: 'Voyage', col: 'voy' },
   { id: 'pm-exp-card', ic: '🏆', lb: 'Experts', col: 'exp' },
@@ -7217,6 +7232,7 @@ function ptsRenderMine(r) {
     + '<b>Contrats à surveiller</b> <span style="color:#9ca3af;font-size:10px;">(activés depuis moins de 6 mois : si le client part, 75 % de la rémunération est reprise)</span><div style="margin-top:4px;">' + watch + '</div></div></details>';
   ptsPaint('pm-points-card', PTS_C.pts, '#fff7ed', '🎯', 'Mes points', 'Trimestre ' + q.label + ' · ton travail à toi', h,
     ptsFmt(r.qPts) + ' pts · ' + (r.qual.ok ? '✅ Qualifié' : 'qualif. : encore ' + ptsFmt(Math.max(0, PTS.QUALIF - r.qSales)) + ' ASP') + ' · ' + dq + ' j restants');
+  ptsRenderObj(r);
   // --- Bloc 2 : Gifts
   var gl = [];
   if (gs.reached) gl.push('<span style="color:#16a34a;font-weight:700;">🎁 Gift ' + gs.reached.name + ' atteint</span> <span style="color:#6b7280;">· ' + pcEsc(gs.reached.txt) + '</span>');
@@ -7252,6 +7268,88 @@ function ptsRenderMine(r) {
   ptsRenderTeamCard();
   ptsRenderNav();
 }
+
+// ----- Mon objectif (Build 16.20) : un seul objectif à la fois, avec une date limite -----
+var PTS_OBJ = [
+  { id: 'pts75', ic: '🎁', lb: '75 points ce trimestre', ds: 'Le gift du trimestre' },
+  { id: 'voy', ic: '✈️', lb: 'Le voyage', ds: '500 ASP (1 pers.) ou 850 ASP (2 pers.)' },
+  { id: 'serv', ic: '🛍️', lb: 'Position en services', ds: 'Les ASP qu\'il te reste pour le prochain titre' },
+  { id: 'mlm', ic: '🌐', lb: 'Position en MLM', ds: 'Directs, consultants et ASP d\'équipe à recruter' }
+];
+function ptsObjIso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function ptsObjCalc(r) {
+  var o = _pts.obj || {}, t = o.type; if (!t) return null;
+  var tg = (o.t || {})[t], q = r.q, v = r.v, u = window.pmCurrentUser, res = { type: t, lines: [], unit: 'ASP', opts: '' };
+  var tot = (u && typeof pmGetTotalASP === 'function') ? pmGetTotalASP(u.agent) : 0;
+  var sel = function (list, cur) { return '<select onchange="ptsObjField(\'t\',this.value)" style="padding:4px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:12px;">' + list.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>'; };
+  if (t === 'pts75') {
+    res.title = '75 points · gift ' + q.label; res.unit = 'pts'; res.cur = r.qPts; res.max = 75; res.defDate = q.end;
+  } else if (t === 'voy') {
+    var mx = String(tg) === '850' ? 850 : 500;
+    res.title = 'Voyage · ' + (mx === 850 ? '2 personnes' : '1 personne'); res.cur = r.vAsp; res.max = mx; res.defDate = v.end;
+    res.opts = 'Palier : ' + sel([['500', '500 ASP (1 personne)'], ['850', '850 ASP (2 personnes)']], String(mx));
+  } else if (t === 'serv') {
+    var nx = PM_NIVEAUX.filter(function (n) { return n.pts > tot; });
+    var tgt = nx.filter(function (n) { return n.code === tg; })[0] || nx[0];
+    res.cur = tot;
+    if (!tgt) { res.title = 'Position en services'; res.max = tot; res.done = true; }
+    else { res.title = 'Position en services · ' + tgt.label; res.max = tgt.pts; res.opts = 'Viser : ' + sel(nx.map(function (n) { return [n.code, n.label + ' (' + n.pts + ' ASP)']; }), tgt.code); }
+  } else if (t === 'mlm') {
+    var m = ptsMlmState(), nl = PTS_MLM.filter(function (x, i) { return i > m.idx; });
+    var tm = nl.filter(function (x) { return x.code === tg; })[0] || nl[0];
+    res.cur = m.pt;
+    if (!tm) { res.title = 'Position en MLM'; res.max = m.pt; res.done = true; }
+    else {
+      res.title = 'Position en MLM · ' + tm.code; res.max = tm.asp;
+      var nd = Math.max(0, tm.fr - m.fr), nc = Math.max(0, tm.co - m.co), na = Math.max(0, tm.asp - m.pt), np = Math.max(0, tm.pa - m.own);
+      res.lines = [(nd ? '👤 +' + nd + ' direct' + (nd > 1 ? 's' : '') : '✅ Directs : ok'), (nc ? '👥 +' + nc + ' consultant' + (nc > 1 ? 's' : '') + ' dans l\'équipe' : '✅ Consultants : ok'), (na ? '📊 +' + ptsFmt(na) + ' ASP d\'équipe' : '✅ ASP d\'équipe : ok'), (np ? '🧍 +' + ptsFmt(np) + ' ASP perso' : '✅ ASP perso : ok')];
+      res.done = !(nd || nc || na || np); res.rest = na;
+      res.opts = 'Viser : ' + sel(nl.map(function (x) { return [x.code, x.code]; }), tm.code);
+    }
+  }
+  if (res.rest == null) res.rest = Math.max(0, Math.round((res.max - res.cur) * 10) / 10);
+  if (t !== 'mlm' && !res.done) res.done = res.cur >= res.max;
+  res.date = ((o.d || {})[t]) || (res.defDate ? ptsObjIso(res.defDate) : '');
+  return res;
+}
+function ptsRenderObj(r) {
+  var C = PTS_C.obj, res = ptsObjCalc(r), h, sum, sub = 'Un seul objectif à la fois';
+  if (!res) {
+    h = '<div style="font-size:12px;color:#374151;margin-bottom:8px;">Choisis ce que tu vises en ce moment :</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;">'
+      + PTS_OBJ.map(function (x) { return '<button type="button" onclick="ptsObjSet(\'' + x.id + '\')" style="text-align:left;border:1px solid ' + C + '55;background:' + C + '0d;border-radius:12px;padding:10px 12px;cursor:pointer;"><div style="font-size:13px;font-weight:800;color:#111827;">' + x.ic + ' ' + x.lb + '</div><div style="font-size:11px;color:#6b7280;margin-top:2px;">' + x.ds + '</div></button>'; }).join('') + '</div>';
+    sum = 'à choisir';
+  } else {
+    var d = res.date ? new Date(res.date + 'T23:59:59') : null, days = d ? Math.ceil((d.getTime() - Date.now()) / 86400000) : null;
+    var over = !res.done && d && days < 0, pace = (!res.done && d && days > 0 && res.rest > 0) ? ptsFmt(res.rest / Math.max(1, days / 7)) : '';
+    var st = res.done ? '<span style="color:#16a34a;font-weight:800;">🎉 Objectif atteint !</span>'
+      : (over ? '<span style="color:#dc2626;font-weight:800;">⏰ Deadline dépassée</span>' : (d ? '<b>' + days + ' j</b> restants' + (pace ? ' · ≈ <b>' + pace + '</b> ' + res.unit + ' / semaine' : '') : '<span style="color:#9ca3af;">Choisis une date limite</span>'));
+    h = '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;"><div style="font-size:13px;font-weight:700;color:#1a1a1a;">' + pcEsc(res.title) + '</div>'
+      + '<div style="font-size:12px;color:#6b7280;"><b style="font-size:18px;color:' + C + ';">' + ptsFmt(res.cur) + '</b> / ' + ptsFmt(res.max) + ' ' + res.unit + '</div></div>'
+      + ptsMini(res.cur, res.max, over ? '#dc2626' : (res.done ? '#16a34a' : C))
+      + '<div style="font-size:12px;color:#374151;margin-top:6px;">' + (res.done ? '' : (res.type === 'mlm' ? 'Il te manque :' : 'Encore <b>' + ptsFmt(res.rest) + '</b> ' + res.unit) ) + '</div>'
+      + (res.lines.length && !res.done ? '<div style="font-size:12px;color:#374151;display:flex;flex-direction:column;gap:2px;margin-top:2px;">' + res.lines.map(function (t) { return '<div>' + t + '</div>'; }).join('') + '</div>' : '')
+      + '<div style="font-size:12px;margin-top:6px;">' + st + '</div>'
+      + '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:12px;color:#374151;">'
+      + (res.opts ? '<span>' + res.opts + '</span>' : '')
+      + '<label>Deadline : <input type="date" value="' + res.date + '" onchange="ptsObjField(\'d\',this.value)" style="padding:4px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:12px;"></label>'
+      + '<a href="#" onclick="ptsObjSet(\'\');return false;" style="color:' + C + ';font-weight:700;text-decoration:none;">🔄 Changer d\'objectif</a></div>'
+      + ptsHelp('Un seul objectif à la fois. Les points viennent de tes contrats et de ce que tu déclares. La cadence par semaine = ce qu\'il reste ÷ le nombre de semaines avant ta deadline.', C);
+    sub = res.title;
+    sum = res.done ? '🎉 atteint' : (over ? '⏰ deadline dépassée' : (res.type === 'mlm' ? 'position ' + res.title.split('· ')[1] : 'encore ' + ptsFmt(res.rest) + ' ' + res.unit));
+  }
+  ptsPaint('pm-obj-card', C, '#fff1f2', '🏁', 'Mon objectif', sub, h, sum);
+}
+window.ptsObjSet = async function (t) {
+  _pts.obj = Object.assign({}, _pts.obj || {}, { type: t });
+  await ptsPersist({ obj: _pts.obj });
+  if (_pts.last) ptsRenderObj(_pts.last);
+};
+window.ptsObjField = async function (kind, val) {
+  var o = Object.assign({}, _pts.obj || {}), t = o.type; if (!t) return;
+  var m = Object.assign({}, o[kind] || {}); m[t] = val; o[kind] = m; _pts.obj = o;
+  await ptsPersist({ obj: _pts.obj });
+  if (_pts.last) ptsRenderObj(_pts.last);
+};
 
 function ptsB2b(r) { return (_pts.b2b && _pts.b2b.qKey === r.q.key) ? (Number(_pts.b2b.asp) || 0) : 0; }
 function ptsExpertValues(r) {
@@ -7642,7 +7740,7 @@ async function ptsLoadB2b(u) {
   _pts.b2bLoaded = true;
   try {
     var s = await window.getDoc(window.doc(window.db, 'pointsSuivi', u.id));
-    if (s && s.exists && s.exists()) { var d = s.data(); if (d.b2bQKey) _pts.b2b = { qKey: d.b2bQKey, asp: Number(d.b2bAsp) || 0 }; if (d.manualQ && typeof d.manualQ === 'object') _pts.manualQ = d.manualQ; if (d.manualV && typeof d.manualV === 'object') _pts.manualV = d.manualV; if (Array.isArray(d.claws)) _pts.claws = d.claws; if (d.manualUpd && typeof d.manualUpd === 'object') _pts.manualUpd = d.manualUpd; if (d.net && typeof d.net === 'object') _pts.net = d.net; if (d.teamQ && typeof d.teamQ === 'object') _pts.teamQ = d.teamQ; if (Array.isArray(d.cons)) { _pts.cons = d.cons; _pts.consUpd = d.consUpd || ''; ptsConsApplyNet(); } }
+    if (s && s.exists && s.exists()) { var d = s.data(); if (d.b2bQKey) _pts.b2b = { qKey: d.b2bQKey, asp: Number(d.b2bAsp) || 0 }; if (d.manualQ && typeof d.manualQ === 'object') _pts.manualQ = d.manualQ; if (d.manualV && typeof d.manualV === 'object') _pts.manualV = d.manualV; if (d.obj && typeof d.obj === 'object') _pts.obj = d.obj; if (Array.isArray(d.claws)) _pts.claws = d.claws; if (d.manualUpd && typeof d.manualUpd === 'object') _pts.manualUpd = d.manualUpd; if (d.net && typeof d.net === 'object') _pts.net = d.net; if (d.teamQ && typeof d.teamQ === 'object') _pts.teamQ = d.teamQ; if (Array.isArray(d.cons)) { _pts.cons = d.cons; _pts.consUpd = d.consUpd || ''; ptsConsApplyNet(); } }
   } catch (e) { console.log('B2B illisible:', e.message); }
 }
 
@@ -7721,7 +7819,8 @@ async function ptsRefresh(force) {
 var PTS_CONS_ST = ['Active', 'Not qualified', 'Pending', 'New', 'Cancelled', 'Inactive'];
 function ptsConsList() { return Array.isArray(_pts.cons) ? _pts.cons : []; }
 // Niveau effectif : le niveau choisi à la main (lm) l'emporte sur celui du tableau ou de la chaîne de sponsors (lv)
-function ptsConsLv(x) { var m = parseInt(x.lm, 10); return (m >= 1 && m <= 9) ? m : (parseInt(x.lv, 10) || 1); }
+var PTS_LVC = { 1: '#16a34a', 2: '#2563eb', 3: '#7c3aed', 4: '#f97316', 5: '#db2777', 6: '#ca8a04', 7: '#14b8a6' };
+function ptsConsLv(x) { var m = parseInt(x.lm, 10); return (m >= 1 && m <= 7) ? m : Math.min(7, parseInt(x.lv, 10) || 1); }
 // Compte dans ton réseau : Active, Not qualified et Pending (un Pending compte encore pour le titre MLM de son upline). Pas les Cancelled ni les New.
 function ptsConsIsActive(x) { return /^(active|not qualified|pending)$/i.test(x.st || ''); }
 function ptsConsTracked(x) { return ptsConsIsActive(x) || /^new$/i.test(x.st || '') || !!x.via; }
@@ -7955,18 +8054,19 @@ function ptsConsImportHtml() {
 function ptsConsRowHtml(x, f) {
   var C = PTS_C.team, open = _pts.consRow === x.id, dot = /^active$/i.test(x.st) ? '#16a34a' : (/^(not qualified|pending)$/i.test(x.st) ? '#f59e0b' : (/^cancelled$/i.test(x.st) ? '#dc2626' : '#9ca3af')), a = ptsConsApp(x.id);
   var chip = function (t, bg, fg) { return '<span style="font-size:10px;background:' + bg + ';color:' + fg + ';border-radius:99px;padding:1px 7px;white-space:nowrap;">' + t + '</span>'; };
-  var h = '<div style="border:1px solid ' + (f.flags.length ? '#fecaca' : '#e5e7eb') + ';border-radius:10px;margin-top:6px;background:#fff;">'
+  var LC = PTS_LVC[ptsConsLv(x)] || C;
+  var h = '<div style="border:1px solid ' + (f.flags.length ? '#fecaca' : '#e5e7eb') + ';border-left:5px solid ' + LC + ';border-radius:10px;margin-top:6px;background:#fff;">'
     + '<div onclick="ptsConsToggle(\'' + x.id + '\')" style="cursor:pointer;display:flex;align-items:center;gap:6px;padding:7px 10px;flex-wrap:wrap;font-size:12px;">'
     + '<span style="width:9px;height:9px;border-radius:50%;background:' + dot + ';flex-shrink:0;"></span><b>' + pcEsc(f.user ? (f.user.fullName || f.user.name || x.nm) : (x.nm || x.id)) + '</b>'
-    + (x.ti ? chip(pcEsc(ptsConsAbbr(x.ti)), '#f3f4f6', '#6b7280') : '') + '<select onclick="event.stopPropagation()" onchange="ptsConsLvSet(\'' + x.id + '\',this.value)" title="Niveau (choisis-le à la main)" style="font-size:10px;font-weight:700;border:1px solid ' + (x.lm ? '#f59e0b' : C + '66') + ';background:' + (x.lm ? '#fef3c7' : C + '1a') + ';color:' + (x.lm ? '#b45309' : C) + ';border-radius:99px;padding:1px 4px;cursor:pointer;">'
-      + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) { return '<option value="' + k + '"' + (ptsConsLv(x) === k ? ' selected' : '') + '>N' + k + (x.lm && ptsConsLv(x) === k ? ' ✋' : '') + '</option>'; }).join('') + '</select>' + (f.user ? (x.via ? chip('via l\'app', C + '1a', C) : '') : chip('hors app', '#f3f4f6', '#9ca3af')) + (f.user && /test/i.test(f.user.accountType || '') ? chip('🧪 test', '#eff6ff', '#2563eb') : '')
+    + (x.ti ? chip(pcEsc(ptsConsAbbr(x.ti)), '#f3f4f6', '#6b7280') : '') + '<select onclick="event.stopPropagation()" onchange="ptsConsLvSet(\'' + x.id + '\',this.value)" title="Niveau (choisis-le à la main)" style="font-size:10px;font-weight:700;border:1px solid ' + LC + ';background:' + LC + '22;color:' + LC + ';border-radius:99px;padding:1px 4px;cursor:pointer;">'
+      + [1, 2, 3, 4, 5, 6, 7].map(function (k) { return '<option value="' + k + '"' + (ptsConsLv(x) === k ? ' selected' : '') + '>N' + k + (x.lm && ptsConsLv(x) === k ? ' ✋' : '') + '</option>'; }).join('') + '</select>' + (f.user ? (x.via ? chip('via l\'app', C + '1a', C) : '') : chip('hors app', '#f3f4f6', '#9ca3af')) + (f.user && /test/i.test(f.user.accountType || '') ? chip('🧪 test', '#eff6ff', '#2563eb') : '')
     + (f.flags.length ? chip('⚠️ ' + f.flags.length, '#fef2f2', '#b91c1c') : '')
     + '<span style="margin-left:auto;color:#6b7280;"><b style="color:#111827;">' + ptsFmt(x.pp) + '</b> pts ' + (open ? '▾' : '▸') + '</span>'
     + ptsConsLine(x, f, ptsQuarter(new Date())) + '</div>';
   if (open) {
     h += '<div style="padding:2px 10px 10px;border-top:1px dashed #e5e7eb;font-size:12px;color:#374151;">'
-      + '<div style="margin:6px 0 2px;font-size:11px;"><label style="font-weight:700;color:' + C + ';">Niveau <select onchange="ptsConsLvSet(\'' + x.id + '\',this.value)" style="padding:3px 6px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;margin-left:4px;"><option value="0"' + (x.lm ? '' : ' selected') + '>Auto (N' + (parseInt(x.lv, 10) || 1) + ')</option>'
-      + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) { return '<option value="' + k + '"' + (parseInt(x.lm, 10) === k ? ' selected' : '') + '>N' + k + (k === 1 ? ' (direct)' : '') + '</option>'; }).join('') + '</select></label>'
+      + '<div style="margin:6px 0 2px;font-size:11px;"><label style="font-weight:700;color:' + C + ';">Niveau <select onchange="ptsConsLvSet(\'' + x.id + '\',this.value)" style="padding:3px 6px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;margin-left:4px;"><option value="0"' + (x.lm ? '' : ' selected') + '>Auto (N' + Math.min(7, parseInt(x.lv, 10) || 1) + ')</option>'
+      + [1, 2, 3, 4, 5, 6, 7].map(function (k) { return '<option value="' + k + '"' + (parseInt(x.lm, 10) === k ? ' selected' : '') + '>N' + k + (k === 1 ? ' (direct)' : '') + '</option>'; }).join('') + '</select></label>'
       + (x.lm ? ' <span style="color:#b45309;">choisi à la main</span>' : '') + '</div>'
       + '<div style="color:#6b7280;margin:6px 0;">' + pcEsc(x.id) + (x.sp ? ' · sponsor ' + pcEsc(x.sp) : '') + ' · équipe ' + ptsFmt(x.tp) + ' pts' + (x.man ? ' · ajouté à la main' : '') + '</div>'
       + f.flags.map(function (t) { return '<div style="color:#b91c1c;font-weight:700;">⚠️ ' + pcEsc(t) + '</div>'; }).join('');
@@ -8060,7 +8160,7 @@ window.ptsConsFormSave = async function (editId) {
 };
 window.ptsConsLvSet = async function (id, val) {
   var x = ptsConsEnsure(id); if (!x) return;
-  var v = parseInt(val, 10); x.lm = (v >= 1 && v <= 9 && (parseInt(x.lm, 10) >= 1 || v !== (parseInt(x.lv, 10) || 1))) ? v : 0;
+  var v = parseInt(val, 10); x.lm = (v >= 1 && v <= 7 && (parseInt(x.lm, 10) >= 1 || v !== Math.min(7, parseInt(x.lv, 10) || 1))) ? v : 0;
   _pts.cons = ptsConsList().slice().sort(function (a, b) { return (ptsConsLv(a) - ptsConsLv(b)) || String(a.nm).localeCompare(String(b.nm)); });
   if (await ptsConsSave()) pcToast('✅ Niveau enregistré : ' + (x.nm || x.id) + ' en N' + ptsConsLv(x));
 };

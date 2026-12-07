@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.19 - Export des rdv vers l'agenda";
+  scope.APP_VERSION = "16.20 - Niveaux en couleur et objectif";
 })();
