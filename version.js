@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "16.21 - Relances des prospects";
+  scope.APP_VERSION = "17.0 - Beta et Publicité";
 })();

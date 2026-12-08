@@ -234,6 +234,9 @@
 body.pm-ferme .pm-vente{display:none !important;}
 .pm-smart-hidden,.pm-fav-row.pm-smart-hidden{display:none !important;}
 body:not(.pm-ferme) .pm-ferme-only{display:none !important;}
+/* Build 17.0 : Beta (fonctions en test / éteintes) */
+.pm-beta-hide,.pm-fav-row.pm-beta-hide{display:none !important;}
+body.pm-ferme .pm-vente.pm-beta-on{display:block !important;}
 
 /* Build 16.11 : nouveau design du hub, mêmes couleurs que les simulateurs (surcharge visuelle uniquement).
    La couleur perso du consultant (--pm-accent) reste prioritaire pour les accents. */
@@ -711,6 +714,9 @@ Outil pour les consultants Phil-Mobile
   <button onclick="showCrmPanel('panel-mon-qr')" class="menu-item" id="btn-mon-qr" style="display:none;">
     📱 Mon QR Code
   </button>
+  <button onclick="showCrmPanel('panel-ma-pub')" class="menu-item pm-beta-hide" id="btn-ma-pub">
+    📣 Ma publicité
+  </button>
   <button onclick="showCrmPanel('panel-crm-clients')" class="menu-item" id="btn-crm-clients">
     🧑 Gestion Clients
   </button>
@@ -727,6 +733,10 @@ Outil pour les consultants Phil-Mobile
 
 <button onclick="showCrmPanel('panel-recommander')" class="menu-item pm-vente" id="btn-recommander">
 🤝 Recommander l'application
+</button>
+
+<button onclick="showCrmPanel('panel-beta')" class="menu-item" id="btn-beta">
+🧪 Beta
 </button>
 
 <!-- SIMULATEURS -->
@@ -1311,6 +1321,17 @@ STATUT: independant
           </div>
 
           <!-- Panel Mon QR Code (prospects clients / futurs consultants) -->
+          <div id="panel-beta" class="script-panel" style="display:none;border:1px solid #f97316;border-radius:12px;padding:20px;background:#fff;overflow-y:auto;">
+            <h2 style="color:#f97316;margin:0 0 10px;font-size:16px;">🧪 Beta</h2>
+            <div id="beta-body"></div>
+          </div>
+
+          <div id="panel-ma-pub" class="script-panel" style="display:none;border:1px solid #f97316;border-radius:12px;padding:20px;background:#fff;overflow-y:auto;">
+            <h2 style="color:#f97316;margin:0 0 6px;font-size:16px;">📣 Ma publicité <span style="font-size:10px;background:#f97316;color:#fff;border-radius:99px;padding:2px 7px;vertical-align:middle;">EN TEST</span></h2>
+            <div style="font-size:12px;color:#666;margin-bottom:12px;">Choisis une idée, ajuste le texte, génère ton image avec ton QR code et tes coordonnées, puis partage-la : les contacts arrivent directement dans ton CRM.</div>
+            <div id="pub-body"></div>
+          </div>
+
           <div id="panel-mon-qr" class="script-panel" style="display:none;border:1px solid #f97316;border-radius:12px;padding:20px;background:#fff;overflow-y:auto;">
             <h2 style="color:#f97316;margin:0 0 6px;font-size:16px;">📱 Mon QR Code</h2>
             <div style="font-size:12px;color:#666;margin-bottom:12px;">Montre ce QR à la personne : elle le scanne, remplit le formulaire et la fiche arrive directement dans ton CRM.</div>
@@ -2770,8 +2791,8 @@ var PM_SEC_FAMILY = { 'sec-communication': 'comm', 'sec-agenda': 'info', 'sec-ou
 var PM_ID_FAMILY = {
   'btn-contrats': 'clients', 'btn-crm-clients': 'clients', 'btn-referents': 'clients', 'btn-simulateur': 'clients',
   'btn-prosp-clients': 'prospectsClients', 'btn-prosp-consultants': 'prospectsConsultants',
-  'btn-rdvs': 'rdv', 'btn-mon-qr': 'rdv',
-  'btn-crm-consultants': 'consultants', 'btn-leads': 'consultants', 'btn-recommander': 'consultants', 'menu-monprofil': 'consultants'
+  'btn-rdvs': 'rdv', 'btn-mon-qr': 'rdv', 'btn-ma-pub': 'rdv',
+  'btn-crm-consultants': 'consultants', 'btn-leads': 'consultants', 'btn-recommander': 'consultants', 'btn-beta': 'consultants', 'menu-monprofil': 'consultants'
 };
 var PM_ACCENTS = [['Orange Phil-Mobile', '#f97316'], ['Bleu', '#1e40af'], ['Turquoise', '#0d9488'], ['Vert', '#16a34a'], ['Violet', '#7c3aed'], ['Rose', '#db2777'], ['Rouge', '#dc2626'], ['Ardoise', '#475569']];
 window._pmTheme = {};
@@ -6603,8 +6624,8 @@ function doUnlock(user) {
   pmNiveauAgent = user.agent;
   // Module Messages (contacts + badge non-lu)
   initMessages();
-  // Chat online : badge non-lus dès la connexion (même sans ouvrir le panel)
-  subscribeChatOnlineBadge();
+  // Build 17.0 : Beta : chat online et recommandations ne démarrent que si la fonction est active pour la personne
+  try { betaInit(); } catch (e) { console.log('Beta:', e.message); }
   // QR Code prospects : bouton visible selon le mode (Pilote / Tous) défini dans l'admin
   initMonQr(user);
   crmReady(function () { try { startRapBadges(user); } catch (e) {} try { startRelances(user); } catch (e) {} });
@@ -6612,7 +6633,6 @@ function doUnlock(user) {
   initRdvBanner(user);
   majListen();   // ligne « Dernière build » dès la connexion
   partnersListen();   // Nos Partenaires : coordonnées depuis l'admin
-  crmReady(function () { recoLoadList(); });
 }
 
 // Remplit le panel "Contacts" (sidebar) avec les coordonnées du vrai upline du consultant connecté.
@@ -8952,7 +8972,7 @@ var _crmClData = [];
 var _crmCoData = [];
 
 window.showCrmPanel = function(panelId) {
-  if (panelId === 'panel-recommander' && !window.ACCES_PUBLIC_ACTIF) return; // parrainage désactivé (Build 14.128)
+  if (panelId === 'panel-recommander' && !window.ACCES_PUBLIC_ACTIF && !window.PM_BETA_RECO) return; // parrainage désactivé (Build 14.128)
   document.querySelectorAll('.menu-item').forEach(function(b){ b.classList.remove('active-item'); });
   var btn = document.getElementById('btn-' + panelId.replace('panel-crm-','crm-'));
   if (!btn) btn = document.getElementById('btn-' + panelId.replace('panel-',''));
@@ -8971,6 +8991,8 @@ window.showCrmPanel = function(panelId) {
   if (panelId === 'panel-mon-qr') monQrOpen();
   if (panelId === 'panel-rdvs') rdvPageOpen();
   if (panelId === 'panel-referents') refOpen();
+  if (panelId === 'panel-beta') betaOpen();
+  if (panelId === 'panel-ma-pub') pubOpen();
   if (panelId === 'panel-recommander' && typeof recoOpen === 'function') recoOpen();
 };
 
@@ -14242,6 +14264,317 @@ window.relCal = function (kind, docId) {
   window.pmCalOpen(pmCalReg({ uid: 'rel-' + docId + '-' + p.relance.date, title: 'Relancer — ' + (p.nom || ''), start: s, end: new Date(s.getTime() + 1800000), desc: desc, alarm: true }));
 };
 // ===== FIN Build 16.21 =====
+
+// ===== Build 17.0 : Espace Beta + Ma publicité =====
+// Les états (En test / Publique / Éteinte) sont réglés dans l'admin : settings/beta { features:{pub,chat,reco}, testers:[ids] }.
+// Demandes de testeur : collection betaRequests/{id consultant}. Par défaut chaque fonction est « En test » et Philippe (delta835) est testeur.
+var BETA_FEATS = [
+  { key: 'pub', label: '📣 Ma publicité', btn: 'btn-ma-pub', since: '17.0',
+    desc: 'Crée une image avec ton QR code et tes coordonnées, plus un texte de post prêt à partager, pour recruter ou proposer une simulation.',
+    open: function () { window.showCrmPanel('panel-ma-pub'); } },
+  { key: 'chat', label: '🗨️ Chat online', btn: 'menu-chatonline', since: '17.0',
+    desc: 'Discute en direct avec les autres consultants et pose tes questions à l\'assistant.',
+    open: function () { if (typeof showChatOnline === 'function') showChatOnline(document.getElementById('menu-chatonline')); } },
+  { key: 'reco', label: '🤝 Recommander l\'application', btn: 'btn-recommander', since: '17.0',
+    desc: 'Recommande l\'application à un consultant de ton équipe et suis l\'avancement de ta recommandation.',
+    open: function () { window.showCrmPanel('panel-recommander'); } }
+];
+var _beta = { feats: {}, testers: [], req: null, started: {} };
+
+function betaState(k) { var s = _beta.feats[k]; return (s === 'public' || s === 'off' || s === 'test') ? s : 'test'; }
+function betaIsTester() {
+  var u = window.pmCurrentUser;
+  return !!u && (u.id === 'delta835' || _beta.testers.indexOf(u.id) >= 0);
+}
+function betaActive(k) { var s = betaState(k); return s === 'public' || (s === 'test' && betaIsTester()); }
+
+// Affiche / cache un menu (et sa ligne de favoris)
+function betaShow(btnId, on) {
+  var b = document.getElementById(btnId); if (!b) return;
+  var row = b.closest ? b.closest('.pm-fav-row') : null;
+  b.classList.toggle('pm-beta-hide', !on);
+  if (row) row.classList.toggle('pm-beta-hide', !on);
+}
+function betaHideFavs() {
+  var list = document.getElementById('pm-favoris-list'); if (!list) return;
+  BETA_FEATS.forEach(function (f) {
+    var b = document.getElementById(f.btn); if (!b) return;
+    var hide = b.classList.contains('pm-beta-hide');
+    list.querySelectorAll('.pm-fav-item').forEach(function (it) {
+      if (pmFavMap[it.dataset.key] === b) it.classList.toggle('pm-beta-hide', hide);
+    });
+  });
+}
+
+// Le QR Code du consultant doit être activé (settings/qrMode), la publicité en dépend
+async function betaQrOk() {
+  try {
+    var s = await window.getDoc(window.doc(window.db, 'settings', 'qrMode'));
+    var q = s.exists() ? s.data() : null;
+    return !!q && (q.mode === 'all' || (Array.isArray(q.pilotIds) && q.pilotIds.indexOf(window.pmCurrentUser.id) >= 0));
+  } catch (e) { return false; }
+}
+
+function betaApply() {
+  try {
+    var chatOn = betaActive('chat'), recoOn = betaActive('reco');
+    betaShow('menu-chatonline', chatOn);
+    betaShow('btn-recommander', recoOn);
+    var rb = document.getElementById('btn-recommander'); if (rb) rb.classList.toggle('pm-beta-on', recoOn);
+    window.PM_BETA_RECO = recoOn;
+    // Écouteurs de fond : démarrés seulement si la fonction est active pour la personne
+    if (chatOn && !_beta.started.chat) { _beta.started.chat = 1; try { subscribeChatOnlineBadge(); } catch (e) {} }
+    if (!chatOn && _beta.started.chat) { if (chatOnlineBadgeUnsub) { chatOnlineBadgeUnsub(); chatOnlineBadgeUnsub = null; } _beta.started.chat = 0; }
+    if (recoOn && !_beta.started.reco) { _beta.started.reco = 1; try { window.recoLoadList(); } catch (e) {} }
+    if (betaActive('pub')) { betaQrOk().then(function (ok) { betaShow('btn-ma-pub', ok); betaHideFavs(); }); }
+    else betaShow('btn-ma-pub', false);
+    betaHideFavs();
+  } catch (e) { console.log('Beta indisponible:', e.message); }
+}
+
+async function betaLoad() {
+  var u = window.pmCurrentUser; if (!u || !window.db) return;
+  var s = await window.getDoc(window.doc(window.db, 'settings', 'beta'));
+  var d = s.exists() ? s.data() : {};
+  _beta.feats = d.features || {};
+  _beta.testers = Array.isArray(d.testers) ? d.testers : [];
+  try {
+    var r = await window.getDoc(window.doc(window.db, 'betaRequests', u.id));
+    _beta.req = r.exists() ? r.data() : null;
+  } catch (e) { _beta.req = null; }
+}
+
+function betaInit() {
+  crmReady(async function () {
+    try { await betaLoad(); } catch (e) { console.log('Beta : états par défaut:', e.message); }
+    betaApply();
+  });
+}
+
+window.betaOpen = async function () {
+  var box = document.getElementById('beta-body'); if (!box) return;
+  box.innerHTML = '<div style="font-size:12px;color:#6b7280;">Chargement…</div>';
+  try { await betaLoad(); betaApply(); } catch (e) {}
+  betaRender();
+};
+
+function betaRender() {
+  var box = document.getElementById('beta-body'); if (!box) return;
+  var h = '';
+  if (betaIsTester()) {
+    var list = BETA_FEATS.filter(function (f) { return betaState(f.key) === 'test'; });
+    h += '<div style="font-size:12px;background:#ecfdf5;color:#065f46;border-radius:8px;padding:9px 11px;margin-bottom:12px;">🎉 Tu es testeur : tu essaies les nouveautés avant tout le monde. Un souci ou une idée ? Dis-le à Philippe.</div>';
+    if (!list.length) h += '<div style="font-size:12px;color:#6b7280;">Rien en test pour le moment. Reviens bientôt !</div>';
+    list.forEach(function (f) {
+      h += '<div style="border:1px solid #fed7aa;background:#fff7ed;border-radius:12px;padding:12px;margin-bottom:10px;">'
+        + '<div style="font-size:14px;font-weight:700;color:#0b2a5b;">' + f.label + ' <span style="font-size:10px;background:#f97316;color:#fff;border-radius:99px;padding:2px 7px;vertical-align:middle;">EN TEST</span></div>'
+        + '<div style="font-size:12px;color:#4b5563;margin:5px 0 4px;">' + f.desc + '</div>'
+        + '<div style="font-size:11px;color:#9a3412;margin-bottom:8px;">Dernière mise à jour : Build ' + f.since + '</div>'
+        + '<button onclick="betaOpenFeat(\'' + f.key + '\')" style="background:#f97316;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;">Ouvrir</button></div>';
+    });
+  } else {
+    var st = _beta.req && _beta.req.status;
+    h += '<div style="font-size:13px;color:#374151;line-height:1.5;margin-bottom:12px;">La Beta, c\'est un espace où l\'on essaie les nouveautés de Phil-Mobile <b>avant leur sortie</b>, avec un petit groupe de testeurs. Rien à installer : les fonctions en test apparaissent directement dans ton menu, avec leur description.</div>';
+    if (st === 'pending') h += '<div style="font-size:13px;background:#fff7ed;color:#9a3412;border-radius:10px;padding:11px 13px;font-weight:700;">⏳ Demande en attente</div>';
+    else if (st) h += '<div style="font-size:12px;background:#f3f4f6;color:#4b5563;border-radius:10px;padding:11px 13px;">Les places de testeur sont limitées pour le moment. Merci de ton intérêt, on reviendra vers toi si cela change.</div>';
+    else h += '<button onclick="betaRequest()" style="background:#f97316;color:#fff;border:none;border-radius:10px;padding:11px 18px;font-size:13px;font-weight:700;cursor:pointer;">🧪 Je veux devenir testeur</button>';
+  }
+  box.innerHTML = h;
+}
+
+window.betaOpenFeat = function (k) {
+  var f = BETA_FEATS.filter(function (x) { return x.key === k; })[0];
+  if (f) { try { f.open(); } catch (e) { pcToast('Ouverture impossible.'); } }
+};
+
+window.betaRequest = async function () {
+  var u = window.pmCurrentUser; if (!u) return;
+  try {
+    await window.setDoc(window.doc(window.db, 'betaRequests', u.id), { id: u.id, name: u.fullName || u.name || u.id, status: 'pending', at: Date.now() });
+    _beta.req = { status: 'pending' };
+    pcToast('✅ Demande envoyée.');
+    betaRender();
+  } catch (e) { pcToast('Envoi impossible : ' + e.message); }
+};
+
+// ----- Ma publicité : image 512×512 + texte de post -----
+var PUB_DEFAULT = [
+  { id: 'rec1', type: 'recrutement', active: true, title: 'Deviens consultant Phil-Mobile',
+    text: '🚀 Envie de lancer votre activité d\'indépendant dans la télécom et l\'énergie ?\n\nJe fais partie de l\'équipe Phil-Mobile (Smart SN) : une activité flexible, un accompagnement dès le premier jour et des outils clés en main.\n\n📲 Scannez le QR code de l\'image ou écrivez-moi pour en discuter.\n\n{consultant} — {tel} — {email}\n{lien}\n\n#recrutement #indépendant #Belgique' },
+  { id: 'sim1', type: 'simulation', active: true, title: 'Simulation Orange gratuite',
+    text: '📱 Votre abonnement Orange (internet, TV, mobile) est-il encore adapté à vos besoins ?\n\nJe vous propose une simulation gratuite et sans engagement : on compare ensemble et vous décidez.\n\n📲 Scannez le QR code de l\'image ou contactez-moi.\n\n{consultant} — {tel} — {email}\n{lien}' },
+  { id: 'sim2', type: 'simulation', active: true, title: 'Simulation Eneco gratuite',
+    text: '⚡ Votre contrat d\'énergie mérite un coup d\'œil !\n\nJe vous propose une simulation Eneco gratuite et sans engagement à partir de votre facture actuelle.\n\n📲 Scannez le QR code de l\'image ou contactez-moi.\n\n{consultant} — {tel} — {email}\n{lien}' }
+];
+var _pub = { ideas: [], type: 'recrutement', sel: null, text: '', dataUrl: null };
+
+function pubUrl(type) { return MON_QR_BASE + '?c=' + encodeURIComponent(window.pmCurrentUser.id) + '&type=' + (type === 'recrutement' ? 'consultant' : 'client'); }
+function pubCur() { return _pub.ideas.filter(function (i) { return i.id === _pub.sel; })[0] || null; }
+function pubInfo() {
+  var u = window.pmCurrentUser || {};
+  return { name: u.fullName || u.name || '', first: u.name || '', tel: u.phone || '', email: u.emailOffres || u.email || '' };
+}
+function pubFill(text, type) {
+  var i = pubInfo();
+  return String(text || '').replace(/\{consultant\}/g, i.name).replace(/\{tel\}/g, i.tel).replace(/\{email\}/g, i.email).replace(/\{lien\}/g, pubUrl(type));
+}
+
+window.pubOpen = async function () {
+  var box = document.getElementById('pub-body'); if (!box) return;
+  box.innerHTML = '<div style="font-size:12px;color:#6b7280;">Chargement…</div>';
+  var ok = await betaQrOk();
+  if (!ok) { box.innerHTML = '<div style="font-size:12px;background:#fff7ed;color:#9a3412;border-radius:8px;padding:10px 12px;">Ton QR Code n\'est pas encore activé : la publicité l\'utilise pour t\'envoyer des contacts. Demande son activation à l\'admin.</div>'; return; }
+  var ideas = [];
+  try {
+    var s = await window.getDoc(window.doc(window.db, 'settings', 'pubIdeas'));
+    if (s.exists() && Array.isArray(s.data().ideas)) ideas = s.data().ideas.filter(function (i) { return i && i.id && i.title && i.text && i.active !== false; });
+  } catch (e) { console.log('Idées de publicité : départ affichées:', e.message); }
+  _pub.ideas = ideas.length ? ideas : PUB_DEFAULT.slice();
+  _pub.dataUrl = null; _pub.sel = null; _pub.text = '';
+  pubRender();
+};
+
+function pubRender() {
+  var box = document.getElementById('pub-body'); if (!box) return;
+  var seg = function (t, lab) {
+    var on = _pub.type === t;
+    return '<button onclick="pubSetType(\'' + t + '\')" style="border:0;border-radius:9px;padding:9px 6px;font-size:13px;font-weight:700;cursor:pointer;' + (on ? 'background:#fff;color:#062B68;box-shadow:0 1px 5px rgba(0,0,0,.12);' : 'background:transparent;color:#6b7280;') + '">' + lab + '</button>';
+  };
+  var list = _pub.ideas.filter(function (i) { return i.type === _pub.type; });
+  var h = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#f3f4f6;border-radius:12px;padding:4px;max-width:360px;margin:0 0 12px;">' + seg('recrutement', '🚀 Recrutement') + seg('simulation', '📱 Simulation') + '</div>';
+  h += '<div style="font-size:12px;font-weight:700;color:#374151;margin-bottom:6px;">1. Choisis une idée</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">';
+  if (!list.length) h += '<div style="font-size:12px;color:#6b7280;">Aucune idée pour le moment.</div>';
+  list.forEach(function (i) {
+    h += '<button onclick="pubPick(\'' + pmAttr(i.id) + '\')" class="pm-sr-chip' + (i.id === _pub.sel ? ' on' : '') + '">' + crmEsc(i.title) + '</button>';
+  });
+  h += '</div>';
+  if (_pub.sel) {
+    h += '<div style="font-size:12px;font-weight:700;color:#374151;margin-bottom:6px;">2. Ajuste le texte du post</div>'
+      + '<textarea id="pub-text" rows="10" oninput="_pub.text=this.value" style="width:100%;box-sizing:border-box;font-size:12px;padding:9px;border:1px solid #d1d5db;border-radius:8px;font-family:Arial,sans-serif;">' + crmEsc(_pub.text) + '</textarea>'
+      + '<button onclick="pubGenerate()" style="margin-top:10px;background:#f97316;color:#fff;border:none;border-radius:10px;padding:11px 18px;font-size:13px;font-weight:700;cursor:pointer;">✨ Générer mon image</button>'
+      + '<div id="pub-out" style="margin-top:14px;"></div>';
+  }
+  box.innerHTML = h;
+  if (_pub.sel && _pub.dataUrl) pubShowOut();
+}
+window.pubSetType = function (t) { _pub.type = (t === 'simulation') ? 'simulation' : 'recrutement'; _pub.sel = null; _pub.dataUrl = null; pubRender(); };
+window.pubPick = function (id) {
+  _pub.sel = id; _pub.dataUrl = null;
+  var i = pubCur(); _pub.text = i ? pubFill(i.text, i.type) : '';
+  pubRender();
+};
+
+function pubWrap(ctx, text, maxW) {
+  var words = String(text).split(/\s+/), lines = [], cur = '';
+  words.forEach(function (w) {
+    var t = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+  });
+  if (cur) lines.push(cur);
+  return lines;
+}
+function pubRR(x, a, b, w, h, r) {
+  x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath();
+}
+function pubAvatar(cb) {
+  var img = new Image(); img.crossOrigin = 'anonymous';
+  img.onload = function () { cb(img); };
+  img.onerror = function () { cb(null); };
+  img.src = pmAvatarSrc(window.pmCurrentUser.id);
+}
+
+window.pubGenerate = function () {
+  var idea = pubCur();
+  if (!idea) { pcToast('Choisis d\'abord une idée.'); return; }
+  var info = pubInfo();
+  monQrLoadLib(function () {
+    var tmp = document.createElement('div');
+    tmp.style.cssText = 'position:absolute;left:-9999px;top:0;';
+    document.body.appendChild(tmp);
+    var qc = null;
+    try {
+      new window.QRCode(tmp, { text: pubUrl(idea.type), width: 512, height: 512, colorDark: '#062B68', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
+      qc = tmp.querySelector('canvas');
+    } catch (e) {}
+    pubAvatar(function (av) {
+      try {
+        if (!qc) throw new Error('QR indisponible');
+        var c = document.createElement('canvas'); c.width = 512; c.height = 512;
+        var x = c.getContext('2d');
+        x.fillStyle = '#0b2a5b'; x.fillRect(0, 0, 512, 512);
+        x.fillStyle = '#FF681D'; x.fillRect(0, 0, 171, 10);
+        x.fillStyle = '#84BD00'; x.fillRect(171, 0, 171, 10);
+        x.fillStyle = '#00A7FF'; x.fillRect(342, 0, 170, 10);
+        // Logo / photo du consultant
+        x.save(); x.beginPath(); x.arc(58, 62, 34, 0, Math.PI * 2); x.closePath(); x.clip();
+        if (av) { x.fillStyle = '#fff'; x.fillRect(24, 28, 68, 68); x.drawImage(av, 24, 28, 68, 68); }
+        else { x.fillStyle = '#f97316'; x.fillRect(24, 28, 68, 68); x.fillStyle = '#fff'; x.font = 'bold 28px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((info.first || info.name || '?').slice(0, 2).toUpperCase(), 58, 63); }
+        x.restore();
+        x.beginPath(); x.arc(58, 62, 34, 0, Math.PI * 2); x.lineWidth = 3; x.strokeStyle = '#fff'; x.stroke();
+        x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+        var nm = info.name, fs = 21; x.font = 'bold ' + fs + 'px Arial';
+        while (x.measureText(nm).width > 360 && fs > 13) { fs--; x.font = 'bold ' + fs + 'px Arial'; }
+        x.fillStyle = '#fff'; x.fillText(nm, 106, 58);
+        x.font = '13px Arial'; x.fillStyle = '#ffb98a'; x.fillText('Consultant Phil-Mobile', 106, 80);
+        // Titre
+        x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = 'bold 26px Arial';
+        var lines = pubWrap(x, idea.title, 440).slice(0, 3);
+        lines.forEach(function (l, i) { x.fillText(l, 256, 140 + i * 32); });
+        x.font = '15px Arial'; x.fillStyle = '#ffb98a';
+        x.fillText(idea.type === 'recrutement' ? 'Scannez pour rejoindre l\'équipe' : 'Scannez pour votre simulation gratuite', 256, 236);
+        // QR
+        x.fillStyle = '#fff'; pubRR(x, 162, 248, 188, 188, 14); x.fill();
+        x.drawImage(qc, 174, 260, 164, 164);
+        // Coordonnées
+        x.fillStyle = '#fff'; x.font = 'bold 16px Arial';
+        x.fillText(info.tel || ' ', 256, 466);
+        x.font = '14px Arial'; x.fillText(info.email || ' ', 256, 490);
+        _pub.dataUrl = c.toDataURL('image/png');
+        pubShowOut();
+      } catch (e) { pcToast('Génération impossible : ' + e.message); }
+      if (tmp.parentNode) tmp.parentNode.removeChild(tmp);
+    });
+  });
+};
+
+function pubShowOut() {
+  var o = document.getElementById('pub-out'); if (!o || !_pub.dataUrl) return;
+  var b = 'border:none;border-radius:9px;padding:10px 8px;font-size:12px;font-weight:700;cursor:pointer;color:#fff;';
+  o.innerHTML = '<img src="' + _pub.dataUrl + '" alt="Ma publicité" style="width:100%;max-width:340px;border-radius:12px;display:block;margin:0 auto 12px;box-shadow:0 2px 10px rgba(0,0,0,.18);">'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:340px;margin:0 auto;">'
+    + (navigator.share ? '<button onclick="pubShare()" style="' + b + 'background:#0b2a5b;grid-column:1 / 3;">📤 Partager (image + texte)</button>' : '')
+    + '<button onclick="pubWa()" style="' + b + 'background:#25D366;">WhatsApp</button>'
+    + '<button onclick="pubFb()" style="' + b + 'background:#1877F2;">Facebook</button>'
+    + '<button onclick="pubLi()" style="' + b + 'background:#0A66C2;">LinkedIn</button>'
+    + '<button onclick="pubCopy()" style="' + b + 'background:#6b7280;">Copier le texte</button>'
+    + '<button onclick="pubDl()" style="' + b + 'background:#f97316;grid-column:1 / 3;">⬇️ Télécharger l\'image (Instagram)</button></div>'
+    + '<div style="font-size:11px;color:#6b7280;max-width:340px;margin:8px auto 0;">WhatsApp, Facebook et LinkedIn n\'acceptent que le texte par ce lien : ajoute l\'image à la main (ou utilise « Partager » sur mobile).</div>';
+}
+function pubText() { var t = document.getElementById('pub-text'); return t ? t.value : _pub.text; }
+function pubOpenUrl(u) { window.open(u, '_blank', 'noopener'); }
+window.pubWa = function () { pubOpenUrl('https://wa.me/?text=' + encodeURIComponent(pubText())); };
+window.pubFb = function () { var i = pubCur(); pubOpenUrl('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(pubUrl(i ? i.type : 'simulation')) + '&quote=' + encodeURIComponent(pubText())); };
+window.pubLi = function () { pubOpenUrl('https://www.linkedin.com/feed/?shareActive=true&text=' + encodeURIComponent(pubText())); };
+window.pubCopy = function () {
+  var t = pubText();
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { pcToast('✅ Texte copié.'); }, function () { prompt('Copie ce texte :', t); });
+  else prompt('Copie ce texte :', t);
+};
+window.pubDl = function () {
+  if (!_pub.dataUrl) return;
+  var a = document.createElement('a'); a.href = _pub.dataUrl; a.download = 'phil-mobile-publicite.png';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+};
+window.pubShare = function () {
+  if (!_pub.dataUrl) return;
+  var p = _pub.dataUrl.split(','), bin = atob(p[1]), n = bin.length, arr = new Uint8Array(n);
+  while (n--) arr[n] = bin.charCodeAt(n);
+  var f = new File([arr], 'phil-mobile-publicite.png', { type: 'image/png' }), t = pubText();
+  var d = (navigator.canShare && navigator.canShare({ files: [f] })) ? { files: [f], text: t } : { text: t };
+  navigator.share(d).catch(function () {});
+};
+// ===== FIN Build 17.0 =====
+
 
 function pcContactInfo(p) {
   var parts = [];

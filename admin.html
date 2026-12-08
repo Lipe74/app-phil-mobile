@@ -286,7 +286,7 @@
   <div class="header">
     <div>
       <h1>🧰 Admin Phil-Mobile</h1>
-      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 16.21 - Relances</div>
+      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 17.0 - Beta et Publicité</div>
     </div>
     <button onclick="adminLogout()">🚪 Déconnexion</button>
   </div>
@@ -337,6 +337,8 @@
           <button onclick="showAdminPanel('panel-usage-stats', this)" class="menu-item" id="menu-usage-stats">📈 Statistiques d'utilisation</button>
           <button onclick="showAdminPanel('panel-onboarding-admin', this)" class="menu-item" id="menu-onboarding-admin">🚀 Démarrage des nouveaux</button>
           <button onclick="showAdminPanel('panel-msg-templates', this)" class="menu-item" id="menu-msg-templates">💬 Messages prospects</button>
+          <button onclick="showAdminPanel('panel-beta', this)" class="menu-item" id="menu-beta">🧪 Beta <span id="beta-count"></span></button>
+          <button onclick="showAdminPanel('panel-pub-ideas', this)" class="menu-item" id="menu-pub-ideas">📣 Idées de publicité</button>
           <button onclick="showAdminPanel('panel-menu-theme', this)" class="menu-item" id="menu-menu-theme">🎨 Couleurs &amp; noms des menus</button>
           <button onclick="showAdminPanel('panel-fav-defaults', this)" class="menu-item" id="menu-fav-defaults">❤️ Favoris par défaut</button>
           <button onclick="showAdminPanel('panel-smart-content', this)" class="menu-item" id="menu-smart-content">👁 Contenu Smart SN</button>
@@ -1228,6 +1230,26 @@
           </div>
         </div>
 
+        <div class="admin-panel" id="panel-beta">
+          <div class="section-title">🧪 Beta : fonctions en test et testeurs</div>
+          <div id="beta-admin-body"><div class="empty">Chargement...</div></div>
+        </div>
+
+        <div class="admin-panel" id="panel-pub-ideas">
+          <div class="section-title">📣 Idées de publicité (image + texte de post)</div>
+          <div class="card">
+            <div style="font-size:11px;color:#888;margin-bottom:10px;">
+              Idées proposées aux consultants dans « Ma publicité ». Le <b>titre</b> est écrit sur l'image ; le <b>texte</b> est celui du post (le consultant peut l'ajuster). Variables : <b>{consultant}</b> (nom), <b>{tel}</b>, <b>{email}</b>, <b>{lien}</b> (lien de son QR code : recrutement ou simulation selon le type).
+            </div>
+            <div id="pi-body"><div class="empty">Chargement...</div></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+              <button class="btn btn-secondary" onclick="puAdd()">➕ Ajouter une idée</button>
+              <button class="btn btn-primary" onclick="savePubIdeas()">Enregistrer les idées</button>
+              <button class="btn btn-secondary" onclick="resetPubIdeas()">Remettre les idées de départ</button>
+            </div>
+          </div>
+        </div>
+
         <div class="admin-panel" id="panel-menu-theme">
           <div class="section-title">🎨 Couleurs et noms des menus</div>
           <div class="card">
@@ -1297,6 +1319,7 @@
               Une ligne commençant par « - » devient une puce.
             </div>
             <div id="bn-pending" style="margin-bottom:8px;"></div>
+            <div id="bn-beta-tag" style="display:none;background:#fff7ed;border:1px solid #f97316;color:#9a3412;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700;margin-bottom:8px;"></div>
             <input type="hidden" id="bn-edit-id" value="">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <input type="text" id="bn-build" placeholder="Build (ex. 14.82)" style="width:130px;">
@@ -2176,6 +2199,7 @@ onAuthStateChanged(auth, async (user) => {
   onAgendaCategoryChange();
   loadProspects();
   bnLoadBadge();
+  betaLoadBadge();
   loadRecommendations();
   loadRenewals();
   loadInvProspects();
@@ -2403,6 +2427,8 @@ window.showAdminPanel = function (panelId, btn) {
   if (panelId === 'panel-usage-stats') loadUsageStats();
   if (panelId === 'panel-onboarding-admin') loadOnboardingAdmin();
   if (panelId === 'panel-msg-templates') loadMsgTemplates();
+  if (panelId === 'panel-beta') loadBetaAdmin();
+  if (panelId === 'panel-pub-ideas') loadPubIdeasAdmin();
   if (panelId === 'panel-menu-theme') loadMenuThemeAdmin();
   if (panelId === 'panel-build-notes') loadBuildNotes();
   if (panelId === 'panel-videos-hub') loadVideosHubAdmin();
@@ -2699,13 +2725,17 @@ const BN_PENDING = [
   { build: '16.19', title: "Rdv et événements dans ton agenda", description: "- Sur chaque rdv de tes prospects, le bouton « Agenda » te propose Google Agenda (l'événement s'ouvre déjà rempli) ou Apple / autre agenda (fichier à ouvrir sur ton GSM).\n- Page « Mes rdv » : un bouton pour exporter d'un coup tous tes rdv à venir.\n- Onglet Agenda : un bouton 📲 sur chaque date de formation ou d'événement, et un bouton pour tout exporter.\n- Correction : le titre ou le lieu d'un rdv ne casse plus l'agenda quand il contient un point-virgule." },
   { build: '16.20', title: "Niveaux en couleur et Mon objectif", description: "- Mes consultants : chaque niveau a sa couleur (N1 vert, N2 bleu, N3 violet, N4 orange, N5 rose, N6 jaune doré, N7 turquoise), sur la pastille et sur le bord de la carte. Les niveaux vont de N1 à N7.\n- Menus et favoris : les simulateurs ont leur couleur (Orange, Eneco en vert, Calculateur de commissions en gris) avec un fond pâle.\n- Nouveau bloc « Mon objectif » sur l'accueil : tu choisis un seul objectif à la fois (75 points du trimestre, voyage, position en services ou position en réseau), avec une date limite, la cadence par semaine et un message quand c'est atteint ou dépassé." },
   { build: '16.21', title: "Relances de tes prospects", description: "- Quand tu notes un contact (injoignable, répondeur, en attente, chômage ou rdv terminé), une relance est prévue automatiquement quelques jours plus tard. Tu peux choisir un autre délai ou aucune relance.\n- Un popup « À relancer » s'ouvre une fois par jour avec les relances du jour : appeler, WhatsApp, marquer comme fait avec une note, reporter ou annuler. Tu peux le rouvrir depuis l'accueil.\n- Un badge ⏰ apparaît sur les menus, sur l'accueil et sur la fiche du prospect.\n- Sur chaque fiche, le bouton « Relance » permet de choisir la date et le motif, et d'ajouter la relance à ton agenda (Google ou Apple)." },
+  { build: '17.0', title: "Nouvel espace Beta", description: "- Nouveau menu « 🧪 Beta » : tu peux demander à devenir testeur pour essayer les nouveautés avant tout le monde.\n- Une fois validé, tu vois dans la Beta les fonctions en test, avec leur description, et tu peux les ouvrir.\n- Le Chat online et « Recommander l'application » passent en test pour le moment : ils sont visibles seulement pour les testeurs." },
+  { build: '17.0', key: '17.0-pub', beta: "Publicité · ne pas publier. À publier quand la fonction devient publique (je te dis quoi écrire).", title: "Ma publicité : image et post prêts à partager", description: "- Nouveau menu « 📣 Ma publicité » : tu choisis une idée (recrutement ou simulation), tu ajustes le texte, puis tu génères une image avec ton QR code et tes coordonnées.\n- Le texte du post est prêt à copier ou à envoyer sur WhatsApp, Facebook et LinkedIn ; l'image se télécharge pour Instagram.\n- Les personnes qui scannent ton QR code arrivent directement dans ton CRM." },
 ];
 function bnNormBuild(b) { return String(b || '').replace(/^\s*build\s*/i, '').trim(); }
 // Notes du code pas encore publiées (comparaison avec les builds publiés dans Firestore), de la plus ancienne à la plus récente
 function bnPendingList() {
   const pub = new Set(bnCache.map(n => bnNormBuild(n.build)));
-  return BN_PENDING.filter(n => !pub.has(n.build));
+  return BN_PENDING.filter(n => !n.beta && !pub.has(n.build));
 }
+// Notes « Beta » : ne se publient pas tant que la fonction est en test (pas de bulle rouge)
+function bnBetaList() { return BN_PENDING.filter(n => n.beta); }
 // Bulle rouge sur le menu + puces « à publier » dans l'onglet
 function bnRefreshPending() {
   const list = bnPendingList();
@@ -2715,9 +2745,13 @@ function bnRefreshPending() {
   if (box) box.innerHTML = list.length
     ? '<div style="font-size:12px;font-weight:700;color:#dc2626;margin-bottom:6px;">À publier (' + list.length + ')</div>' + list.map(n => `<button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:12px;margin:0 6px 6px 0;" onclick="bnPick('${n.build}')">Build ${n.build} — ${escapeHtmlAdmin(n.title)}</button>`).join('')
     : '';
+  const bl = bnBetaList();
+  if (box && bl.length) box.innerHTML += '<div style="font-size:12px;font-weight:700;color:#f97316;margin:6px 0;">🧪 Beta : ne pas publier tant que la fonction est en test</div>' + bl.map(n => `<button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:12px;margin:0 6px 6px 0;border-color:#f97316;color:#9a3412;" onclick="bnPick('${n.key || n.build}')">🧪 Build ${n.build} — ${escapeHtmlAdmin(n.title)}</button>`).join('');
 }
 window.bnPick = function (build) {
-  const n = BN_PENDING.find(x => x.build === build); if (!n) return;
+  const n = BN_PENDING.find(x => (x.key || x.build) === build); if (!n) return;
+  const tg = document.getElementById('bn-beta-tag');
+  if (tg) { tg.style.display = n.beta ? 'block' : 'none'; tg.textContent = n.beta ? '🧪 Beta : ' + n.beta : ''; }
   document.getElementById('bn-edit-id').value = '';
   document.getElementById('bn-build').value = n.build;
   document.getElementById('bn-date').value = bnToday();
@@ -2776,6 +2810,7 @@ window.resetBuildNoteForm = function () {
   ['bn-edit-id', 'bn-build', 'bn-title', 'bn-desc'].forEach(i => { document.getElementById(i).value = ''; });
   document.getElementById('bn-date').value = bnToday();
   document.getElementById('bn-build').value = bnCurrentBuild();
+  const tg = document.getElementById('bn-beta-tag'); if (tg) tg.style.display = 'none';
 };
 window.saveBuildNote = async function () {
   let build = document.getElementById('bn-build').value.trim();
@@ -3205,6 +3240,189 @@ window.saveMsgTemplates = async function () {
   } catch (err) { alert('Erreur lors de l\'enregistrement: ' + err.message); }
 };
 window.loadMsgTemplates = loadMsgTemplates;
+
+// ===== Build 17.0 : Espace Beta (états des fonctions, testeurs, demandes) + idées de publicité =====
+const BETA_A_FEATS = [['pub', '📣 Ma publicité'], ['chat', '🗨️ Chat online'], ['reco', '🤝 Recommander l\'application']];
+const BETA_A_STATES = [['test', '🧪 En test (testeurs seulement)'], ['public', '✅ Publique (tous)'], ['off', '⛔ Éteinte (cachée pour tous)']];
+const BETA_DEFAULT_TESTER = 'delta835';
+let betaA = { feats: {}, testers: [], reqs: [], cons: [] };
+const betaAAttr = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+async function betaLoadBadge() {
+  try {
+    const snap = await getDocs(query(collection(db, 'betaRequests'), where('status', '==', 'pending')));
+    const c = document.getElementById('beta-count');
+    if (c) c.innerHTML = snap.size ? `<span class="count-badge">${snap.size}</span>` : '';
+  } catch (e) { /* silencieux */ }
+}
+function betaAName(id) {
+  const c = betaA.cons.find(x => x.id === id);
+  return (c && (c.fullName || c.name)) || id;
+}
+async function loadBetaAdmin() {
+  const body = document.getElementById('beta-admin-body');
+  if (!body) return;
+  body.innerHTML = '<div class="empty">Chargement...</div>';
+  try {
+    const [s, r, c] = await Promise.all([
+      getDoc(doc(db, 'settings', 'beta')),
+      getDocs(collection(db, 'betaRequests')),
+      getDocs(collection(db, 'consultants'))
+    ]);
+    const d = s.exists() ? s.data() : {};
+    betaA.feats = d.features || {};
+    betaA.testers = Array.isArray(d.testers) ? d.testers : [];
+    betaA.reqs = r.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => (b.at || 0) - (a.at || 0));
+    betaA.cons = c.docs.map(x => ({ id: x.id, ...x.data() }));
+  } catch (err) {
+    body.innerHTML = '<div class="empty">Erreur : ' + escapeHtmlAdmin(err.message) + '</div>';
+    return;
+  }
+  renderBetaAdmin();
+  betaLoadBadge();
+}
+function renderBetaAdmin() {
+  const body = document.getElementById('beta-admin-body');
+  if (!body) return;
+  const btn = 'padding:4px 10px;font-size:11px;margin-left:6px;';
+  // Fonctions
+  let h = '<div class="card"><div style="font-size:12px;font-weight:700;margin-bottom:6px;">Fonctions et leur état</div>'
+    + '<div style="font-size:11px;color:#888;margin-bottom:8px;">En test : seuls les testeurs la voient. Publique : tout le monde. Éteinte : cachée pour tous (rien ne démarre en arrière-plan). Le changement est immédiat, sans nouvelle build.</div>';
+  BETA_A_FEATS.forEach(f => {
+    const cur = ['test', 'public', 'off'].includes(betaA.feats[f[0]]) ? betaA.feats[f[0]] : 'test';
+    h += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #eee;"><span style="flex:1;min-width:160px;font-weight:600;">' + f[1] + '</span>'
+      + '<select onchange="betaASetState(\'' + f[0] + '\',this.value)" style="padding:6px;">'
+      + BETA_A_STATES.map(o => '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>';
+  });
+  h += '</div>';
+  // Demandes
+  h += '<div class="card"><div style="font-size:12px;font-weight:700;margin-bottom:6px;">Demandes de testeur</div>';
+  const reqs = betaA.reqs.filter(q => q.status === 'pending' || q.status === 'refused');
+  if (!reqs.length) h += '<div class="empty">Aucune demande.</div>';
+  reqs.forEach(q => {
+    const dt = q.at ? new Date(q.at).toLocaleDateString('fr-BE') : '';
+    h += '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #eee;">'
+      + '<span style="flex:1;min-width:140px;"><b>' + escapeHtmlAdmin(q.name || q.id) + '</b> <span style="font-size:11px;color:#888;">' + escapeHtmlAdmin(dt) + (q.status === 'refused' ? ' · refusée' : ' · en attente') + '</span></span>'
+      + '<button class="btn btn-primary" style="' + btn + '" onclick="betaAAccept(\'' + betaAAttr(q.id) + '\')">Accepter</button>'
+      + (q.status === 'pending' ? '<button class="btn btn-secondary" style="' + btn + '" onclick="betaARefuse(\'' + betaAAttr(q.id) + '\')">Refuser</button>' : '') + '</div>';
+  });
+  h += '</div>';
+  // Testeurs
+  const list = [BETA_DEFAULT_TESTER].concat(betaA.testers.filter(t => t !== BETA_DEFAULT_TESTER));
+  h += '<div class="card"><div style="font-size:12px;font-weight:700;margin-bottom:6px;">Testeurs (' + list.length + ')</div>';
+  list.forEach(id => {
+    h += '<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid #eee;"><span style="flex:1;"><b>' + escapeHtmlAdmin(betaAName(id)) + '</b> <span style="font-size:11px;color:#888;">' + escapeHtmlAdmin(id) + (id === BETA_DEFAULT_TESTER ? ' · par défaut' : '') + '</span></span>'
+      + (id === BETA_DEFAULT_TESTER ? '' : '<button class="btn btn-secondary" style="' + btn + '" onclick="betaARemove(\'' + betaAAttr(id) + '\')">Retirer</button>') + '</div>';
+  });
+  const opts = betaA.cons.filter(c => !list.includes(c.id)).sort((a, b) => betaAName(a.id).localeCompare(betaAName(b.id)))
+    .map(c => '<option value="' + betaAAttr(c.id) + '">' + escapeHtmlAdmin(betaAName(c.id)) + ' (' + escapeHtmlAdmin(c.id) + ')</option>').join('');
+  h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><select id="beta-add-sel" style="flex:1;min-width:180px;padding:6px;"><option value="">Ajouter un testeur…</option>' + opts + '</select>'
+    + '<button class="btn btn-primary" onclick="betaAAdd()">Ajouter</button></div></div>';
+  body.innerHTML = h;
+}
+async function betaASaveTesters() {
+  await setDoc(doc(db, 'settings', 'beta'), { testers: betaA.testers }, { merge: true });
+}
+window.betaASetState = async function (k, v) {
+  if (!['test', 'public', 'off'].includes(v)) return;
+  try {
+    await setDoc(doc(db, 'settings', 'beta'), { features: { [k]: v } }, { merge: true });
+    betaA.feats[k] = v;
+    showToast('✅ État enregistré.');
+  } catch (err) { alert('Erreur : ' + err.message); loadBetaAdmin(); }
+};
+window.betaAAccept = async function (id) {
+  try {
+    if (!betaA.testers.includes(id)) betaA.testers.push(id);
+    await betaASaveTesters();
+    await setDoc(doc(db, 'betaRequests', id), { status: 'accepted' }, { merge: true });
+    showToast('✅ Testeur ajouté.');
+    loadBetaAdmin();
+  } catch (err) { alert('Erreur : ' + err.message); }
+};
+window.betaARefuse = async function (id) {
+  try {
+    await setDoc(doc(db, 'betaRequests', id), { status: 'refused' }, { merge: true });
+    loadBetaAdmin();
+  } catch (err) { alert('Erreur : ' + err.message); }
+};
+window.betaARemove = async function (id) {
+  if (!confirm('Retirer ' + betaAName(id) + ' des testeurs ?')) return;
+  try {
+    betaA.testers = betaA.testers.filter(t => t !== id);
+    await betaASaveTesters();
+    if (betaA.reqs.some(q => q.id === id)) await setDoc(doc(db, 'betaRequests', id), { status: 'removed' }, { merge: true });
+    loadBetaAdmin();
+  } catch (err) { alert('Erreur : ' + err.message); }
+};
+window.betaAAdd = async function () {
+  const sel = document.getElementById('beta-add-sel');
+  const id = sel ? sel.value : '';
+  if (!id) return;
+  try {
+    if (!betaA.testers.includes(id)) betaA.testers.push(id);
+    await betaASaveTesters();
+    if (betaA.reqs.some(q => q.id === id)) await setDoc(doc(db, 'betaRequests', id), { status: 'accepted' }, { merge: true });
+    showToast('✅ Testeur ajouté.');
+    loadBetaAdmin();
+  } catch (err) { alert('Erreur : ' + err.message); }
+};
+
+// --- Idées de publicité (settings/pubIdeas) ---
+const PUB_A_DEFAULT = [
+  { id: 'rec1', type: 'recrutement', active: true, title: 'Deviens consultant Phil-Mobile',
+    text: '🚀 Envie de lancer votre activité d\'indépendant dans la télécom et l\'énergie ?\n\nJe fais partie de l\'équipe Phil-Mobile (Smart SN) : une activité flexible, un accompagnement dès le premier jour et des outils clés en main.\n\n📲 Scannez le QR code de l\'image ou écrivez-moi pour en discuter.\n\n{consultant} — {tel} — {email}\n{lien}\n\n#recrutement #indépendant #Belgique' },
+  { id: 'sim1', type: 'simulation', active: true, title: 'Simulation Orange gratuite',
+    text: '📱 Votre abonnement Orange (internet, TV, mobile) est-il encore adapté à vos besoins ?\n\nJe vous propose une simulation gratuite et sans engagement : on compare ensemble et vous décidez.\n\n📲 Scannez le QR code de l\'image ou contactez-moi.\n\n{consultant} — {tel} — {email}\n{lien}' },
+  { id: 'sim2', type: 'simulation', active: true, title: 'Simulation Eneco gratuite',
+    text: '⚡ Votre contrat d\'énergie mérite un coup d\'œil !\n\nJe vous propose une simulation Eneco gratuite et sans engagement à partir de votre facture actuelle.\n\n📲 Scannez le QR code de l\'image ou contactez-moi.\n\n{consultant} — {tel} — {email}\n{lien}' }
+];
+let pubA = [];
+async function loadPubIdeasAdmin() {
+  pubA = JSON.parse(JSON.stringify(PUB_A_DEFAULT));
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'pubIdeas'));
+    if (snap.exists() && Array.isArray(snap.data().ideas) && snap.data().ideas.length) pubA = snap.data().ideas;
+  } catch (err) { console.log('Idées de publicité : valeurs de départ affichées:', err.message); }
+  renderPubIdeas();
+}
+function renderPubIdeas() {
+  const body = document.getElementById('pi-body');
+  if (!body) return;
+  const ic = 'padding:3px 8px;font-size:11px;';
+  body.innerHTML = pubA.map((it, i) =>
+    '<div style="border:1px solid #eee;border-radius:8px;padding:8px;margin-bottom:8px;' + (it.active === false ? 'opacity:.55;' : '') + '">'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;align-items:center;">'
+    + '<select onchange="puSet(' + i + ',\'type\',this.value)" style="padding:6px;"><option value="recrutement"' + (it.type === 'recrutement' ? ' selected' : '') + '>🚀 Recrutement</option><option value="simulation"' + (it.type === 'simulation' ? ' selected' : '') + '>📱 Simulation</option></select>'
+    + '<input type="text" value="' + betaAAttr(it.title) + '" maxlength="80" placeholder="Titre (écrit sur l\'image)" oninput="puSet(' + i + ',\'title\',this.value)" style="flex:1;min-width:160px;">'
+    + '<label style="font-size:12px;"><input type="checkbox"' + (it.active !== false ? ' checked' : '') + ' onchange="puSet(' + i + ',\'active\',this.checked)"> Active</label>'
+    + '<button class="btn btn-secondary" style="' + ic + '" onclick="puMove(' + i + ',-1)">▲</button>'
+    + '<button class="btn btn-secondary" style="' + ic + '" onclick="puMove(' + i + ',1)">▼</button>'
+    + '<button class="btn btn-secondary" style="' + ic + '" onclick="puDel(' + i + ')">🗑️</button></div>'
+    + '<textarea rows="6" oninput="puSet(' + i + ',\'text\',this.value)" style="width:100%;box-sizing:border-box;font-size:12px;padding:7px;border:1px solid #ddd;border-radius:6px;font-family:Arial,sans-serif;">' + escapeHtmlAdmin(it.text || '') + '</textarea></div>'
+  ).join('') || '<div class="empty">Aucune idée.</div>';
+}
+window.puSet = function (i, f, v) { if (pubA[i]) pubA[i][f] = v; };
+window.puMove = function (i, d) { const j = i + d; if (j < 0 || j >= pubA.length) return; const t = pubA[i]; pubA[i] = pubA[j]; pubA[j] = t; renderPubIdeas(); };
+window.puDel = function (i) { if (!confirm('Supprimer cette idée ?')) return; pubA.splice(i, 1); renderPubIdeas(); };
+window.puAdd = function () { pubA.push({ id: 'i' + Date.now(), type: 'simulation', active: true, title: 'Nouvelle idée', text: 'Bonjour,\n\n{consultant} — {tel} — {email}\n{lien}' }); renderPubIdeas(); };
+window.resetPubIdeas = function () {
+  if (!confirm('Remettre les idées de départ ? (rien n\'est enregistré tant que tu ne cliques pas sur « Enregistrer »)')) return;
+  pubA = JSON.parse(JSON.stringify(PUB_A_DEFAULT)); renderPubIdeas();
+};
+window.savePubIdeas = async function () {
+  const out = pubA.map(it => ({ id: String(it.id || ('i' + Date.now())), type: it.type === 'recrutement' ? 'recrutement' : 'simulation', active: it.active !== false, title: String(it.title || '').trim(), text: String(it.text || '').trim() }))
+    .filter(it => it.title && it.text);
+  if (!out.length) { alert('Garde au moins une idée avec un titre et un texte.'); return; }
+  try {
+    await setDoc(doc(db, 'settings', 'pubIdeas'), { ideas: out });
+    pubA = out; renderPubIdeas();
+    showToast('✅ Idées enregistrées.');
+  } catch (err) { alert('Erreur lors de l\'enregistrement: ' + err.message); }
+};
+window.loadBetaAdmin = loadBetaAdmin;
+window.loadPubIdeasAdmin = loadPubIdeasAdmin;
+// ===== FIN Build 17.0 =====
 
 // --- Couleurs et noms des menus (settings/menuTheme, settings/menuLabels, settings/adminMenuLabels) — Build 14.102 ---
 const MTH_FAMILIES = [
@@ -10686,6 +10904,8 @@ const FAV_ITEMS = {
   'menu-usage-stats':          { label: '📈 Stats d\'utilisation',          panelId: 'panel-usage-stats' },
   'menu-onboarding-admin':     { label: '🚀 Démarrage des nouveaux',       panelId: 'panel-onboarding-admin' },
   'menu-msg-templates':        { label: '💬 Messages prospects',           panelId: 'panel-msg-templates' },
+  'menu-beta':                 { label: '🧪 Beta',                         panelId: 'panel-beta' },
+  'menu-pub-ideas':            { label: '📣 Idées de publicité',           panelId: 'panel-pub-ideas' },
   'menu-menu-theme':           { label: '🎨 Couleurs & noms des menus',     panelId: 'panel-menu-theme' },
   'menu-fav-defaults':         { label: '❤️ Favoris par défaut',           panelId: 'panel-fav-defaults' },
   'menu-smart-content':        { label: '👁 Contenu Smart SN',             panelId: 'panel-smart-content' },
