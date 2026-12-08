@@ -237,6 +237,10 @@ body:not(.pm-ferme) .pm-ferme-only{display:none !important;}
 /* Build 17.0 : Beta (fonctions en test / éteintes) */
 .pm-beta-hide,.pm-fav-row.pm-beta-hide{display:none !important;}
 body.pm-ferme .pm-vente.pm-beta-on{display:block !important;}
+/* Build 17.1 : demande de test de 3 jours pour les personnes sans accès */
+body.pm-test-open #lg-new-btn{display:block !important;}
+body.pm-test-open #lg-test-box{display:block !important;}
+body.pm-test-open .pm-reserve{display:none !important;}
 
 /* Build 16.11 : nouveau design du hub, mêmes couleurs que les simulateurs (surcharge visuelle uniquement).
    La couleur perso du consultant (--pm-accent) reste prioritaire pour les accents. */
@@ -263,7 +267,10 @@ body, #outils-form, #rem-lock { background:#f3f6fb !important; }
 <script>
 /* ===== INTERRUPTEUR : true = essai, achat, renouvellement et parrainage de l'app réactivés ===== */
 window.ACCES_PUBLIC_ACTIF = false;
-(function(){ var f=function(){ if(!window.ACCES_PUBLIC_ACTIF) document.body.classList.add('pm-ferme'); }; if(document.body) f(); else document.addEventListener('DOMContentLoaded',f); })();
+/* Build 17.1 : même avec l'accès public fermé : (1) un consultant dont l'accès a expiré peut commander / renouveler, (2) une personne sans accès peut seulement demander un test de 3 jours */
+window.ACCES_ACHAT_CONNECTE = true;
+window.ACCES_TEST_ACTIF = true;
+(function(){ var f=function(){ if(!window.ACCES_PUBLIC_ACTIF){ document.body.classList.add('pm-ferme'); if(window.ACCES_TEST_ACTIF) document.body.classList.add('pm-test-open'); } }; if(document.body) f(); else document.addEventListener('DOMContentLoaded',f); })();
 </script>
 </head>
 <body style="margin:0;padding:0;font-family:Arial,sans-serif;background:#f8f8f8;color:#1a1a1a;">
@@ -357,7 +364,7 @@ Outil pour les consultants Phil-Mobile
       <span style="display:block;font-size:17px;font-weight:800;">🔑 J'ai déjà un accès</span>
       <span style="display:block;font-size:12px;font-weight:600;opacity:.9;margin-top:3px;">Me connecter à l'application</span>
     </button>
-    <button class="pm-vente" onclick="lgShow('new')" style="display:block;width:100%;background:#fff;color:#f97316;border:2px solid #f97316;border-radius:14px;padding:16px 14px;cursor:pointer;font-family:Arial,sans-serif;">
+    <button class="pm-vente" id="lg-new-btn" onclick="lgShow('new')" style="display:block;width:100%;background:#fff;color:#f97316;border:2px solid #f97316;border-radius:14px;padding:16px 14px;cursor:pointer;font-family:Arial,sans-serif;">
       <span style="display:block;font-size:17px;font-weight:800;">✨ Je n'ai pas encore l'app</span>
       <span style="display:block;font-size:12px;font-weight:600;color:#9a3412;margin-top:3px;"><span class="pm-vente">Découvrir, essayer 3 jours ou commander</span><span class="pm-ferme-only">Découvrir l'application</span></span>
     </button>
@@ -471,7 +478,12 @@ Outil pour les consultants Phil-Mobile
   </div>
 
   <!-- Message : application réservée (quand l'accès public est fermé) -->
-  <div class="pm-ferme-only" style="background:#fff3e8;border:2px solid #f97316;border-radius:14px;padding:18px 16px;text-align:center;margin-bottom:18px;">
+  <div id="lg-test-box" style="display:none;background:#fff3e8;border:2px solid #f97316;border-radius:14px;padding:18px 16px;text-align:center;margin-bottom:18px;">
+    <div style="font-size:15px;font-weight:800;color:#f97316;">🧪 Essaie Phil-Mobile pendant 3 jours</div>
+    <div style="font-size:12px;color:#9a3412;margin:6px 0 12px;">Demande ton test gratuit : ta demande est validée, puis tu reçois ton accès. L'application n'est pas en vente libre.</div>
+    <button onclick="testOpenForm()" style="background:#f97316;color:#fff;border:none;border-radius:10px;padding:11px 18px;font-size:13px;font-weight:700;cursor:pointer;font-family:Arial,sans-serif;">🧪 Demander mon test de 3 jours</button>
+  </div>
+  <div class="pm-ferme-only pm-reserve" style="background:#fff3e8;border:2px solid #f97316;border-radius:14px;padding:18px 16px;text-align:center;margin-bottom:18px;">
     <div style="font-size:15px;font-weight:800;color:#f97316;">🔒 Application réservée aux consultants Phil-Mobile</div>
     <div style="font-size:12px;color:#9a3412;margin-top:6px;">Elle n'est plus proposée à la vente. Si tu as déjà un accès, utilise « J'ai déjà un accès ».</div>
   </div>
@@ -2300,9 +2312,16 @@ window.checkAndApplyExpiration = async function(consultantId) {
 function pmExpirationMsg(info) {
   const t = info.accountType || 'standard';
   if (!window.ACCES_PUBLIC_ACTIF) {
-    if (info.expired) return "🔒 Votre accès a expiré. Contactez Philippe pour la suite.";
+    const c0 = info.consultant || {};
+    if (info.expired) {
+      if (window.ACCES_ACHAT_CONNECTE) {
+        if (c0.isTest) return "⏱️ Votre période d'essai est terminée. Commandez l'application pour continuer.";
+        return c0.isPaid ? "🔒 Votre accès a expiré. Renouvelez-le ci-dessous pour retrouver l'accès à l'application." : "🔒 Votre accès a expiré. Commandez l'application ci-dessous pour le retrouver.";
+      }
+      return "🔒 Votre accès a expiré. Contactez Philippe pour la suite.";
+    }
     const j0 = info.daysLeft;
-    return `⚠️ Votre accès expire dans ${j0} jour(s)` + (info.expirationDate ? ` (le ${new Date(info.expirationDate).toLocaleDateString('fr-BE')})` : '') + '. Contactez Philippe pour la suite.';
+    return `⚠️ Votre accès expire dans ${j0} jour(s)` + (info.expirationDate ? ` (le ${new Date(info.expirationDate).toLocaleDateString('fr-BE')})` : '') + ((window.ACCES_ACHAT_CONNECTE && c0.isPaid) ? '. Renouvelez-le en quelques clics.' : '. Contactez Philippe pour la suite.');
   }
   if (info.expired) {
     if (t === 'test2j' || t === 'newbc30' || info.isTestAccount) return "⏱️ Votre période d'essai est terminée. Contactez Philippe pour la suite.";
@@ -2347,8 +2366,8 @@ function showExpirationBanner(info) {
     b.onclick = () => window.payOpenFor(kind);
     banner.appendChild(b);
   };
-  if (window.ACCES_PUBLIC_ACTIF) {
-    if (!isPaid && !(info.expired && c && c.isTest)) mkBtn('🛒 Commander (' + payMoney(PAY.purchase.tvac) + ' TVAC)', 'upgrade');
+  if (window.ACCES_PUBLIC_ACTIF || (window.ACCES_ACHAT_CONNECTE && (isPaid || info.expired))) {
+    if (!isPaid) mkBtn('🛒 Commander (' + payMoney(PAY.purchase.tvac) + ' TVAC)', 'upgrade');
     else mkBtn('🔄 Renouveler (' + payMoney(PAY.renewal.tvac) + ' TVAC)', 'renewal');
   }
 
@@ -8752,7 +8771,7 @@ function copyText(id, btn) {
 
 // Écran de connexion : 'choice' (2 grands choix), 'have' (connexion), 'new' (pas encore l'app)
 window.lgShow = function(which){
-  if (!window.ACCES_PUBLIC_ACTIF) which = 'have'; // Build 14.128 : seul l'écran de connexion existe
+  if (!window.ACCES_PUBLIC_ACTIF && !window.ACCES_TEST_ACTIF) which = 'have'; // Build 14.128 : seul l'écran de connexion existe (17.1 : sauf la demande de test)
   var ids = { choice: 'lg-choice', have: 'lg-have', 'new': 'lg-new' };
   Object.keys(ids).forEach(function(k){
     var e = document.getElementById(ids[k]);
@@ -8782,7 +8801,7 @@ window.lgShow = function(which){
 };
 
 window.submitAccessRequest = async function(){
-  if (!window.ACCES_PUBLIC_ACTIF) return;
+  if (!window.ACCES_PUBLIC_ACTIF && !window.ACCES_TEST_ACTIF) return;
 
   // Validation des champs obligatoires
   const requiredFields = [
@@ -8833,7 +8852,8 @@ window.submitAccessRequest = async function(){
   }
 
   // Type d'accès demandé
-  const accessType = document.querySelector('input[name="req-access-type"]:checked')?.value || 'none';
+  // Build 17.1 : accès public fermé = uniquement la démo de 3 jours (pas d'achat ni d'accès standard)
+  const accessType = window.ACCES_PUBLIC_ACTIF ? (document.querySelector('input[name="req-access-type"]:checked')?.value || 'none') : 'demo';
 
   // Commande de l'application : adresse obligatoire + communication structurée pour le virement
   const isPurchase = accessType === 'achat';
@@ -9561,7 +9581,7 @@ function payShowQr(o) {
 // ----- Formulaire de prolongation / achat (consultant existant) -----
 // opts : { kind: 'renewal' | 'upgrade', prefill: { smartId, fullName, email } }
 window.renewOpen = function (opts) {
-  if (!window.ACCES_PUBLIC_ACTIF) return;
+  if (!window.ACCES_PUBLIC_ACTIF && !window.ACCES_ACHAT_CONNECTE) return;
   opts = opts || {};
   var kind = opts.kind === 'upgrade' ? 'upgrade' : 'renewal';
   var p = Object.assign({}, opts.prefill || {});
@@ -9626,7 +9646,7 @@ window.renewSubmit = async function (kind) {
 // ----- Choix achat / renouvellement selon le compte -----
 // Compte d'essai : achat seulement. Compte déjà payé : renouvellement seulement. Sinon : les deux.
 function payPrefillFrom(c) { return c ? { smartId: c.id || '', fullName: c.fullName || c.name || '', email: c.email || '' } : {}; }
-window.payOpenFor = function (kind) { if (!window.ACCES_PUBLIC_ACTIF) return; renewOpen({ kind: kind, prefill: payPrefillFrom(window._payConsultant) }); };
+window.payOpenFor = function (kind) { if (!window.ACCES_PUBLIC_ACTIF && !window.ACCES_ACHAT_CONNECTE) return; renewOpen({ kind: kind, prefill: payPrefillFrom(window._payConsultant) }); };
 
 // Mur de renouvellement : affiché sur l'écran de connexion quand l'accès est expiré (la session est fermée)
 window.pmShowRenewalWall = function (info) {
@@ -9639,9 +9659,8 @@ window.pmShowRenewalWall = function (info) {
   var isPaid = !!(c && c.isPaid);
   var b = 'display:block;width:100%;max-width:260px;margin:6px auto;border:none;border-radius:10px;padding:11px;font-size:13px;font-weight:700;cursor:pointer;';
   var html = '';
-  if (!window.ACCES_PUBLIC_ACTIF) { box.innerHTML = ''; return; }
-  if (!isPaid && (info && info.expired && c && c.isTest)) html += '';
-  else if (!isPaid) html += '<button style="' + b + 'background:#f97316;color:#fff;" onclick="payOpenFor(\'upgrade\')">🛒 Commander l\'application — ' + payMoney(PAY.purchase.tvac) + ' TVAC</button>';
+  if (!window.ACCES_PUBLIC_ACTIF && !window.ACCES_ACHAT_CONNECTE) { box.innerHTML = ''; return; }
+  if (!isPaid) html += '<button style="' + b + 'background:#f97316;color:#fff;" onclick="payOpenFor(\'upgrade\')">🛒 Commander l\'application — ' + payMoney(PAY.purchase.tvac) + ' TVAC</button>';
   else html += '<button style="' + b + 'background:#f97316;color:#fff;" onclick="payOpenFor(\'renewal\')">🔄 Renouveler mon app — ' + payMoney(PAY.renewal.tvac) + ' TVAC / an</button>';
   box.innerHTML = html;
 };
@@ -9662,6 +9681,14 @@ window.pmStoreRenewalWall = function (info) { try { sessionStorage.setItem('pm_w
 })();
 
 // ----- Formulaire d'accès public : option "Commander l'application" -----
+window.testOpenForm = function () {
+  var f = document.getElementById('accessForm'); if (!f) return;
+  f.style.setProperty('display', 'block', 'important');
+  ['req-access-none', 'req-access-achat'].forEach(function (id) { var r = document.getElementById(id); var l = r && r.closest ? r.closest('label') : null; if (l) l.style.display = 'none'; });
+  var d = document.getElementById('req-access-demo'); if (d) { d.checked = true; d.dispatchEvent(new Event('change')); }
+  var h = f.querySelector('h3'); if (h) h.textContent = '🧪 Demande de test de 3 jours';
+  setTimeout(function () { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
+};
 window.accessTypeChanged = function () {
   var t = (document.querySelector('input[name="req-access-type"]:checked') || {}).value || 'none';
   var blk = document.getElementById('req-address-block');
@@ -14269,7 +14296,7 @@ window.relCal = function (kind, docId) {
 // Les états (En test / Publique / Éteinte) sont réglés dans l'admin : settings/beta { features:{pub,chat,reco}, testers:[ids] }.
 // Demandes de testeur : collection betaRequests/{id consultant}. Par défaut chaque fonction est « En test » et Philippe (delta835) est testeur.
 var BETA_FEATS = [
-  { key: 'pub', label: '📣 Ma publicité', btn: 'btn-ma-pub', since: '17.0',
+  { key: 'pub', label: '📣 Ma publicité', btn: 'btn-ma-pub', since: '17.1',
     desc: 'Crée une image avec ton QR code et tes coordonnées, plus un texte de post prêt à partager, pour recruter ou proposer une simulation.',
     open: function () { window.showCrmPanel('panel-ma-pub'); } },
   { key: 'chat', label: '🗨️ Chat online', btn: 'menu-chatonline', since: '17.0',
@@ -14399,11 +14426,11 @@ window.betaRequest = async function () {
 
 // ----- Ma publicité : image 512×512 + texte de post -----
 var PUB_DEFAULT = [
-  { id: 'rec1', type: 'recrutement', active: true, title: 'Deviens consultant Phil-Mobile',
+  { id: 'rec1', type: 'recrutement', active: true, icon: 'rocket', title: 'Deviens consultant Phil-Mobile',
     text: '🚀 Envie de lancer votre activité d\'indépendant dans la télécom et l\'énergie ?\n\nJe fais partie de l\'équipe Phil-Mobile (Smart SN) : une activité flexible, un accompagnement dès le premier jour et des outils clés en main.\n\n📲 Scannez le QR code de l\'image ou écrivez-moi pour en discuter.\n\n{consultant} — {tel} — {email}\n{lien}\n\n#recrutement #indépendant #Belgique' },
-  { id: 'sim1', type: 'simulation', active: true, title: 'Simulation Orange gratuite',
+  { id: 'sim1', type: 'simulation', active: true, icon: 'phone', title: 'Simulation Orange gratuite',
     text: '📱 Votre abonnement Orange (internet, TV, mobile) est-il encore adapté à vos besoins ?\n\nJe vous propose une simulation gratuite et sans engagement : on compare ensemble et vous décidez.\n\n📲 Scannez le QR code de l\'image ou contactez-moi.\n\n{consultant} — {tel} — {email}\n{lien}' },
-  { id: 'sim2', type: 'simulation', active: true, title: 'Simulation Eneco gratuite',
+  { id: 'sim2', type: 'simulation', active: true, icon: 'bolt', title: 'Simulation Eneco gratuite',
     text: '⚡ Votre contrat d\'énergie mérite un coup d\'œil !\n\nJe vous propose une simulation Eneco gratuite et sans engagement à partir de votre facture actuelle.\n\n📲 Scannez le QR code de l\'image ou contactez-moi.\n\n{consultant} — {tel} — {email}\n{lien}' }
 ];
 var _pub = { ideas: [], type: 'recrutement', sel: null, text: '', dataUrl: null };
@@ -14476,6 +14503,40 @@ function pubWrap(ctx, text, maxW) {
 function pubRR(x, a, b, w, h, r) {
   x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath();
 }
+// Pictos dessinés (repère 100x100, centre 0,0) ; fond orange rond + picto blanc
+function pubIcon(x, key, cx, cy) {
+  var k = 1.5, N = '#0b2a5b';
+  x.save(); x.translate(cx, cy); x.scale(k, k);
+  x.beginPath(); x.arc(0, 0, 50, 0, Math.PI * 2); x.fillStyle = '#FF681D'; x.fill();
+  x.lineWidth = 2.5; x.strokeStyle = '#fff'; x.stroke();
+  x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineCap = 'round'; x.lineJoin = 'round';
+  var rr = function (a, b, w, h, r) { pubRR(x, a, b, w, h, r); };
+  if (key === 'phone') { rr(-16, -30, 32, 60, 6); x.fill(); x.fillStyle = N; x.fillRect(-12, -22, 24, 40); x.beginPath(); x.arc(0, 24, 2.6, 0, 7); x.fill(); }
+  else if (key === 'tv') { rr(-30, -24, 60, 38, 4); x.fill(); x.fillStyle = N; x.fillRect(-26, -20, 52, 30); x.fillStyle = '#fff'; x.fillRect(-14, 18, 28, 5); }
+  else if (key === 'wifi') { x.lineWidth = 6; [12, 22, 32].forEach(function (r) { x.beginPath(); x.arc(0, 18, r, -Math.PI * 0.8, -Math.PI * 0.2); x.stroke(); }); x.beginPath(); x.arc(0, 18, 4, 0, 7); x.fill(); }
+  else if (key === 'bolt') { x.beginPath(); x.moveTo(6, -32); x.lineTo(-18, 6); x.lineTo(-2, 6); x.lineTo(-8, 32); x.lineTo(18, -8); x.lineTo(2, -8); x.closePath(); x.fill(); }
+  else if (key === 'house') { x.beginPath(); x.moveTo(-32, -2); x.lineTo(0, -30); x.lineTo(32, -2); x.closePath(); x.fill(); x.fillRect(-22, -2, 44, 30); x.fillStyle = N; x.fillRect(-6, 10, 12, 18); }
+  else if (key === 'rocket') { x.beginPath(); x.moveTo(0, -32); x.quadraticCurveTo(16, -14, 12, 14); x.lineTo(-12, 14); x.quadraticCurveTo(-16, -14, 0, -32); x.fill();
+    x.beginPath(); x.moveTo(-12, 4); x.lineTo(-24, 22); x.lineTo(-12, 18); x.closePath(); x.fill();
+    x.beginPath(); x.moveTo(12, 4); x.lineTo(24, 22); x.lineTo(12, 18); x.closePath(); x.fill();
+    x.fillStyle = N; x.beginPath(); x.arc(0, -8, 5, 0, 7); x.fill();
+    x.fillStyle = '#FFD166'; x.beginPath(); x.moveTo(-6, 16); x.lineTo(6, 16); x.lineTo(0, 32); x.closePath(); x.fill(); }
+  else if (key === 'team') { x.lineWidth = 2; x.strokeStyle = '#FF681D';
+    [[-24, -6], [24, -6]].forEach(function (p) { x.beginPath(); x.arc(p[0], p[1], 7, 0, 7); x.fill(); x.beginPath(); x.arc(p[0], 24, 12, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); });
+    x.beginPath(); x.arc(0, -14, 9, 0, 7); x.fill(); x.beginPath(); x.arc(0, 24, 17, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); }
+  else if (key === 'bulb') { x.beginPath(); x.arc(0, -8, 17, 0, 7); x.fill(); x.fillRect(-9, 6, 18, 10); x.fillRect(-7, 18, 14, 6); x.fillRect(-4, 26, 8, 4); }
+  else if (key === 'coin') { x.beginPath(); x.arc(0, 0, 29, 0, 7); x.fill(); x.fillStyle = N; x.font = 'bold 38px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('€', 0, 2); }
+  else if (key === 'chat') { rr(-30, -24, 60, 38, 10); x.fill(); x.beginPath(); x.moveTo(-14, 12); x.lineTo(-4, 12); x.lineTo(-18, 28); x.closePath(); x.fill(); x.fillStyle = N; [-14, 0, 14].forEach(function (a) { x.beginPath(); x.arc(a, -5, 3.6, 0, 7); x.fill(); }); }
+  x.restore();
+}
+// Image personnelle de l'idée (data URL) : chargée avant de dessiner
+function pubArt(idea, cb) {
+  if (!idea || !idea.img) { cb(null); return; }
+  var im = new Image();
+  im.onload = function () { cb(im); };
+  im.onerror = function () { cb(null); };
+  im.src = idea.img;
+}
 function pubAvatar(cb) {
   var img = new Image(); img.crossOrigin = 'anonymous';
   img.onload = function () { cb(img); };
@@ -14497,6 +14558,7 @@ window.pubGenerate = function () {
       qc = tmp.querySelector('canvas');
     } catch (e) {}
     pubAvatar(function (av) {
+     pubArt(idea, function (art) {
       try {
         if (!qc) throw new Error('QR indisponible');
         var c = document.createElement('canvas'); c.width = 512; c.height = 512;
@@ -14523,8 +14585,16 @@ window.pubGenerate = function () {
         x.font = '15px Arial'; x.fillStyle = '#ffb98a';
         x.fillText(idea.type === 'recrutement' ? 'Scannez pour rejoindre l\'équipe' : 'Scannez pour votre simulation gratuite', 256, 236);
         // QR
-        x.fillStyle = '#fff'; pubRR(x, 162, 248, 188, 188, 14); x.fill();
-        x.drawImage(qc, 174, 260, 164, 164);
+        var hasArt = !!(art || idea.icon), qx = hasArt ? 284 : 162;
+        x.fillStyle = '#fff'; pubRR(x, qx, 248, 188, 188, 14); x.fill();
+        x.drawImage(qc, qx + 12, 260, 164, 164);
+        if (art) {
+          x.save(); pubRR(x, 54, 264, 160, 160, 16); x.clip();
+          var sc = Math.max(160 / art.width, 160 / art.height), aw = art.width * sc, ah = art.height * sc;
+          x.drawImage(art, 134 - aw / 2, 344 - ah / 2, aw, ah); x.restore();
+          x.lineWidth = 3; x.strokeStyle = '#fff'; pubRR(x, 54, 264, 160, 160, 16); x.stroke();
+        } else if (idea.icon) pubIcon(x, idea.icon, 134, 344);
+        x.textAlign = 'center'; x.textBaseline = 'alphabetic';
         // Coordonnées
         x.fillStyle = '#fff'; x.font = 'bold 16px Arial';
         x.fillText(info.tel || ' ', 256, 466);
@@ -14533,6 +14603,7 @@ window.pubGenerate = function () {
         pubShowOut();
       } catch (e) { pcToast('Génération impossible : ' + e.message); }
       if (tmp.parentNode) tmp.parentNode.removeChild(tmp);
+     });
     });
   });
 };

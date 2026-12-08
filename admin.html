@@ -286,7 +286,7 @@
   <div class="header">
     <div>
       <h1>🧰 Admin Phil-Mobile</h1>
-      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 17.0 - Beta et Publicité</div>
+      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 17.1 - Démos, achat et illustrations pub</div>
     </div>
     <button onclick="adminLogout()">🚪 Déconnexion</button>
   </div>
@@ -2727,6 +2727,8 @@ const BN_PENDING = [
   { build: '16.21', title: "Relances de tes prospects", description: "- Quand tu notes un contact (injoignable, répondeur, en attente, chômage ou rdv terminé), une relance est prévue automatiquement quelques jours plus tard. Tu peux choisir un autre délai ou aucune relance.\n- Un popup « À relancer » s'ouvre une fois par jour avec les relances du jour : appeler, WhatsApp, marquer comme fait avec une note, reporter ou annuler. Tu peux le rouvrir depuis l'accueil.\n- Un badge ⏰ apparaît sur les menus, sur l'accueil et sur la fiche du prospect.\n- Sur chaque fiche, le bouton « Relance » permet de choisir la date et le motif, et d'ajouter la relance à ton agenda (Google ou Apple)." },
   { build: '17.0', title: "Nouvel espace Beta", description: "- Nouveau menu « 🧪 Beta » : tu peux demander à devenir testeur pour essayer les nouveautés avant tout le monde.\n- Une fois validé, tu vois dans la Beta les fonctions en test, avec leur description, et tu peux les ouvrir.\n- Le Chat online et « Recommander l'application » passent en test pour le moment : ils sont visibles seulement pour les testeurs." },
   { build: '17.0', key: '17.0-pub', beta: "Publicité · ne pas publier. À publier quand la fonction devient publique (je te dis quoi écrire).", title: "Ma publicité : image et post prêts à partager", description: "- Nouveau menu « 📣 Ma publicité » : tu choisis une idée (recrutement ou simulation), tu ajustes le texte, puis tu génères une image avec ton QR code et tes coordonnées.\n- Le texte du post est prêt à copier ou à envoyer sur WhatsApp, Facebook et LinkedIn ; l'image se télécharge pour Instagram.\n- Les personnes qui scannent ton QR code arrivent directement dans ton CRM." },
+  { build: '17.1', title: "Démos : achat à l'expiration et test de 3 jours", description: "- Quand ton essai de 3 jours est terminé, tu peux commander l'application directement depuis l'écran de connexion (bouton « Commander »).\n- Après un an, le renouvellement est proposé à l'approche de la fin et à l'expiration.\n- Une personne sans accès ne peut pas acheter : elle peut seulement demander un test de 3 jours, que Philippe valide." },
+  { build: '17.1', key: '17.1-pub', beta: "Publicité · ne pas publier. À publier quand la fonction devient publique (je te dis quoi écrire).", title: "Ma publicité : illustrations", description: "- Chaque idée de publicité peut avoir une illustration (téléphone, énergie, fusée, équipe…) ou une image choisie par l'admin, affichée à côté du QR code dans l'image générée." },
 ];
 function bnNormBuild(b) { return String(b || '').replace(/^\s*build\s*/i, '').trim(); }
 // Notes du code pas encore publiées (comparaison avec les builds publiés dans Firestore), de la plus ancienne à la plus récente
@@ -3369,12 +3371,13 @@ window.betaAAdd = async function () {
 };
 
 // --- Idées de publicité (settings/pubIdeas) ---
+const PUB_A_ICONS = [['', 'Aucune'], ['phone', '📱 Téléphone'], ['tv', '📺 TV'], ['wifi', '📶 Internet'], ['bolt', '⚡ Énergie'], ['house', '🏠 Maison'], ['rocket', '🚀 Fusée'], ['team', '👥 Équipe'], ['bulb', '💡 Idée'], ['coin', '💶 Euro'], ['chat', '💬 Message']];
 const PUB_A_DEFAULT = [
-  { id: 'rec1', type: 'recrutement', active: true, title: 'Deviens consultant Phil-Mobile',
+  { id: 'rec1', type: 'recrutement', active: true, icon: 'rocket', title: 'Deviens consultant Phil-Mobile',
     text: '🚀 Envie de lancer votre activité d\'indépendant dans la télécom et l\'énergie ?\n\nJe fais partie de l\'équipe Phil-Mobile (Smart SN) : une activité flexible, un accompagnement dès le premier jour et des outils clés en main.\n\n📲 Scannez le QR code de l\'image ou écrivez-moi pour en discuter.\n\n{consultant} — {tel} — {email}\n{lien}\n\n#recrutement #indépendant #Belgique' },
-  { id: 'sim1', type: 'simulation', active: true, title: 'Simulation Orange gratuite',
+  { id: 'sim1', type: 'simulation', active: true, icon: 'phone', title: 'Simulation Orange gratuite',
     text: '📱 Votre abonnement Orange (internet, TV, mobile) est-il encore adapté à vos besoins ?\n\nJe vous propose une simulation gratuite et sans engagement : on compare ensemble et vous décidez.\n\n📲 Scannez le QR code de l\'image ou contactez-moi.\n\n{consultant} — {tel} — {email}\n{lien}' },
-  { id: 'sim2', type: 'simulation', active: true, title: 'Simulation Eneco gratuite',
+  { id: 'sim2', type: 'simulation', active: true, icon: 'bolt', title: 'Simulation Eneco gratuite',
     text: '⚡ Votre contrat d\'énergie mérite un coup d\'œil !\n\nJe vous propose une simulation Eneco gratuite et sans engagement à partir de votre facture actuelle.\n\n📲 Scannez le QR code de l\'image ou contactez-moi.\n\n{consultant} — {tel} — {email}\n{lien}' }
 ];
 let pubA = [];
@@ -3399,9 +3402,32 @@ function renderPubIdeas() {
     + '<button class="btn btn-secondary" style="' + ic + '" onclick="puMove(' + i + ',-1)">▲</button>'
     + '<button class="btn btn-secondary" style="' + ic + '" onclick="puMove(' + i + ',1)">▼</button>'
     + '<button class="btn btn-secondary" style="' + ic + '" onclick="puDel(' + i + ')">🗑️</button></div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px;font-size:12px;">Illustration : '
+    + '<select onchange="puSet(' + i + ',\'icon\',this.value)" style="padding:6px;">' + PUB_A_ICONS.map(o => '<option value="' + o[0] + '"' + ((it.icon || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>'
+    + ' ou <label class="btn btn-secondary" style="padding:4px 10px;font-size:11px;cursor:pointer;">🖼️ Mon image<input type="file" accept="image/*" style="display:none;" onchange="puImg(' + i + ',this)"></label>'
+    + (it.img ? '<img src="' + betaAAttr(it.img) + '" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid #ddd;"><button class="btn btn-secondary" style="padding:3px 8px;font-size:11px;" onclick="puImgDel(' + i + ')">Retirer l\'image</button>' : '') + '</div>'
     + '<textarea rows="6" oninput="puSet(' + i + ',\'text\',this.value)" style="width:100%;box-sizing:border-box;font-size:12px;padding:7px;border:1px solid #ddd;border-radius:6px;font-family:Arial,sans-serif;">' + escapeHtmlAdmin(it.text || '') + '</textarea></div>'
   ).join('') || '<div class="empty">Aucune idée.</div>';
 }
+window.puImg = function (i, input) {
+  const f = input.files && input.files[0]; if (!f || !pubA[i]) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 360;
+      const x = c.getContext('2d'), sc = Math.max(360 / im.width, 360 / im.height), w = im.width * sc, h = im.height * sc;
+      x.fillStyle = '#fff'; x.fillRect(0, 0, 360, 360);
+      x.drawImage(im, (360 - w) / 2, (360 - h) / 2, w, h);
+      pubA[i].img = c.toDataURL('image/jpeg', 0.8);
+      renderPubIdeas();
+    };
+    im.onerror = () => alert('Image illisible.');
+    im.src = fr.result;
+  };
+  fr.readAsDataURL(f);
+};
+window.puImgDel = function (i) { if (pubA[i]) { delete pubA[i].img; renderPubIdeas(); } };
 window.puSet = function (i, f, v) { if (pubA[i]) pubA[i][f] = v; };
 window.puMove = function (i, d) { const j = i + d; if (j < 0 || j >= pubA.length) return; const t = pubA[i]; pubA[i] = pubA[j]; pubA[j] = t; renderPubIdeas(); };
 window.puDel = function (i) { if (!confirm('Supprimer cette idée ?')) return; pubA.splice(i, 1); renderPubIdeas(); };
@@ -3411,8 +3437,9 @@ window.resetPubIdeas = function () {
   pubA = JSON.parse(JSON.stringify(PUB_A_DEFAULT)); renderPubIdeas();
 };
 window.savePubIdeas = async function () {
-  const out = pubA.map(it => ({ id: String(it.id || ('i' + Date.now())), type: it.type === 'recrutement' ? 'recrutement' : 'simulation', active: it.active !== false, title: String(it.title || '').trim(), text: String(it.text || '').trim() }))
+  const out = pubA.map(it => ({ id: String(it.id || ('i' + Date.now())), type: it.type === 'recrutement' ? 'recrutement' : 'simulation', active: it.active !== false, icon: it.icon || '', img: it.img || '', title: String(it.title || '').trim(), text: String(it.text || '').trim() }))
     .filter(it => it.title && it.text);
+  if (JSON.stringify(out).length > 900000) { alert('Trop d\'images : retire-en quelques-unes (limite atteinte).'); return; }
   if (!out.length) { alert('Garde au moins une idée avec un titre et un texte.'); return; }
   try {
     await setDoc(doc(db, 'settings', 'pubIdeas'), { ideas: out });
@@ -7204,6 +7231,7 @@ async function loadConsultants() {
           ${renderExpirationBadge(c)}
         </div>
         <div class="card-actions">
+          ${acctTypeOf(c) === 'test2j' ? `<button class="btn btn-secondary" onclick="extendDemo('${c.docId}', 3)" title="Prolonger la démo de 3 jours">⏱ +3 jours</button><button class="btn btn-secondary" onclick="extendDemo('${c.docId}', 7)" title="Prolonger la démo de 7 jours">⏱ +7 jours</button>` : ''}
           <button class="btn btn-secondary" onclick="resetFavorites('${c.docId}')" title="Remettre les favoris par défaut">❤️ Reset favoris</button>
           <button class="btn btn-secondary" onclick="openEditModal('${c.docId}')">✏️ Modifier</button>
           <button class="btn ${c.active ? 'btn-danger' : 'btn-primary'}" onclick="toggleActive('${c.docId}', ${!c.active})">
@@ -7219,6 +7247,21 @@ async function loadConsultants() {
 
 // Remet les favoris du consultant à zéro : à sa prochaine connexion, il reçoit les favoris par défaut
 // (et suit de nouveau les changements de l'admin tant qu'il ne les modifie pas).
+// Build 17.1 : prolonger une démo de 3 ou 7 jours (à partir d'aujourd'hui, ou de la fin en cours si elle n'est pas passée) et réactiver le compte
+window.extendDemo = async function (docId, days) {
+  const c = (window._consultantsCache || []).find(x => x.docId === docId);
+  const nom = c ? (c.fullName || c.name || docId) : docId;
+  const cur = c && c.expirationDate ? Date.parse(c.expirationDate) : NaN;
+  const base = Math.max(Date.now(), isNaN(cur) ? 0 : cur);
+  const newExp = new Date(base + days * 86400000);
+  if (!confirm('Prolonger la démo de ' + nom + ' de ' + days + ' jours ?\nNouvelle fin : ' + newExp.toLocaleDateString('fr-BE') + '. Le compte sera réactivé.')) return;
+  try {
+    await updateDoc(doc(db, 'consultants', docId), { expirationDate: newExp.toISOString(), active: true });
+    showToast('⏱ Démo de ' + nom + ' prolongée jusqu\'au ' + newExp.toLocaleDateString('fr-BE') + '.');
+  } catch (err) {
+    alert('Erreur lors de la prolongation: ' + err.message);
+  }
+};
 window.resetFavorites = async function (docId) {
   const c = (window._consultantsCache || []).find(x => x.docId === docId);
   const nom = c ? (c.fullName || c.name || docId) : docId;
