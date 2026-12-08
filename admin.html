@@ -286,7 +286,7 @@
   <div class="header">
     <div>
       <h1>🧰 Admin Phil-Mobile</h1>
-      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 17.1 - Démos, achat et illustrations pub</div>
+      <div style="font-size:10px;color:#999;font-weight:600;margin-top:2px;">Admin Build 17.1.1 - Correctif prolongation démo</div>
     </div>
     <button onclick="adminLogout()">🚪 Déconnexion</button>
   </div>
@@ -7247,17 +7247,18 @@ async function loadConsultants() {
 
 // Remet les favoris du consultant à zéro : à sa prochaine connexion, il reçoit les favoris par défaut
 // (et suit de nouveau les changements de l'admin tant qu'il ne les modifie pas).
-// Build 17.1 : prolonger une démo de 3 ou 7 jours (à partir d'aujourd'hui, ou de la fin en cours si elle n'est pas passée) et réactiver le compte
+// Build 17.1 : prolonger une démo de 3 ou 7 jours (à partir d'aujourd'hui, non cumulable) et réactiver le compte
 window.extendDemo = async function (docId, days) {
   const c = (window._consultantsCache || []).find(x => x.docId === docId);
   const nom = c ? (c.fullName || c.name || docId) : docId;
-  const cur = c && c.expirationDate ? Date.parse(c.expirationDate) : NaN;
-  const base = Math.max(Date.now(), isNaN(cur) ? 0 : cur);
-  const newExp = new Date(base + days * 86400000);
+  // Pas cumulable : toujours calculé à partir d'aujourd'hui (cliquer deux fois sur « +7 jours » donne la même date)
+  const newExp = new Date(Date.now() + days * 86400000);
   if (!confirm('Prolonger la démo de ' + nom + ' de ' + days + ' jours ?\nNouvelle fin : ' + newExp.toLocaleDateString('fr-BE') + '. Le compte sera réactivé.')) return;
   try {
     await updateDoc(doc(db, 'consultants', docId), { expirationDate: newExp.toISOString(), active: true });
+    try { await syncProfilPublicFromDoc(docId); } catch (e) { /* profil public resynchronisé plus tard */ }
     showToast('⏱ Démo de ' + nom + ' prolongée jusqu\'au ' + newExp.toLocaleDateString('fr-BE') + '.');
+    loadConsultants();
   } catch (err) {
     alert('Erreur lors de la prolongation: ' + err.message);
   }

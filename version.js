@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "17.1 - Démos et illustrations pub";
+  scope.APP_VERSION = "17.1.1 - Correctif prolongation démo";
 })();
