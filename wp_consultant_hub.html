@@ -2063,6 +2063,7 @@ STATUT: independant
               <div id="pm-dashboard-info"></div>
             </div>
             <!-- Raccourcis (Build 14.160) : remplie par ptsRenderNav -->
+            <div id="pm-rel-home" style="display:none;"></div>
             <div id="pm-nav-pts" style="display:none;gap:6px;overflow-x:auto;padding:2px 0 8px;margin-bottom:2px;-webkit-overflow-scrolling:touch;"></div>
             <!-- Blocs points / évolution / équipe (Build 14.160) : un encadré par thème, repliable -->
             <div id="pm-points-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
@@ -6606,7 +6607,7 @@ function doUnlock(user) {
   subscribeChatOnlineBadge();
   // QR Code prospects : bouton visible selon le mode (Pilote / Tous) défini dans l'admin
   initMonQr(user);
-  crmReady(function () { try { startRapBadges(user); } catch (e) {} });
+  crmReady(function () { try { startRapBadges(user); } catch (e) {} try { startRelances(user); } catch (e) {} });
   // Bandeau + calendrier : rdv prospects du jour
   initRdvBanner(user);
   majListen();   // ligne « Dernière build » dès la connexion
@@ -13450,8 +13451,8 @@ window.pcRdvWait = async function (kind, docId) {
   var p = pcFind(kind, docId);
   if (!p) return;
   try {
-    await window.updateDoc(pcRef(kind, docId), Object.assign(pcStatusPatch('En attente'), pcRdvHistoryPatch(p, 'En attente'), pcRdNotePatch('attente'), { rdv: null }));
-    pcToast('⏳ Fiche passée en attente.');
+    await window.updateDoc(pcRef(kind, docId), Object.assign(pcStatusPatch('En attente'), pcRdvHistoryPatch(p, 'En attente'), pcRdNotePatch('attente'), { rdv: null, relance: { date: relDateISO(REL_DEFAULT.rdvfin), motif: 'Rdv terminé, en attente' + (pcRdNoteText() ? ' — ' + pcRdNoteText() : '') } }));
+    pcToast('⏳ Fiche passée en attente · 🔔 relance le ' + pcFmtDate(relDateISO(REL_DEFAULT.rdvfin)));
     pcModalClose(kind);
   } catch (err) { alert('Erreur: ' + err.message); }
 };
@@ -13460,7 +13461,7 @@ window.pcRdvLost = async function (kind, docId) {
   if (!p) return;
   if (!confirm('Passer « ' + (p.nom || '') + ' » en Perdu ? La fiche sera archivée (réversible).')) return;
   try {
-    await window.updateDoc(pcRef(kind, docId), Object.assign(pcStatusPatch('Perdu'), pcRdvHistoryPatch(p, 'Perdu'), pcRdNotePatch('perdu'), { rdv: null }));
+    await window.updateDoc(pcRef(kind, docId), Object.assign(pcStatusPatch('Perdu'), pcRdvHistoryPatch(p, 'Perdu'), pcRdNotePatch('perdu'), { rdv: null, relance: null }));
     pcToast('❌ Fiche passée en Perdu et archivée.');
     pcModalClose(kind);
   } catch (err) { alert('Erreur: ' + err.message); }
@@ -13985,7 +13986,8 @@ var PC_RES = {
   chomage:     { ico: '🏛️', label: 'En attente du chômage', statut: 'En attente' },
   rdvfin:      { ico: '✅', label: 'Rdv terminé', statut: '' },
   perdu:       { ico: '❌', label: 'Pas intéressé', statut: 'Perdu' },
-  note:        { ico: '📝', label: 'Note', statut: '' }
+  note:        { ico: '📝', label: 'Note', statut: '' },
+  relance:     { ico: '🔔', label: 'Relance faite', statut: '' }
 };
 function pcFmtDateTime(v) {
   var d = new Date(v);
@@ -14010,6 +14012,7 @@ window.pcResultOpen = function (kind, docId) {
     '<h3 style="color:#f97316;margin:0 0 4px;font-size:15px;">📝 Résultat du contact</h3>'
     + '<div style="font-size:12px;color:#666;margin-bottom:8px;">' + pcEsc(p.nom || '') + ' · statut actuel : <b>' + pcEsc(p.statut || 'Nouveau') + '</b></div>'
     + '<textarea id="pc-res-note" rows="2" placeholder="Note (facultative, obligatoire pour « En attente »)" style="' + PC_INP + 'resize:vertical;"></textarea>'
+    + '<div style="display:flex;gap:6px;align-items:center;margin:4px 0 2px;font-size:12px;color:#374151;">🔔 Relancer <select id="pc-res-rel" style="padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:12px;"><option value="auto">Auto (selon le résultat)</option><option value="1">Demain</option><option value="2">Dans 2 jours</option><option value="3">Dans 3 jours</option><option value="7">Dans 1 semaine</option><option value="14">Dans 2 semaines</option><option value="0">Pas de relance</option></select></div>'
     + '<button style="' + big + 'background:#cffafe;color:#0e7490;" onclick="pcResultSave(' + k + ',\'injoignable\')">🚫 Injoignable <span style="font-weight:400;font-size:11px;">→ À rappeler</span></button>'
     + '<button style="' + big + 'background:#cffafe;color:#0e7490;" onclick="pcResultSave(' + k + ',\'repondeur\')">📼 Répondeur <span style="font-weight:400;font-size:11px;">→ À rappeler</span></button>'
     + '<button style="' + big + 'background:#fef9c3;color:#a16207;" onclick="pcResultSave(' + k + ',\'attente\')">⏳ En attente <span style="font-weight:400;font-size:11px;">+ note</span></button>'
@@ -14033,9 +14036,17 @@ window.pcResultSave = async function (kind, docId, type) {
     : Object.assign(pcStatusPatch(r.statut), pcRdvHistoryPatch(p, r.label), noteEntry, { rdv: null });
   // Un appel sans réponse compte comme un contact téléphonique s'il n'y en avait pas encore
   if ((type === 'injoignable' || type === 'repondeur') && !(p.contact1 && p.contact1.mode)) patch.contact1 = { mode: 'Téléphone', date: pcLocalDate(now) };
+  // Build 16.21 : relance automatique (ou choisie dans la fenêtre)
+  var relSel = document.getElementById('pc-res-rel'), relV = relSel ? relSel.value : 'auto', relMsg = '';
+  if (type === 'perdu') patch.relance = null;
+  else if (relV === '0') patch.relance = null;
+  else {
+    var relDays = relV === 'auto' ? (REL_DEFAULT[type] || 0) : (parseInt(relV, 10) || 0);
+    if (relDays > 0) { patch.relance = { date: relDateISO(relDays), motif: r.label + (note ? ' — ' + note : '') }; relMsg = ' · 🔔 relance le ' + pcFmtDate(patch.relance.date); }
+  }
   try {
     await window.updateDoc(pcRef(kind, docId), patch);
-    pcToast(r.ico + ' ' + r.label + ' enregistré' + (r.statut ? ' — statut : ' + r.statut : ''));
+    pcToast(r.ico + ' ' + r.label + ' enregistré' + (r.statut ? ' — statut : ' + r.statut : '') + relMsg);
     pcModalClose(kind);
   } catch (err) { alert('Erreur: ' + err.message); }
 };
@@ -14068,12 +14079,177 @@ function startRapBadges(user) {
 }
 // ===== FIN Build 16.14 =====
 
+// ===== Build 16.21 : relances des prospects (date + motif, popup quotidien, badges, rappel agenda) =====
+// Fiche prospect : relance = { date: 'AAAA-MM-JJ', motif: '...' } (null = aucune)
+var REL_DEFAULT = { injoignable: 2, repondeur: 2, attente: 7, chomage: 7, rdvfin: 3 };
+var REL_SKIP = ['Rdv', 'Converti', 'Perdu', 'Test'];
+var _rel = { cl: [], co: [], loaded: { cl: false, co: false }, started: false };
+function relDateISO(days) { var d = new Date(); d.setDate(d.getDate() + days); return pcLocalDate(d); }
+function relDiff(iso) {
+  var a = new Date(iso + 'T00:00:00'), b = new Date(pcLocalDate(new Date()) + 'T00:00:00');
+  return Math.round((a - b) / 86400000);
+}
+function relLabel(iso) {
+  var n = relDiff(iso);
+  return n < 0 ? '⚠️ en retard de ' + (-n) + ' j' : (n === 0 ? "aujourd'hui" : (n === 1 ? 'demain' : 'le ' + pcFmtDate(iso)));
+}
+function relActive(p) { return !!(p && p.relance && p.relance.date && p.archive !== true && REL_SKIP.indexOf(p.statut) < 0); }
+function relKindOf(p) { return (window._pclData || []).indexOf(p) >= 0 ? 'cl' : 'co'; }
+function relBadgeHtml(p) {
+  if (!relActive(p)) return '';
+  var n = relDiff(p.relance.date), late = n < 0, k = relKindOf(p);
+  return '<div onclick="relOpen(\'' + k + '\',\'' + p.docId + '\')" style="cursor:pointer;display:inline-block;margin:3px 0;font-size:11px;font-weight:700;border-radius:99px;padding:2px 10px;background:' + (late ? '#fee2e2' : (n === 0 ? '#ffedd5' : '#fef3c7')) + ';color:' + (late ? '#b91c1c' : '#b45309') + ';">🔔 Relance ' + pcEsc(relLabel(p.relance.date)) + (p.relance.motif ? ' · ' + pcEsc(p.relance.motif) : '') + '</div>';
+}
+function relItems() {
+  var all = [];
+  ['cl', 'co'].forEach(function (k) { _rel[k].forEach(function (p) { if (relActive(p)) all.push({ kind: k, docId: p.docId, nom: p.nom || '', tel: p.tel || '', date: p.relance.date, motif: p.relance.motif || '', statut: p.statut || '' }); }); });
+  all.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+  return all;
+}
+function relBadgeSpan(id, afterId) {
+  var el = document.getElementById(id);
+  if (el) return el;
+  var ref = document.getElementById(afterId); if (!ref || !ref.parentNode) return null;
+  el = document.createElement('span'); el.id = id; el.className = 'pm-qr-badge'; el.style.cssText = 'display:none;background:#ea580c;margin-left:4px;';
+  ref.parentNode.insertBefore(el, ref.nextSibling);
+  return el;
+}
+function relRender() {
+  var items = relItems(), due = items.filter(function (x) { return relDiff(x.date) <= 0; });
+  var c = { cl: 0, co: 0 }; due.forEach(function (x) { c[x.kind]++; });
+  [['rel-badge-pcl', 'rap-badge-pcl', c.cl], ['rel-badge-pco', 'rap-badge-pco', c.co], ['rel-badge-crm', 'rap-badge-crm', c.cl + c.co]].forEach(function (x) {
+    var el = relBadgeSpan(x[0], x[1]); if (!el) return;
+    el.textContent = '⏰ ' + (x[2] > 99 ? '99+' : x[2]); el.style.display = x[2] > 0 ? 'inline-block' : 'none'; el.title = 'Relances à faire';
+  });
+  var h = document.getElementById('pm-rel-home');
+  if (h) {
+    if (!items.length) { h.style.display = 'none'; h.innerHTML = ''; }
+    else {
+      var soon = items.length - due.length;
+      h.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid ' + (due.length ? '#fdba74' : '#e5e7eb') + ';background:' + (due.length ? '#fff7ed' : '#fff') + ';border-radius:14px;padding:12px 14px;margin-bottom:10px;';
+      h.innerHTML = '<span style="font-size:22px;">🔔</span><div style="flex:1 1 160px;font-size:13px;color:#374151;"><b>Relances</b><br>' + (due.length ? '<b style="color:#c2410c;">' + due.length + ' à faire</b>' : 'Rien à faire aujourd\'hui') + (soon ? ' · ' + soon + ' à venir' : '') + '</div>'
+        + '<button type="button" onclick="relPopupOpen()" style="' + PC_BTN_OK + '">Ouvrir mes relances</button>';
+    }
+  }
+  return due;
+}
+function startRelances(user) {
+  if (_rel.started || !user || !window.onSnapshot) return;
+  _rel.started = true;
+  [['prospectsClients', 'cl'], ['prospectsConsultants', 'co']].forEach(function (cfg) {
+    var q = window.query(window.collection(window.db, cfg[0]), window.where('consultantId', '==', user.id));
+    window.onSnapshot(q, function (snap) {
+      var arr = [];
+      snap.forEach(function (d) { var x = d.data(); if (x && x.relance) { x.docId = d.id; arr.push(x); } });
+      _rel[cfg[1]] = arr; _rel.loaded[cfg[1]] = true;
+      var due = relRender();
+      if (_rel.loaded.cl && _rel.loaded.co && !_rel.autoDone) {
+        _rel.autoDone = true;
+        var today = pcLocalDate(new Date()), seen = '';
+        try { seen = localStorage.getItem('pmRelDay') || ''; } catch (e) {}
+        if (due.length && seen !== today) {
+          try { localStorage.setItem('pmRelDay', today); } catch (e) {}
+          setTimeout(function () { if (!document.getElementById('pc-dyn-modal')) relPopupOpen(); }, 1500);
+        }
+      }
+    }, function (err) { console.log('Relances indisponibles (' + cfg[0] + '):', err.message); });
+  });
+}
+function relRowHtml(x) {
+  var late = relDiff(x.date) < 0, k = '\'' + x.kind + '\',\'' + x.docId + '\'', sm = 'border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;';
+  var tel = String(x.tel || '').replace(/[^\d+]/g, '');
+  return '<div style="border:1px solid ' + (late ? '#fecaca' : '#fed7aa') + ';border-left:4px solid ' + (late ? '#dc2626' : '#f97316') + ';border-radius:10px;padding:8px 10px;margin-top:8px;background:#fff;">'
+    + '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px;"><b>' + pcEsc(x.nom) + '</b><span style="font-size:11px;color:' + (late ? '#b91c1c' : '#b45309') + ';font-weight:700;">' + pcEsc(relLabel(x.date)) + '</span></div>'
+    + '<div style="font-size:11px;color:#6b7280;">' + (x.kind === 'cl' ? 'Prospect client' : 'Prospect consultant') + (x.motif ? ' · ' + pcEsc(x.motif) : '') + '</div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">'
+    + (tel ? '<a href="tel:' + pcEsc(tel) + '" style="' + sm + 'background:#1a1a2e;color:#fff;">📞 Appeler</a><a href="' + pcEsc(pcWaHref(tel.replace(/^0/, '+32'))) + '" target="_blank" rel="noopener" style="' + sm + 'background:#25d366;color:#fff;">💬</a>' : '')
+    + '<button style="' + sm + 'background:#dcfce7;color:#166534;" onclick="relDoneOpen(' + k + ')">✅ Fait</button>'
+    + '<button style="' + sm + 'background:#fef9c3;color:#a16207;" onclick="relPostponeOpen(' + k + ')">⏰ Reporter</button>'
+    + '<button style="' + sm + 'background:#f3f4f6;color:#6b7280;" onclick="relCancel(' + k + ')">✕</button></div></div>';
+}
+window.relPopupOpen = function () {
+  var items = relItems(), due = items.filter(function (x) { return relDiff(x.date) <= 0; }), soon = items.filter(function (x) { return relDiff(x.date) > 0; });
+  pcModal('<h3 style="color:#ea580c;margin:0 0 2px;font-size:16px;">🔔 À relancer</h3>'
+    + '<div style="font-size:12px;color:#666;">' + (due.length ? due.length + ' relance(s) à faire' : 'Aucune relance à faire aujourd\'hui') + '</div>'
+    + due.map(relRowHtml).join('')
+    + (soon.length ? '<details style="margin-top:10px;"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#6b7280;">À venir (' + soon.length + ')</summary>' + soon.map(relRowHtml).join('') + '</details>' : '')
+    + '<button style="' + PC_BTN_KO + 'width:100%;margin-top:12px;" onclick="pcModalClose()">Fermer</button>');
+};
+function relFind(kind, docId) { return _rel[kind].filter(function (p) { return p.docId === docId; })[0] || pcFind(kind, docId); }
+async function relWrite(kind, docId, relance, extra) {
+  try { await window.updateDoc(pcRef(kind, docId), Object.assign({ relance: relance, dateMaj: new Date().toISOString() }, extra || {})); try { PC_CFG[kind].reload(); } catch (e) {} return true; }
+  catch (err) { alert('Erreur: ' + err.message); return false; }
+}
+var REL_NEXT = '<option value="0">Pas d\'autre relance</option><option value="1">Demain</option><option value="3">Dans 3 jours</option><option value="7">Dans 1 semaine</option><option value="14">Dans 2 semaines</option>';
+window.relDoneOpen = function (kind, docId) {
+  var p = relFind(kind, docId); if (!p) return;
+  pcModal('<h3 style="color:#166534;margin:0 0 4px;font-size:15px;">✅ Relance faite</h3><div style="font-size:12px;color:#666;margin-bottom:8px;">' + pcEsc(p.nom || '') + '</div>'
+    + '<textarea id="rel-note" rows="2" placeholder="Note (facultative) : ce qui s\'est dit" style="' + PC_INP + 'resize:vertical;"></textarea>'
+    + '<div style="font-size:12px;margin:6px 0 2px;">Prochaine relance</div><select id="rel-next" style="' + PC_INP + '">' + REL_NEXT + '</select>'
+    + '<div style="display:flex;gap:8px;margin-top:10px;"><button style="' + PC_BTN_OK + 'flex:1;" onclick="relDoneSave(\'' + kind + '\',\'' + docId + '\')">Enregistrer</button><button style="' + PC_BTN_KO + '" onclick="relPopupOpen()">Retour</button></div>');
+};
+window.relDoneSave = async function (kind, docId) {
+  var p = relFind(kind, docId); if (!p) return;
+  var note = (document.getElementById('rel-note').value || '').trim(), nx = parseInt(document.getElementById('rel-next').value, 10) || 0;
+  var entry = { type: 'relance', label: 'Relance faite', text: note || (p.relance && p.relance.motif) || '', at: new Date().toISOString() };
+  var ok = await relWrite(kind, docId, nx > 0 ? { date: relDateISO(nx), motif: note || (p.relance && p.relance.motif) || 'Relance' } : null, { suiviNotes: window.arrayUnion(entry) });
+  if (!ok) return;
+  pcToast('✅ Relance enregistrée' + (nx > 0 ? ' · prochaine le ' + pcFmtDate(relDateISO(nx)) : ''));
+  setTimeout(function () { var d = relItems().filter(function (x) { return relDiff(x.date) <= 0; }); if (d.length) relPopupOpen(); else pcModalClose(); }, 400);
+};
+window.relPostponeOpen = function (kind, docId) {
+  var p = relFind(kind, docId); if (!p) return;
+  var b = 'display:block;width:100%;margin-top:8px;padding:11px;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;background:#fef9c3;color:#a16207;text-align:left;';
+  pcModal('<h3 style="color:#a16207;margin:0 0 4px;font-size:15px;">⏰ Reporter la relance</h3><div style="font-size:12px;color:#666;">' + pcEsc(p.nom || '') + '</div>'
+    + [[1, 'Demain'], [3, 'Dans 3 jours'], [7, 'Dans 1 semaine'], [14, 'Dans 2 semaines']].map(function (x) { return '<button style="' + b + '" onclick="relPostpone(\'' + kind + '\',\'' + docId + '\',' + x[0] + ')">' + x[1] + '</button>'; }).join('')
+    + '<div style="display:flex;gap:8px;margin-top:10px;align-items:center;"><input id="rel-pdate" type="date" min="' + relDateISO(0) + '" style="' + PC_INP + 'flex:1;"><button style="' + PC_BTN_OK + '" onclick="relPostpone(\'' + kind + '\',\'' + docId + '\',0)">OK</button></div>'
+    + '<button style="' + PC_BTN_KO + 'width:100%;margin-top:12px;" onclick="relPopupOpen()">Retour</button>');
+};
+window.relPostpone = async function (kind, docId, days) {
+  var p = relFind(kind, docId); if (!p) return;
+  var iso = days > 0 ? relDateISO(days) : ((document.getElementById('rel-pdate') || {}).value || '');
+  if (!iso) { alert('Choisis une date.'); return; }
+  if (await relWrite(kind, docId, { date: iso, motif: (p.relance && p.relance.motif) || '' })) { pcToast('⏰ Relance reportée au ' + pcFmtDate(iso)); setTimeout(relPopupOpen, 400); }
+};
+window.relCancel = async function (kind, docId) {
+  var p = relFind(kind, docId); if (!p) return;
+  if (!confirm('Annuler la relance de « ' + (p.nom || '') + ' » ?')) return;
+  if (await relWrite(kind, docId, null)) { pcToast('Relance annulée'); setTimeout(relPopupOpen, 400); }
+};
+// Fiche : créer / modifier / supprimer la relance à la main
+window.relOpen = function (kind, docId) {
+  var p = relFind(kind, docId); if (!p) return;
+  var r = p.relance || {};
+  pcModal('<h3 style="color:#ea580c;margin:0 0 4px;font-size:15px;">🔔 Relance</h3><div style="font-size:12px;color:#666;margin-bottom:8px;">' + pcEsc(p.nom || '') + '</div>'
+    + '<label style="font-size:12px;">Date<br><input id="rel-date" type="date" min="' + relDateISO(0) + '" value="' + pcEsc(r.date || relDateISO(1)) + '" style="' + PC_INP + '"></label>'
+    + '<label style="font-size:12px;">Motif<br><input id="rel-motif" type="text" value="' + pcEsc(r.motif || '').replace(/"/g, '&quot;') + '" placeholder="ex. rappeler pour l\'offre Orange" style="' + PC_INP + '"></label>'
+    + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;"><button style="' + PC_BTN_OK + 'flex:1;" onclick="relSave(\'' + kind + '\',\'' + docId + '\')">Enregistrer</button>'
+    + (r.date ? '<button style="' + PC_BTN_KO + '" onclick="relRemove(\'' + kind + '\',\'' + docId + '\')">Supprimer</button>' : '') + '</div>'
+    + (r.date ? '<button style="' + PC_BTN_SM + 'margin-top:8px;" onclick="relCal(\'' + kind + '\',\'' + docId + '\')">📲 Ajouter à mon agenda</button>' : '')
+    + '<button style="' + PC_BTN_KO + 'width:100%;margin-top:12px;" onclick="pcModalClose()">Fermer</button>');
+};
+window.relSave = async function (kind, docId) {
+  var d = (document.getElementById('rel-date').value || ''), m = (document.getElementById('rel-motif').value || '').trim();
+  if (!d) { alert('Choisis une date.'); return; }
+  if (await relWrite(kind, docId, { date: d, motif: m })) { pcToast('🔔 Relance le ' + pcFmtDate(d)); relOpen(kind, docId); }
+};
+window.relRemove = async function (kind, docId) { if (await relWrite(kind, docId, null)) { pcToast('Relance supprimée'); pcModalClose(); } };
+// Rappel dans l'agenda : 9 h le jour de la relance
+window.relCal = function (kind, docId) {
+  var p = relFind(kind, docId); if (!p || !p.relance) return;
+  var s = new Date(p.relance.date + 'T09:00:00');
+  var desc = [p.relance.motif || '', p.tel ? 'Tél : ' + pcTelFmt(p.tel) : '', p.email ? 'Email : ' + p.email : ''].filter(Boolean).join('\n');
+  window.pmCalOpen(pmCalReg({ uid: 'rel-' + docId + '-' + p.relance.date, title: 'Relancer — ' + (p.nom || ''), start: s, end: new Date(s.getTime() + 1800000), desc: desc, alarm: true }));
+};
+// ===== FIN Build 16.21 =====
+
 function pcContactInfo(p) {
   var parts = [];
+  var relB = relBadgeHtml(p);
   [p.contact1, p.contact2].forEach(function (c, i) {
     if (c && c.mode) parts.push((i ? '2e' : '1er') + ' contact : ' + pcEsc(c.mode) + (c.date ? ' le ' + pcEsc(pcFmtDate(c.date)) : ''));
   });
-  return (parts.length ? '<div style="font-size:12px;color:#555;">📞 ' + parts.join(' · ') + '</div>' : '') + pcResultNotes(p);
+  return relB + (parts.length ? '<div style="font-size:12px;color:#555;">📞 ' + parts.join(' · ') + '</div>' : '') + pcResultNotes(p);
 }
 // Lieu et remarque d'un rdv. Les anciens rdv (avant 14.88) avaient l'adresse dans la remarque : si elle ressemble à une adresse, elle sert de lieu
 function pcRdvParts(p) {
@@ -14103,6 +14279,7 @@ function pcRdvButtons(kind, p) {
     b += '<button style="' + PC_BTN_SM + '" onclick="pcRdvOpen(' + k + ')">📅 Rdv</button>';
   }
   b += '<button style="' + PC_BTN_SM + '" onclick="pcResultOpen(' + k + ')">📝 Résultat</button>';
+  b += '<button style="' + PC_BTN_SM + '" onclick="relOpen(' + k + ')">🔔 Relance</button>';
   return b;
 }
 // Filtre « Rdv » : rdv les plus proches d'abord
