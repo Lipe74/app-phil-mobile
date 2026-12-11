@@ -110,15 +110,15 @@
   #commTable td.g1 { background:#fff6ef; }
   #commTable td.g1.gs { border-left:2px solid var(--orange); }
   #commTable td.g1.ge { border-right:2px solid var(--orange); }
-  #commTable tbody tr:first-child td.gs, #commTable tbody tr:first-child td.ge { border-top:1px solid #c3cee0; }
-  #commTable tbody tr:last-child td.gs, #commTable tbody tr:last-child td.ge { border-bottom:1px solid #c3cee0; }
-  #commTable tbody tr:first-child td.g1 { border-top:2px solid var(--orange); }
-  #commTable tbody tr:last-child td.g1 { border-bottom:2px solid var(--orange); }
+  #commTable tbody tr.rfirst td.gs, #commTable tbody tr.rfirst td.ge { border-top:1px solid #c3cee0; }
+  #commTable tbody tr.rlast td.gs, #commTable tbody tr.rlast td.ge { border-bottom:1px solid #c3cee0; }
+  #commTable tbody tr.rfirst td.g1 { border-top:2px solid var(--orange); }
+  #commTable tbody tr.rlast td.g1 { border-bottom:2px solid var(--orange); }
 
   /* Colonne Total mise en évidence */
   #commTable tbody td.subtotal-cell { background:#fff1e8; border-left:2px solid var(--orange); border-right:2px solid var(--orange); font-size:1.05rem; }
-  #commTable tbody tr:first-child td.subtotal-cell { border-top:2px solid var(--orange); }
-  #commTable tbody tr:last-child td.subtotal-cell { border-bottom:2px solid var(--orange); }
+  #commTable tbody tr.rfirst td.subtotal-cell { border-top:2px solid var(--orange); }
+  #commTable tbody tr.rlast td.subtotal-cell { border-bottom:2px solid var(--orange); }
   #commTable tbody tr:hover td.subtotal-cell { background:#ffe3d1; }
 
   .notes-box { background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:10px 16px; margin-bottom:16px; font-size:.82rem; font-style:italic; color:#5b6b85; line-height:1.55; box-shadow:var(--shadow); }
@@ -138,23 +138,45 @@
   #commTable.st-bc td.g0 { background:#f1f5fc; }
   #commTable.st-bc td.g0.gs { border-left:2px solid var(--navy); }
   #commTable.st-bc td.g0.ge { border-right:2px solid var(--navy); }
-  #commTable.st-bc tbody tr:first-child td.g0 { border-top:2px solid var(--navy); }
-  #commTable.st-bc tbody tr:last-child td.g0 { border-bottom:2px solid var(--navy); }
+  #commTable.st-bc tbody tr.rfirst td.g0 { border-top:2px solid var(--navy); }
+  #commTable.st-bc tbody tr.rlast td.g0 { border-bottom:2px solid var(--navy); }
   #commTable.st-bc thead th.group-header:not(.dim):nth-child(2) { border-bottom-color:var(--navy) !important; background:#1b4d9c !important; }
   #commTable.st-sc td.g1 { background:#fff6ef; }
 
-  /* Bouton Statut (en-tête) */
-  #statutBtn.locked { cursor:default; opacity:.9; }
+  /* ===== Build 17.2 : aperçu du statut, type de simulation, cadres par famille ===== */
+  #statutBtn.preview { background:#fff3cd; color:#7a4b00; border-color:#f5c451; }
+  #prev-modal .b-prev { background:#f5c451; color:#5a3b00; }
+  #prev-modal .b-up { background:var(--orange); color:#fff; }
+  #prev-modal .b-stay { background:var(--bg); color:var(--navy); border:1px solid var(--line); }
+  .prev-note { display:none; margin-bottom:12px; background:#fff3cd; border:1px solid #f5c451; color:#7a4b00; border-radius:12px; padding:8px 14px; font-size:.8rem; font-weight:700; }
+  .prev-note.show { display:block; }
+
+  /* Choix Particulier / Société : bleu = particulier, orange foncé = société */
+  .type-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .tp-btn { border:2px solid var(--line); background:#fff; color:var(--navy); border-radius:12px; padding:9px 16px; font-size:.85rem; font-weight:800; cursor:pointer; font-family:inherit; transition:background .15s,color .15s,border-color .15s; }
+  .tp-btn.p.on { background:#0086cc; border-color:#0086cc; color:#fff; }
+  .tp-btn.s.on { background:#e5560b; border-color:#e5560b; color:#fff; }
+  #commTable.t-part { --mc:#0086cc; --mcbg:#e6f5ff; }
+  #commTable.t-soc  { --mc:#e5560b; --mcbg:#fff0e6; }
+  #commTable.t-part .g4, #commTable.t-part .h4 { display:none; }
+  #commTable.t-soc thead th.h4 { background:#e5560b !important; color:#fff !important; border-bottom-color:#b8430a !important; }
+  #commTable.t-soc thead tr:nth-child(2) th.h4 { background:#f07a3a !important; }
+  #commTable.t-soc td.g4 { background:#fff8f2; }
+
+  /* Un cadre par famille (Internet, Mobile, Eneco, Options) */
+  #commTable tbody tr.fam-row td { position:static; padding:8px 14px; text-align:left; font-size:.8rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--mc); background:var(--mcbg); border-top:10px solid var(--bg); border-bottom:2px solid var(--mc); }
+  #commTable tbody tr.fam-row.fam-first td { border-top:none; }
+  #commTable tbody tr.fam-row:hover td { background:var(--mcbg); }
 
   /* Fenêtre de choix du statut */
-  #statut-modal { position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center; background:rgba(11,42,91,.55); padding:16px; }
-  #statut-modal .box { background:#fff; border-radius:18px; border-top:6px solid var(--orange); max-width:380px; width:100%; padding:24px 22px; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.3); }
-  #statut-modal h3 { color:var(--navy); font-size:1.15rem; margin-bottom:6px; }
-  #statut-modal p { color:var(--mut); font-size:.82rem; line-height:1.5; margin-bottom:16px; }
-  #statut-modal button { display:block; width:100%; border:none; border-radius:12px; padding:13px 14px; font-size:.95rem; font-weight:800; cursor:pointer; margin-bottom:10px; font-family:inherit; }
+  #statut-modal, #prev-modal { position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center; background:rgba(11,42,91,.55); padding:16px; }
+  #statut-modal .box, #prev-modal .box { background:#fff; border-radius:18px; border-top:6px solid var(--orange); max-width:380px; width:100%; padding:24px 22px; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.3); }
+  #statut-modal h3, #prev-modal h3 { color:var(--navy); font-size:1.15rem; margin-bottom:6px; }
+  #statut-modal p, #prev-modal p { color:var(--mut); font-size:.82rem; line-height:1.5; margin-bottom:16px; }
+  #statut-modal button, #prev-modal button { display:block; width:100%; border:none; border-radius:12px; padding:13px 14px; font-size:.95rem; font-weight:800; cursor:pointer; margin-bottom:10px; font-family:inherit; }
   #statut-modal .b-bc { background:var(--navy); color:#fff; }
   #statut-modal .b-sc { background:var(--orange); color:#fff; }
-  #statut-modal .note { font-size:.72rem; color:var(--mut); margin:2px 0 0; }
+  #statut-modal .note, #prev-modal .note { font-size:.72rem; color:var(--mut); margin:2px 0 0; }
 
   /* Bouton remonter (petits écrans) */
   #toTop { position:fixed; right:14px; bottom:18px; z-index:60; width:44px; height:44px; border-radius:50%; border:none; background:var(--navy); color:#fff; font-size:20px; font-weight:800; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.3); display:none; align-items:center; justify-content:center; }
@@ -229,6 +251,16 @@
     <div class="note">Ce choix est enregistré sur ton profil.</div>
   </div>
 </div>
+<div id="prev-modal">
+  <div class="box">
+    <h3 id="pv-title">Que veux-tu voir ?</h3>
+    <p id="pv-text"></p>
+    <button type="button" class="b-prev" id="pv-go" onclick="startPreview(pvTarget)"></button>
+    <button type="button" class="b-up" id="pv-up" onclick="upgradeToSc()">Passer définitivement en SC ou +</button>
+    <button type="button" class="b-stay" id="pv-stay" onclick="closePrevModal()"></button>
+    <div class="note">L'aperçu n'est pas enregistré : en rechargeant la page, tu retrouves ton vrai statut.</div>
+  </div>
+</div>
 <button type="button" id="toTop" aria-label="Remonter" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
 
 <div id="app-content">
@@ -244,6 +276,12 @@
     </div>
   </div>
 
+  <div class="type-bar" id="typeBar">
+    <button type="button" class="tp-btn p on" id="tp-part" onclick="setTypeSim('part')">👤 Particulier</button>
+    <button type="button" class="tp-btn s" id="tp-soc" onclick="setTypeSim('soc')">🏢 Société / indépendant</button>
+  </div>
+  <div class="prev-note" id="prevNote"></div>
+
   <div id="mini-total"><span class="l">Total commission</span><span class="a" id="miniTotal">0,00 €</span></div>
 
   <div class="table-wrap">
@@ -255,7 +293,7 @@
         <th class="group-header" colspan="2">SC OU +</th>
         <th class="group-header" colspan="2">CONVERGENCE</th>
         <th class="group-header" colspan="2">PORTABILITÉ</th>
-        <th class="group-header" colspan="2">SOHO-INDEP.</th>
+        <th class="group-header h4" colspan="2">SOHO-INDEP.</th>
         <th class="col-total">TOTAL</th>
       </tr>
       <tr>
@@ -264,7 +302,7 @@
         <th>Qté</th><th>€/u</th>
         <th>Qté</th><th>€/u</th>
         <th>Qté</th><th>€/u</th>
-        <th>Qté</th><th>€/u</th>
+        <th class="h4">Qté</th><th class="h4">€/u</th>
         <th class="col-total"><span id="hdrTotal">0,00 €</span></th>
       </tr>
     </thead>
@@ -443,12 +481,17 @@ const DEFAULT_PRODUCTS = [
 let products = DEFAULT_PRODUCTS;
 
 // ===== Statut : 'bc' = Business Consultant, 'sc' = SC ou +, null = pas encore choisi =====
-let statut = null;
+let statut = null;        // statut affiché (réel, ou aperçu temporaire)
+let realStatut = null;    // vrai statut enregistré
+let preview = false;      // true = aperçu temporaire, jamais enregistré
+let typeSim = 'part';     // 'part' = particulier, 'soc' = société / indépendant
+function hiddenCol() { return typeSim === 'part' ? 4 : -1; }
 function dimCol() { return statut === 'bc' ? 1 : (statut === 'sc' ? 0 : -1); }
 
 function applyStatut() {
   const t = document.getElementById('commTable');
   if (!t) return;
+  applyType(t);
   t.classList.toggle('st-bc', statut === 'bc');
   t.classList.toggle('st-sc', statut === 'sc');
   const d = dimCol();
@@ -469,13 +512,40 @@ function applyStatut() {
     });
   }
   if (d >= 0) clearCol(d);
-  // bouton Statut
+  // bouton Statut + bandeau d'aperçu
   const b = document.getElementById('statutBtn');
   if (b) {
-    b.textContent = statut === 'bc' ? 'Statut : BC' : (statut === 'sc' ? 'Statut : SC ou + 🔒' : 'Statut : à choisir');
-    b.classList.toggle('locked', statut === 'sc');
-    b.title = statut === 'sc' ? 'Statut définitif (contacte l\'administrateur en cas d\'erreur)' : (statut === 'bc' ? 'Passer en SC ou +' : 'Choisir mon statut');
+    if (preview) {
+      b.textContent = statut === 'bc' ? '👀 Aperçu BC · revenir à SC ou +' : '👀 Aperçu SC ou + · revenir à BC';
+      b.title = 'Revenir à ton vrai statut (rien n\'a été enregistré)';
+    } else {
+      b.textContent = statut === 'bc' ? 'Statut : BC' : (statut === 'sc' ? 'Statut : SC ou +' : 'Statut : à choisir');
+      b.title = statut ? 'Voir un aperçu avec l\'autre statut (non enregistré)' : 'Choisir mon statut';
+    }
+    b.classList.toggle('preview', preview);
   }
+  const pn = document.getElementById('prevNote');
+  if (pn) {
+    pn.classList.toggle('show', preview);
+    pn.textContent = preview ? '👀 Aperçu ' + (statut === 'bc' ? 'Business Consultant' : 'SC ou +') + ' : rien n\'est enregistré. Clique sur le bouton du statut pour revenir au tien.' : '';
+  }
+}
+
+// Type de simulation : particulier (sans Soho-Indép.) ou société / indépendant (avec Soho-Indép.)
+function applyType(t) {
+  t = t || document.getElementById('commTable');
+  if (t) { t.classList.toggle('t-part', typeSim === 'part'); t.classList.toggle('t-soc', typeSim === 'soc'); }
+  const bp = document.getElementById('tp-part'), bs = document.getElementById('tp-soc');
+  if (bp) bp.classList.toggle('on', typeSim === 'part');
+  if (bs) bs.classList.toggle('on', typeSim === 'soc');
+}
+function hasQty() { return Object.keys(vals).some(function (k) { return vals[k] > 0; }); }
+function setTypeSim(tp) {
+  if (tp === typeSim) return;
+  if (hasQty() && !confirm('Changer de type remet la simulation à zéro. Continuer ?')) return;
+  typeSim = tp;
+  resetAll();
+  applyType();
 }
 
 // Remet à zéro les quantités de la colonne grisée (elles ne comptent pas)
@@ -490,20 +560,39 @@ function clearCol(ci) {
   });
 }
 
-window.setRemStatut = function (v) { statut = (v === 'bc' || v === 'sc') ? v : null; applyStatut(); recalc(); };
+window.setRemStatut = function (v) { realStatut = (v === 'bc' || v === 'sc') ? v : null; statut = realStatut; preview = false; applyStatut(); recalc(); };
 window.showStatutModal = function () { document.getElementById('statut-modal').style.display = 'flex'; };
 async function chooseStatut(v) {
   document.getElementById('statut-modal').style.display = 'none';
   window.setRemStatut(v);
   if (window.saveRemStatut) await window.saveRemStatut(v);
 }
+// Aperçu temporaire de l'autre statut (jamais enregistré) ; le passage définitif BC -> SC ou + reste possible
+let pvTarget = null;
+function closePrevModal() { document.getElementById('prev-modal').style.display = 'none'; }
+function startPreview(v) {
+  closePrevModal();
+  if (v !== 'bc' && v !== 'sc') return;
+  statut = v; preview = (v !== realStatut);
+  applyStatut(); recalc();
+}
+function endPreview() { statut = realStatut; preview = false; applyStatut(); recalc(); }
+function upgradeToSc() {
+  closePrevModal();
+  if (confirm('Passer en SC ou + ?\n\nCe changement est définitif : tu ne pourras plus redescendre en Business Consultant (seul l\'administrateur pourra le corriger).')) chooseStatut('sc');
+}
 function changeStatut() {
-  if (statut === 'sc') { alert('Le statut SC ou + est définitif. En cas d\'erreur, contacte l\'administrateur.'); return; }
-  if (statut === 'bc') {
-    if (confirm('Passer en SC ou + ?\n\nCe changement est définitif : tu ne pourras plus redescendre en Business Consultant (seul l\'administrateur pourra le corriger).')) chooseStatut('sc');
-    return;
-  }
-  window.showStatutModal();
+  if (!realStatut) { window.showStatutModal(); return; }
+  if (preview) { endPreview(); return; }
+  const isSc = realStatut === 'sc';
+  pvTarget = isSc ? 'bc' : 'sc';
+  document.getElementById('pv-text').textContent = isSc
+    ? 'Tu peux voir le simulateur comme un Business Consultant, par exemple pour le montrer à un nouveau. Rien n\'est enregistré.'
+    : 'Tu peux voir le simulateur comme un SC ou +. Rien n\'est enregistré.';
+  document.getElementById('pv-go').textContent = isSc ? '👀 Voir comme un Business Consultant' : '👀 Voir comme un SC ou +';
+  document.getElementById('pv-stay').textContent = isSc ? 'Rester en SC ou +' : 'Rester Business Consultant';
+  document.getElementById('pv-up').style.display = isSc ? 'none' : 'block';
+  document.getElementById('prev-modal').style.display = 'flex';
 }
 
 const catClass = { fixe:"cat-blue", mobile:"cat-mobile", energy:"cat-energy", other:"cat-other" };
@@ -518,7 +607,7 @@ function fmt(v) {
 }
 
 function step(pi, ci, delta) {
-  if (ci === dimCol()) return;
+  if (ci === dimCol() || ci === hiddenCol()) return;
   const key = getKey(pi, ci);
   const cur = vals[key] || 0;
   const next = Math.max(0, cur + delta);
@@ -532,49 +621,67 @@ function step(pi, ci, delta) {
   recalc();
 }
 
+const FAMS = [['fixe', '📡 Internet'], ['mobile', '📱 Mobile'], ['energy', '⚡ Eneco / Énergie'], ['other', '📋 Options']];
+function famOf(p) { return catClass[p.cat] ? p.cat : 'other'; }
+
 function buildTable() {
   const tbody = document.getElementById('tableBody');
   tbody.innerHTML = '';
-  products.forEach((p, pi) => {
-    const tr = document.createElement('tr');
-    tr.className = catClass[p.cat];
+  let firstFam = true;
+  FAMS.forEach(function (f) {
+    const list = [];
+    products.forEach(function (p, pi) { if (famOf(p) === f[0]) list.push(pi); });
+    if (!list.length) return;
 
-    // Label
-    const tdLabel = document.createElement('td');
-    tdLabel.innerHTML = `<div class="row-label">${p.label}</div>`;
-    tr.appendChild(tdLabel);
+    // titre du cadre de la famille
+    const trF = document.createElement('tr');
+    trF.className = 'fam-row' + (firstFam ? ' fam-first' : '');
+    trF.innerHTML = '<td colspan="12">' + f[1] + '</td>';
+    tbody.appendChild(trF);
+    firstFam = false;
 
-    p.rates.forEach((rate, ci) => {
-      const key = getKey(pi, ci);
-      const tdQty = document.createElement('td');
-      tdQty.className = 'qty-cell gs g' + ci;
+    list.forEach(function (pi, idx) {
+      const p = products[pi];
+      const tr = document.createElement('tr');
+      tr.className = catClass[famOf(p)] + (idx === 0 ? ' rfirst' : '') + (idx === list.length - 1 ? ' rlast' : '');
 
-      if (rate === null) {
-        tdQty.className += ' na-cell';
-      } else {
-        vals[key] = vals[key] || 0;
-        tdQty.innerHTML = `
+      // Label
+      const tdLabel = document.createElement('td');
+      tdLabel.innerHTML = `<div class="row-label">${p.label}</div>`;
+      tr.appendChild(tdLabel);
+
+      p.rates.forEach((rate, ci) => {
+        const key = getKey(pi, ci);
+        const tdQty = document.createElement('td');
+        tdQty.className = 'qty-cell gs g' + ci;
+
+        if (rate === null) {
+          tdQty.className += ' na-cell';
+        } else {
+          vals[key] = vals[key] || 0;
+          tdQty.innerHTML = `
           <div class="stepper" id="step_${key}">
             <button onclick="step(${pi},${ci},-1)" title="Moins">−</button>
             <span class="qty-val" id="val_${key}">0</span>
             <button onclick="step(${pi},${ci},+1)" title="Plus">+</button>
           </div>`;
-      }
-      tr.appendChild(tdQty);
+        }
+        tr.appendChild(tdQty);
 
-      const tdRate = document.createElement('td');
-      tdRate.className = 'rate-cell ge g' + ci;
-      tdRate.textContent = rate !== null ? rate.toFixed(2) + ' €' : '';
-      tr.appendChild(tdRate);
+        const tdRate = document.createElement('td');
+        tdRate.className = 'rate-cell ge g' + ci;
+        tdRate.textContent = rate !== null ? rate.toFixed(2) + ' €' : '';
+        tr.appendChild(tdRate);
+      });
+
+      const tdSub = document.createElement('td');
+      tdSub.className = 'subtotal-cell zero';
+      tdSub.id = `sub_${pi}`;
+      tdSub.textContent = '- €';
+      tr.appendChild(tdSub);
+
+      tbody.appendChild(tr);
     });
-
-    const tdSub = document.createElement('td');
-    tdSub.className = 'subtotal-cell zero';
-    tdSub.id = `sub_${pi}`;
-    tdSub.textContent = '- €';
-    tr.appendChild(tdSub);
-
-    tbody.appendChild(tr);
   });
   applyStatut();
 }
@@ -586,11 +693,11 @@ function recalc() {
   products.forEach((p, pi) => {
     let rowTotal = 0;
     p.rates.forEach((rate, ci) => {
-      if (rate === null || ci === dimCol()) return;
+      if (rate === null || ci === dimCol() || ci === hiddenCol()) return;
       rowTotal += (vals[getKey(pi,ci)] || 0) * rate;
     });
     grand += rowTotal;
-    catTotals[p.cat] += rowTotal;
+    catTotals[famOf(p)] += rowTotal;
 
     const subEl = document.getElementById(`sub_${pi}`);
     subEl.textContent = rowTotal === 0 ? '- €' : fmt(rowTotal);
@@ -644,12 +751,12 @@ async function exportPdf(){
   let grand = 0;
   products.forEach((p, pi) => {
     p.rates.forEach((rate, ci) => {
-      if (rate === null || ci === dimCol()) return;
+      if (rate === null || ci === dimCol() || ci === hiddenCol()) return;
       const q = vals[getKey(pi, ci)] || 0;
       if (q <= 0) return;
       const sub = q * rate;
-      rows.push({ label:p.label, cat:p.cat, group:GROUPS[ci], q:q, rate:rate, sub:sub });
-      cats[p.cat] += sub; grand += sub;
+      rows.push({ label:p.label, cat:famOf(p), group:GROUPS[ci], q:q, rate:rate, sub:sub });
+      cats[famOf(p)] += sub; grand += sub;
     });
   });
   if (!rows.length) { alert('Saisis au moins une quantité avant d\'enregistrer le PDF.'); return; }
@@ -661,13 +768,15 @@ async function exportPdf(){
     const now = new Date(), day = now.toLocaleDateString('fr-BE');
     const iso = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
     const who = new URLSearchParams(location.search).get('consultantName') || 'Phil-Mobile';
+    const typeLbl = typeSim === 'soc' ? 'Simulation société / indépendant' : 'Simulation particulier';
+    const prevLbl = preview ? ' · Aperçu ' + (statut === 'bc' ? 'BC' : 'SC ou +') : '';
     const tr = rows.map(r => '<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:'+CAT_COL[r.cat]+'"></span>'+escH(r.label)+'</td><td>'+escH(r.group)+'</td><td class="r">'+r.q+'</td><td class="r">'+fmt(r.rate)+'</td><td class="r">'+fmt(r.sub)+'</td></tr>').join('');
     const catBox = (name, key, col) => '<div style="flex:1;border:1px solid #e3e9f2;border-top:4px solid '+col+';border-radius:10px;padding:8px 12px;"><div style="font-size:10px;font-weight:800;color:#6b7a90;text-transform:uppercase;">'+name+'</div><div style="font-size:16px;font-weight:800;">'+fmt(cats[key])+'</div></div>';
     const wrap = document.createElement('div');
     wrap.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;background:#fff;';
     wrap.innerHTML = '<div id="pdfDoc" style="font-family:Arial,sans-serif;color:#1e2a3d;background:#fff;padding:24px;width:760px;box-sizing:border-box;">'
       + '<style>#pdfDoc table{width:100%;border-collapse:collapse;font-size:12.5px}#pdfDoc th{background:#0b2a5b;color:#fff;padding:8px;text-align:left}#pdfDoc th.r,#pdfDoc td.r{text-align:right}#pdfDoc td{padding:8px;border-bottom:1px solid #eef2f8}#pdfDoc tr.tot td{font-weight:800;background:#fff1e8;color:#c2410c;border-bottom:none;font-size:14px}</style>'
-      + '<div style="background:#0b2a5b;color:#fff;border-radius:12px 12px 0 0;padding:18px 22px;"><div style="font-size:22px;font-weight:800;">💰 COMMISSIONS — SIMULATION</div><div style="font-size:12px;opacity:.85;margin-top:4px;">Phil-Mobile · Consultant : '+escH(who)+' · '+day+'</div></div>'
+      + '<div style="background:#0b2a5b;color:#fff;border-radius:12px 12px 0 0;padding:18px 22px;"><div style="font-size:22px;font-weight:800;">💰 COMMISSIONS — SIMULATION</div><div style="font-size:12px;opacity:.85;margin-top:4px;">Phil-Mobile · Consultant : '+escH(who)+' · '+day+'</div><div style="font-size:12px;font-weight:700;margin-top:6px;color:'+(typeSim==='soc'?'#ffb085':'#7fd0ff')+';">'+typeLbl+prevLbl+'</div></div>'
       + '<div style="height:5px;border-radius:0 0 12px 12px;background:linear-gradient(90deg,#FF681D 0 33%,#84BD00 33% 66%,#00A7FF 66% 100%);margin-bottom:16px;"></div>'
       + '<div style="border:1px solid #e3e9f2;border-radius:10px;padding:12px 16px;margin-bottom:14px;"><div style="color:#0b2a5b;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #FF681D;display:inline-block;padding-bottom:4px;margin-bottom:10px;">Détail</div>'
       + '<table><tr><th>Produit</th><th>Type</th><th class="r">Qté</th><th class="r">€ / u</th><th class="r">Sous-total</th></tr>'+tr+'<tr class="tot"><td colspan="4">TOTAL COMMISSION CLIENT</td><td class="r">'+fmt(grand)+'</td></tr></table></div>'

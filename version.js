@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "17.1.2 - Notes de build";
+  scope.APP_VERSION = "17.2 - Commissions";
 })();
