@@ -162,6 +162,7 @@
   #commTable.t-soc thead th.h4 { background:#e5560b !important; color:#fff !important; border-bottom-color:#b8430a !important; }
   #commTable.t-soc thead tr:nth-child(2) th.h4 { background:#f07a3a !important; }
   #commTable.t-soc td.g4 { background:#fff8f2; }
+  #commTable td.g4 .stepper { opacity:.6; pointer-events:none; }
 
   /* Un cadre par famille (Internet, Mobile, Eneco, Options) */
   #commTable tbody tr.fam-row td { position:static; padding:8px 14px; text-align:left; font-size:.8rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--mc); background:var(--mcbg); border-top:10px solid var(--bg); border-bottom:2px solid var(--mc); }
@@ -607,7 +608,7 @@ function fmt(v) {
 }
 
 function step(pi, ci, delta) {
-  if (ci === dimCol() || ci === hiddenCol()) return;
+  if (ci === dimCol() || ci === hiddenCol() || ci === 4) return;   // Soho-Indép. : automatique
   const key = getKey(pi, ci);
   const cur = vals[key] || 0;
   const next = Math.max(0, cur + delta);
@@ -661,9 +662,9 @@ function buildTable() {
           vals[key] = vals[key] || 0;
           tdQty.innerHTML = `
           <div class="stepper" id="step_${key}">
-            <button onclick="step(${pi},${ci},-1)" title="Moins">−</button>
+            <button onclick="step(${pi},${ci},-1)" title="Moins"${ci === 4 ? ' disabled' : ''}>−</button>
             <span class="qty-val" id="val_${key}">0</span>
-            <button onclick="step(${pi},${ci},+1)" title="Plus">+</button>
+            <button onclick="step(${pi},${ci},+1)" title="Plus"${ci === 4 ? ' disabled' : ''}>+</button>
           </div>`;
         }
         tr.appendChild(tdQty);
@@ -686,7 +687,25 @@ function buildTable() {
   applyStatut();
 }
 
+// Société / indépendant : un contrat est soit particulier, soit société (pas de mélange), donc la colonne
+// Soho-Indép. reprend toujours la quantité de la colonne active (SC ou + ; BC en aperçu BC) sur les lignes
+// où elle a un tarif. En mode particulier, elle est cachée et ne compte pas.
+function syncSoho() {
+  if (typeSim !== 'soc') return;
+  const act = statut === 'bc' ? 0 : 1;
+  products.forEach(function (p, pi) {
+    if (p.rates[4] === null || p.rates[4] === undefined) return;
+    const key = getKey(pi, 4);
+    const q = (p.rates[act] !== null && p.rates[act] !== undefined) ? (vals[getKey(pi, act)] || 0) : 0;
+    vals[key] = q;
+    const valEl = document.getElementById('val_' + key), st = document.getElementById('step_' + key);
+    if (valEl) valEl.textContent = q;
+    if (st) st.classList.toggle('has-value', q > 0);
+  });
+}
+
 function recalc() {
+  syncSoho();
   const catTotals = { fixe:0, mobile:0, energy:0, other:0 };
   let grand = 0;
 
