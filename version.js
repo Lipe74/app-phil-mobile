@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "17.4 - Prospects et leads";
+  scope.APP_VERSION = "17.5 - Contrats et leads";
 })();
