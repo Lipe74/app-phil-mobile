@@ -1,7 +1,7 @@
 // IMPORTANT : importScripts('version.js') a été retiré — il empêchait l'installation PWA sur Android
 // (Chrome Android est strict : un échec d'importScripts bloque toute la PWA, contrairement à Chrome desktop).
 // Le CACHE_NAME doit donc être synchronisé MANUELLEMENT avec version.js à chaque changement de version.
-const CACHE_NAME = 'phil-mobile-Build 17.9.4';
+const CACHE_NAME = 'phil-mobile-Build 17.9.5';
 const ASSETS = [
   '/',
     '/wp_consultant_hub.html',
@@ -59,9 +59,10 @@ self.addEventListener('fetch', event => {
   // Build 14.111 (14.112) : vidéos tutoriels (Firebase Storage) — laissées au navigateur (requêtes Range, lecture fluide sur Safari/iPhone), jamais mises en cache
   if (url.hostname.indexOf('firebasestorage.googleapis.com') !== -1 || event.request.headers.has('range')) return;
 
+  // Build 17.9.5 : on regarde le chemin (sans ?paramètre), pour que version.js?t=... soit bien traité comme un fichier de l'app
   const isAppShell =
-    event.request.url.endsWith('.html') ||
-    event.request.url.endsWith('.js');
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('.js');
 
   const isStatic =
     !isAppShell && (
@@ -80,7 +81,7 @@ self.addEventListener('fetch', event => {
           caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
         }
         return response;
-      }).catch(() => caches.match(event.request))
+      }).catch(() => caches.match(event.request, { ignoreSearch: true }))
     );
   } else if (isStatic) {
     event.respondWith(
