@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "17.9.1 - Logo en-tête";
+  scope.APP_VERSION = "17.9.2 - En-tête admin";
 })();
