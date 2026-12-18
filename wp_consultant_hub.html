@@ -221,7 +221,16 @@
 /* Build 14.140 : « Dernière build » sous le titre, à gauche (le centre est libéré pour les bandeaux d'infos) */
 #build-line{margin-top:3px;max-width:270px;box-sizing:border-box;padding:2px 9px;font-size:10px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:8px;cursor:pointer;border:1px solid #fed7aa;background:#fff7ed;color:#9a3412;font-weight:400;}
 #hdr-banners .pm-hb-open{white-space:normal !important;}
-@media(max-width:768px){#top-header{flex-wrap:wrap;}#hdr-banners{order:5;flex-basis:100%;margin:6px 0 0;}}
+#top-header{flex-wrap:wrap;}
+#hdr-banners{order:5;flex-basis:100%;margin:0;}
+#hdr-banners #news-banner{margin-top:6px;}
+.pm-hd-logo{width:56px;height:56px;border-radius:50%;object-fit:contain;background:#fff;flex-shrink:0;}
+.pm-hd-center{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;}
+.pm-hd-title{font-size:24px;font-weight:700;color:#fff;line-height:1.2;}
+.pm-hd-sub{font-size:16px;font-weight:600;color:rgba(255,255,255,.85);margin-top:3px;}
+.pm-hd-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+#top-header #build-line{margin:0 4px 0 0;max-width:none;padding:4px 12px;font-size:12px;border-radius:99px;}
+@media(max-width:768px){.pm-hd-logo{width:40px;height:40px;}.pm-hd-center{order:4;flex-basis:100%;margin-top:4px;}.pm-hd-title{font-size:18px;}.pm-hd-sub{font-size:13px;}}
 #pm-fixed-zone{display:flex;flex-direction:column;gap:6px;margin-bottom:4px;}
 #pm-fixed-zone .menu-item{box-sizing:border-box;}
 .pm-search-box{display:flex;align-items:center;gap:6px;box-sizing:border-box;width:100%;padding:0 12px;background:#fff;border:1px solid var(--pm-accent,#f97316);border-radius:8px;}
@@ -247,8 +256,6 @@ body.pm-test-open .pm-reserve{display:none !important;}
 body, #outils-form, #rem-lock { background:#f3f6fb !important; }
 #top-header { background:#0b2a5b !important; border-bottom:none !important; padding:12px 18px !important; }
 #top-header::after { content:""; position:absolute; left:0; right:0; bottom:0; height:5px; background:linear-gradient(90deg,#FF681D 0 33%,#84BD00 33% 66%,#00A7FF 66% 100%); }
-#top-header > div:first-child > div > span:first-child { color:#fff !important; }
-#top-header > div:first-child > div > span:nth-of-type(2) { color:rgba(255,255,255,.8) !important; }
 #top-header button[onclick^="forceRefreshApp"], #top-header button[onclick^="forceFullReset"] { background:rgba(255,255,255,.14) !important; border:1px solid rgba(255,255,255,.3) !important; color:#fff !important; }
 #top-header button[onclick^="forceRefreshApp"]:hover, #top-header button[onclick^="forceFullReset"]:hover { background:rgba(255,255,255,.28) !important; }
 .menu-item { border:1px solid #e3e9f2; border-radius:12px; box-shadow:0 1px 6px rgba(11,42,91,.06); color:#0b2a5b; padding:11px 14px; }
@@ -287,36 +294,23 @@ window.ACCES_TEST_ACTIF = true;
             top:0;
             z-index:100;">
 
-  <div style="display:flex;align-items:center;gap:10px;">
+    <img src="images/logo-512.png" class="pm-hd-logo" alt="Phil-Mobile">
 
-    <img src="images/logo.png"
-         id="top-header-logo"
-         class="pm-default-logo"
-         alt="Phil-Mobile"
-         style="width:32px;height:32px;border-radius:50%;object-fit:contain;background:#fff;">
+    <div class="pm-hd-center">
+      <span class="pm-hd-title">Application Phil-Mobile</span>
+      <span class="pm-hd-sub">Outil pour les consultants Phil-Mobile</span>
+    </div>
 
-    <div style="display:flex;flex-direction:column;line-height:1;">
-      <span style="font-weight:700;font-size:14px;color:#f97316;">
-        Application Phil-Mobile
-      </span>
-
-      <span style="font-size:9px;color:#999;font-weight:600;">
-Outil pour les consultants Phil-Mobile
-     </span>
+    <div class="pm-hd-right">
       <div id="build-line" onclick="showCrmPanel('panel-maj')" title="Voir les nouveautés" style="display:none;"></div>
-    </div>
-    </div>
-    <div id="hdr-banners">
-      <div id="news-banner" onclick="this.classList.toggle('pm-hb-open')" title="Cliquer pour voir le texte complet" style="display:none;font-weight:700;"></div>
-    </div>
-    <div style="display:flex;align-items:center;gap:10px;">
-
-</div>
-    <div style="display:flex;align-items:center;gap:8px;">
       <button onclick="forceRefreshApp()" title="Actualiser : recharge l'application, tu restes connecté" aria-label="Actualiser"
         style="border:none;background:#fff3e8;color:#f97316;width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:bold;">🔄</button>
       <button onclick="forceFullReset()" title="Déconnexion : vide le cache et te déconnecte" aria-label="Déconnexion"
         style="border:none;background:#fee2e2;color:#dc2626;width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:bold;">⏻</button>
+    </div>
+
+    <div id="hdr-banners">
+      <div id="news-banner" onclick="this.classList.toggle('pm-hb-open')" title="Cliquer pour voir le texte complet" style="display:none;font-weight:700;"></div>
     </div>
   </div>
 
@@ -6772,13 +6766,23 @@ function renderDashboard() {
     if (upName) {
       sponsorHtml = `<div style="background:#fef9f5;border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #fde8cc;flex:0 1 auto;margin-left:auto;">
         <div style="min-width:110px;"><div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;">Votre sponsor</div>
-        <div style="font-size:13px;font-weight:700;color:#f97316;">${upName}</div></div>
-        ${upTel?`<a href="https://wa.me/${upWhatsapp}" style="display:flex;align-items:center;gap:5px;padding:6px 12px;background:#25d366;color:white;border-radius:99px;text-decoration:none;font-size:12px;font-weight:600;">💬 WhatsApp</a>`:''}
-        ${upTel?`<a href="tel:${upTel}" style="display:flex;align-items:center;gap:5px;padding:6px 12px;background:#1a1a2e;color:white;border-radius:99px;text-decoration:none;font-size:12px;font-weight:600;">📞 Appeler</a>`:''}
-        ${upMail?`<a href="mailto:${upMail}" style="display:flex;align-items:center;gap:5px;padding:6px 12px;background:#f97316;color:white;border-radius:99px;text-decoration:none;font-size:12px;font-weight:600;">📧 Email</a>`:''}
+        <div style="font-size:14px;font-weight:700;color:#f97316;">${upName}</div></div>
+        ${upTel?`<a href="https://wa.me/${upWhatsapp}" style="display:flex;align-items:center;gap:5px;padding:6px 12px;background:#25d366;color:white;border-radius:99px;text-decoration:none;font-size:13px;font-weight:600;">💬 WhatsApp</a>`:''}
+        ${upTel?`<a href="tel:${upTel}" style="display:flex;align-items:center;gap:5px;padding:6px 12px;background:#1a1a2e;color:white;border-radius:99px;text-decoration:none;font-size:13px;font-weight:600;">📞 Appeler</a>`:''}
+        ${upMail?`<a href="mailto:${upMail}" style="display:flex;align-items:center;gap:5px;padding:6px 12px;background:#f97316;color:white;border-radius:99px;text-decoration:none;font-size:13px;font-weight:600;">📧 Email</a>`:''}
       </div>`;
     }
   }
+
+  // Contact support Phil-Mobile (sous le sponsor)
+  const supBtn = 'display:flex;align-items:center;gap:5px;padding:6px 12px;color:white;border-radius:99px;text-decoration:none;font-size:13px;font-weight:600;';
+  const supportHtml = `<div style="background:#eff6ff;border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #bfdbfe;">
+        <div style="min-width:110px;"><div style="font-size:10px;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;">Contact support</div>
+        <div style="font-size:14px;font-weight:700;color:#0b2a5b;">Phil-Mobile</div></div>
+        <a href="https://wa.me/32475240205" target="_blank" rel="noopener" style="${supBtn}background:#25d366;">💬 WhatsApp</a>
+        <a href="tel:+32475240205" style="${supBtn}background:#1a1a2e;">📞 Appeler</a>
+        <a href="mailto:infos@phil-mobile.be" style="${supBtn}background:#0b2a5b;">📧 Email</a>
+      </div>`;
 
   // Remplir dynamiquement le panel "Contacts" (upline réel, ou Philippe/Phil-Mobile par défaut)
   fillUplineContactPanel(u.uplineName || p.upline, u.uplineTel || p.uplineTel, u.uplineEmail || p.uplineEmail, u.uplineId);
@@ -6789,40 +6793,40 @@ function renderDashboard() {
     <div style="flex:1 1 300px;min-width:260px;">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
 <img src="${pmAvatarSrc(pmCurrentUser?.id)}"
-     style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #f97316;flex-shrink:0;"
+     style="width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid #f97316;flex-shrink:0;"
      onerror="this.src='images/smart.png'">      <div style="flex:1;">
-<div style="font-size:15px;font-weight:700;color:#1a1a1a;">
+<div style="font-size:19px;font-weight:700;color:#1a1a1a;">
   Bonjour ${u.name} 👋
 </div>
 
-<div style="font-size:10px;color:#9ca3af;">
+<div style="font-size:13px;color:#6b7280;">
   ID : ${u.id}
-</div>        <div style="font-size:11px;color:#6b7280;">Consultant Phil-Mobile · Actif depuis le <strong>${p.startDate||'—'}</strong></div>
+</div>        <div style="font-size:14px;color:#374151;">Consultant Phil-Mobile · Actif depuis le <strong>${p.startDate||'—'}</strong></div>
         <div style="margin-top:5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:12px;font-weight:700;background:#fff3e8;color:#f97316;padding:3px 10px;border-radius:99px;border:1px solid #fde8cc;">Statut : ${cur.label}</span>
-          ${next?`<span onclick="showCrmPanel('panel-simulateur')" title="Ouvrir le simulateur commercial" style="font-size:11px;color:#9ca3af;cursor:pointer;">→ <strong style="color:#6b7280;">${next.label}</strong> dans <strong style="color:#f97316;">${Math.round((next.pts-aspTotal)*10)/10} ASP</strong></span>`:''}
+          <span style="font-size:13px;font-weight:700;background:#fff3e8;color:#f97316;padding:3px 12px;border-radius:99px;border:1px solid #fde8cc;">Statut : ${cur.label}</span>
+          ${next?`<span onclick="showCrmPanel('panel-simulateur')" title="Ouvrir le simulateur commercial" style="font-size:13px;color:#9ca3af;cursor:pointer;font-size:13px;">→ <strong style="color:#6b7280;">${next.label}</strong> dans <strong style="color:#f97316;">${Math.round((next.pts-aspTotal)*10)/10} ASP</strong></span>`:''}
         </div>
       </div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
       ${fullData.pqsValidated
-        ? '<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:#E8F5E9;color:#2E7D32;font-weight:600;border:1px solid #c8e6c9;">✅ PQS réussi</span>'
+        ? '<span style="font-size:13px;padding:4px 12px;border-radius:99px;background:#E8F5E9;color:#2E7D32;font-weight:600;border:1px solid #c8e6c9;">✅ PQS réussi</span>'
         : pqs && pqs.daysLeft > 0
-          ? `<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:#FFF3E0;color:#B45309;font-weight:600;border:1px solid #f0d080;">⏱ PQS — ${pqs.daysLeft}j restants</span>`
-          : '<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:#fff0f0;color:#E24B4A;font-weight:600;border:1px solid #ffcdd2;">❌ PQS non réussi</span>'}
+          ? `<span style="font-size:13px;padding:4px 12px;border-radius:99px;background:#FFF3E0;color:#B45309;font-weight:600;border:1px solid #f0d080;">⏱ PQS — ${pqs.daysLeft}j restants</span>`
+          : '<span style="font-size:13px;padding:4px 12px;border-radius:99px;background:#fff0f0;color:#E24B4A;font-weight:600;border:1px solid #ffcdd2;">❌ PQS non réussi</span>'}
       ${fullData.fastSCValidated
-        ? '<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:#E8F5E9;color:#2E7D32;font-weight:600;border:1px solid #c8e6c9;">✅ Fast SC réussi</span>'
+        ? '<span style="font-size:13px;padding:4px 12px;border-radius:99px;background:#E8F5E9;color:#2E7D32;font-weight:600;border:1px solid #c8e6c9;">✅ Fast SC réussi</span>'
         : fastSCDays !== null && fastSCDays > 0
-          ? `<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:#f5f7fa;color:#6b7280;font-weight:600;border:1px solid #e5e7eb;">🚀 Fast SC — ${fastSCDays}j</span>`
-          : '<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:#f5f7fa;color:#9ca3af;font-weight:600;border:1px solid #e5e7eb;">🚀 Fast SC expiré</span>'}
+          ? `<span style="font-size:13px;padding:4px 12px;border-radius:99px;background:#f5f7fa;color:#6b7280;font-weight:600;border:1px solid #e5e7eb;">🚀 Fast SC — ${fastSCDays}j</span>`
+          : '<span style="font-size:13px;padding:4px 12px;border-radius:99px;background:#f5f7fa;color:#9ca3af;font-weight:600;border:1px solid #e5e7eb;">🚀 Fast SC expiré</span>'}
       ${fullData.fastECValidated
-        ? '<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:#E8F5E9;color:#2E7D32;font-weight:600;border:1px solid #c8e6c9;">✅ Fast EC réussi</span>'
+        ? '<span style="font-size:13px;padding:4px 12px;border-radius:99px;background:#E8F5E9;color:#2E7D32;font-weight:600;border:1px solid #c8e6c9;">✅ Fast EC réussi</span>'
         : fastECDays !== null && fastECDays > 0
-          ? `<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:#f5f7fa;color:#6b7280;font-weight:600;border:1px solid #e5e7eb;">⚡ Fast EC — ${fastECDays}j</span>`
-          : '<span style="font-size:11px;padding:3px 9px;border-radius:99px;background:#f5f7fa;color:#9ca3af;font-weight:600;border:1px solid #e5e7eb;">⚡ Fast EC expiré</span>'}
+          ? `<span style="font-size:13px;padding:4px 12px;border-radius:99px;background:#f5f7fa;color:#6b7280;font-weight:600;border:1px solid #e5e7eb;">⚡ Fast EC — ${fastECDays}j</span>`
+          : '<span style="font-size:13px;padding:4px 12px;border-radius:99px;background:#f5f7fa;color:#9ca3af;font-weight:600;border:1px solid #e5e7eb;">⚡ Fast EC expiré</span>'}
     </div>
     </div>
-    ${sponsorHtml}
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;margin-left:auto;">${sponsorHtml}${supportHtml}</div>
     </div>
   `;
 
@@ -10592,7 +10596,7 @@ window.pcDupLiveOpen = function (coll, id) {
     window.pcMenuClose();
   });
 })();
-(function () { var st = document.createElement('style'); st.textContent = '#top-header{margin:8px 12px 0 !important;border-radius:16px !important;box-shadow:inset 0 0 0 4px #FF681D !important;top:6px !important;padding:14px 22px !important;overflow:hidden}#top-header::after{left:4px !important;right:4px !important;bottom:4px !important;height:4px !important}#top-header > div:first-child > div > span:first-child{font-size:20px !important;letter-spacing:.2px}@media(max-width:768px){#top-header{margin:4px 6px 0 !important;padding:10px 14px !important}#top-header > div:first-child > div > span:first-child{font-size:16px !important}}.pm-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border:1px solid #d1d5db;border-radius:99px;background:#fff;color:#4b5563;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}.pm-chip.on{border-color:#1f2937;color:#1f2937;background:#f9fafb}.pm-chip i{width:7px;height:7px;border-radius:50%;display:inline-block}.pm-grp{border:1px solid #e5e7eb;border-radius:12px;background:#fff;overflow:hidden;margin-bottom:10px}.pm-grp-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid #eee;background:#f9fafb;font-weight:700;font-size:14px;color:#1f2937}.pm-grp-b{padding:8px 10px}.pm-sec{font-size:11px;font-weight:800;color:#6b7280;text-transform:uppercase;letter-spacing:.06em;margin:14px 0 6px}'; document.head.appendChild(st); })();
+(function () { var st = document.createElement('style'); st.textContent = '#top-header{margin:8px 12px 0 !important;border-radius:16px !important;box-shadow:inset 0 0 0 4px #FF681D !important;top:6px !important;padding:14px 22px !important;overflow:hidden}#top-header::after{left:4px !important;right:4px !important;bottom:4px !important;height:4px !important}@media(max-width:768px){#top-header{margin:4px 6px 0 !important;padding:10px 14px !important}}.pm-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border:1px solid #d1d5db;border-radius:99px;background:#fff;color:#4b5563;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}.pm-chip.on{border-color:#1f2937;color:#1f2937;background:#f9fafb}.pm-chip i{width:7px;height:7px;border-radius:50%;display:inline-block}.pm-grp{border:1px solid #e5e7eb;border-radius:12px;background:#fff;overflow:hidden;margin-bottom:10px}.pm-grp-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid #eee;background:#f9fafb;font-weight:700;font-size:14px;color:#1f2937}.pm-grp-b{padding:8px 10px}.pm-sec{font-size:11px;font-weight:800;color:#6b7280;text-transform:uppercase;letter-spacing:.06em;margin:14px 0 6px}'; document.head.appendChild(st); })();
 window.pcMenuClose = function () { Array.prototype.forEach.call(document.querySelectorAll('.pcm.open'), function (m) { m.classList.remove('open'); }); };
 window.pcMenuToggle = function (ev, id) {
   if (ev) ev.stopPropagation();
@@ -17258,7 +17262,7 @@ function majBuildLine() {
   var num = String(n.build).replace(/^\s*build\s*/i, '');
   el.title = n.title ? ('Build ' + num + ' : ' + n.title) : 'Voir les nouveautés';
   el.innerHTML = '📝 <b>Build ' + majEsc(num) + '</b>'
-    + (isNew ? ' <span style="background:#ef4444;color:#fff;border-radius:9px;padding:0 6px;font-size:9px;font-weight:700;">nouveau</span>' : '');
+    + (isNew ? ' <span title="Nouveau" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;vertical-align:middle;margin-left:3px;"></span>' : '');
   el.style.display = 'block';
 }
 function majUpdateBadge() {
