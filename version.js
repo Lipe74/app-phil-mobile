@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "17.7 - Promotions et pages courtes";
+  scope.APP_VERSION = "17.8 - Tableau de bord et pages";
 })();
