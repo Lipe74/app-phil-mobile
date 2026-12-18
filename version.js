@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "17.6 - Mes consultants et PQS";
+  scope.APP_VERSION = "17.6.1 - Admin notes de build";
 })();
