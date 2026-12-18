@@ -232,7 +232,7 @@
 
   /* Build 16.12 : nouveau design de l'admin, mêmes couleurs que le hub et les simulateurs (surcharge visuelle uniquement) */
   body { background: #f3f6fb; }
-  .header { background: #0b2a5b; border-bottom: none; position: relative; padding: 14px 20px 17px; }
+  .header { background: #a6261f; border-bottom: none; position: relative; padding: 14px 20px 17px; }
   .header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: linear-gradient(90deg,#FF681D 0 33%,#84BD00 33% 66%,#00A7FF 66% 100%); }
   .header h1 { color: #fff; }
   .header > div > div { color: rgba(255,255,255,.8) !important; }
@@ -249,11 +249,16 @@
   .adm-hd-pill { padding: 4px 12px; font-size: 12px; font-weight: 700; border-radius: 99px; background: #fff3e8; color: #9a3412; border: 1px solid #f3d3b5; white-space: nowrap; }
   .header .adm-hd-btn { width: 38px; height: 38px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.14); }
   @media (max-width: 768px) {
-    .adm-hd-right { order: 1; flex-basis: 100%; justify-content: space-between; }
-    .adm-hd-logo { order: 2; width: 80px; height: 80px; margin: 4px auto 0; }
-    .adm-hd-center { order: 4; flex-basis: 100%; margin-top: 6px; }
-    .header .adm-hd-center h1 { font-size: 18px; }
-    .adm-hd-sub { font-size: 13px; }
+    .header { padding: 10px 10px 15px; }
+    .adm-hd-logo { width: 48px; height: 48px; }
+    .adm-hd-center { margin: 0 8px; }
+    .header .adm-hd-center h1 { font-size: 15px; }
+    .adm-hd-sub { font-size: 11px; line-height: 1.25; margin-top: 2px; }
+    .adm-hd-right { flex-direction: column; align-items: flex-end; gap: 5px; }
+    .adm-hd-pill { padding: 2px 9px; font-size: 11px; }
+    .adm-ic { display: none; }
+    .header .adm-hd-btn { width: 30px; height: 30px; }
+    .header .adm-hd-btn svg { width: 15px; height: 15px; }
   }
   .menu-label { color: #0b2a5b; border-bottom: 2px solid #84BD00; padding-bottom: 5px; margin: 16px 0 8px; }
   .menu-label:first-child { margin-top: 0; }
@@ -311,7 +316,7 @@
       <button class="adm-hd-btn" onclick="adminLogout()" title="Déconnexion" aria-label="Déconnexion"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></button>
     </div>
   </div>
-  <script>(function(){var m=String(window.APP_VERSION||'').match(/^\s*(\d+(?:\.\d+){1,2})/),p=document.getElementById('adm-build-pill');if(m&&p){p.textContent='\uD83D\uDCDD Build '+m[1];p.style.display='';}})();</script>
+  <script>(function(){var m=String(window.APP_VERSION||'').match(/^\s*(\d+(?:\.\d+){1,2})/),p=document.getElementById('adm-build-pill');if(m&&p){p.innerHTML='<span class="adm-ic">\uD83D\uDCDD </span>Build '+m[1];p.style.display='';}})();</script>
 
   <div class="container">
 
@@ -2754,6 +2759,7 @@ const BN_PENDING = [
   { build: '17.3.2', title: "Commissions : comparer particulier et société", description: "- Simulateur de commissions : passer de « Particulier » à « Société / indépendant » garde tes quantités. Seule la colonne Soho-Indép. apparaît ou disparaît, et le total s'adapte : tu peux comparer le même dossier dans les deux cas d'un simple clic." },
   { build: '17.4', title: "Prospects, transférés et leads plus clairs", description: "- Prospects Clients et Prospects Consultants : la bande orange du haut est remplacée par des pastilles de statut, avec un bouton « Tous ». Le statut « Test » n'existe plus (les anciennes fiches Test restent dans les archives).\n- Sur chaque fiche prospect, la barre d'actions (statut, Contact, Rdv, Résultat, Relance, Offres, Éditer et menu « Plus ») est maintenant en haut : plus besoin de descendre tout en bas.\n- Les boutons de liste (Import, Doublons, Normaliser, Exporter vers mon GSM, Tout supprimer…) sont regroupés dans un menu « Outils ».\n- Nouvel onglet « Transférés » dans Prospects Clients : tu retrouves en lecture seule les fiches que tu as données à un autre consultant, avec leur statut actuel. Une copie de sécurité est gardée : si le destinataire supprime la fiche, tu peux toujours la consulter.\n- Un message s'affiche dès qu'un lead t'est transféré (au lancement de l'app ou en direct).\n- Agenda : les fiches converties, perdues ou archivées n'apparaissent plus dans « À venir » ni « En retard ».\n- Relation : sous chaque apporteur, tu vois ses prospects avec les boutons « Éditer » et « Archiver » sur place, et tu peux créer une nouvelle relation.\n- Gestion Clients et Gestion Consultants : fiches plus compactes (coordonnées sur une ligne, boutons regroupés), menu « Outils » et recherche dans Gestion Consultants." },
   { build: '17.5', title: "Contrats, leads et pub : nouveau style", description: "- Mes Contrats : la page s'ouvre maintenant sur la liste de tes contrats, avec des pastilles par état (Tous, Encodé, Activé…) et la recherche. Le bouton « Nouveau » ouvre le formulaire, et tu reviens à la liste après l'enregistrement. Plus de bandeau orange ni de bouton noir : l'import PDF, les statistiques et le recalcul des ASP sont dans le menu « Outils ».\n- Contrats, formulaire : les produits sont rangés dans des cadres (Mobile, Internet et TV), puis Énergie (Eneco) et Services (eBilling, Domiciliation) en dessous. Les champs rarement utilisés (société, TVA, adresse, n° de contrat) sont sous « Plus de champs », qui s'ouvre tout seul quand ils sont remplis.\n- Gestion des leads : même style que les autres écrans, avec pastilles de statut. Tu peux maintenant modifier un lead déjà transféré (infos, produits, origine, acompte max, PQS, cadeau, contact principal). Le consultant voit les changements avec la mention « modifié le … ». Le bouton est aussi dans l'onglet « Transférés ».\n- Rdvs, Agenda, Contacts et Référents Orange : même style sobre, avec un menu « Outils » pour l'import de la liste Smart.\n- En-tête de l'application : cadre orange et titre plus grand, comme dans les simulateurs.\n- Ma publicité : champ facultatif pour un lien vidéo YouTube ou Vimeo (ajouté à la fin du texte du post) et possibilité d'ajouter ta propre image à la place de l'illustration. L'image n'est pas enregistrée." },
+  { build: '17.9.4', title: "En-tête compact sur téléphone et admin en rouge", description: "- Sur téléphone, l'en-tête est beaucoup plus petit (hub et admin) : le logo est à gauche, le titre au centre, et la pastille Build est au-dessus des boutons à droite.\n- Admin : l'en-tête est maintenant rouge, pour bien le distinguer de l'application." },
   { build: '17.9.3', title: "Logo plus petit sur téléphone", description: "- Sur téléphone, le logo de l'en-tête est plus petit (hub et admin), pour laisser plus de place aux menus.\n- Admin : le logo de l'admin est utilisé dans l'en-tête, et la pastille Build est de nouveau à gauche avec le bouton Déconnexion à droite." },
   { build: '17.9.2', title: "En-tête de l'admin", description: "- L'en-tête de l'admin reprend celui de l'application : logo Phil-Mobile (centré sur téléphone), titre centré, pastille « Build » et bouton Déconnexion avec une vraie icône.\n- La pastille affiche maintenant le vrai numéro de build (au lieu de « Admin Build 17.5 »)." },
   { build: '17.9.1', title: "Logo de l'en-tête plus grand", description: "- Sur téléphone, le logo de l'application est plus grand et centré en haut de l'en-tête. La pastille Build et les boutons Actualiser et Déconnexion passent au-dessus, et le titre reste centré dessous.\n- Sur ordinateur, le logo est un peu plus grand.\n- Nouveau logo avec « L'application ».\n- Le bouton Déconnexion affiche maintenant une vraie icône." },
