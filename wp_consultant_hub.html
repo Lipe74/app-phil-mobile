@@ -10599,7 +10599,7 @@ window.pcDupLiveOpen = function (coll, id) {
     window.pcMenuClose();
   });
 })();
-(function () { var st = document.createElement('style'); st.textContent = '#top-header{margin:8px 12px 0 !important;border-radius:16px !important;box-shadow:inset 0 0 0 4px #FF681D !important;top:6px !important;padding:14px 22px !important;overflow:hidden}#top-header::after{left:4px !important;right:4px !important;bottom:4px !important;height:4px !important}@media(max-width:768px){#top-header{margin:4px 6px 0 !important;padding:8px 10px 12px !important}}.pm-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border:1px solid #d1d5db;border-radius:99px;background:#fff;color:#4b5563;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}.pm-chip.on{border-color:#1f2937;color:#1f2937;background:#f9fafb}.pm-chip i{width:7px;height:7px;border-radius:50%;display:inline-block}.pm-grp{border:1px solid #e5e7eb;border-radius:12px;background:#fff;overflow:hidden;margin-bottom:10px}.pm-grp-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid #eee;background:#f9fafb;font-weight:700;font-size:14px;color:#1f2937}.pm-grp-b{padding:8px 10px}.pm-sec{font-size:11px;font-weight:800;color:#6b7280;text-transform:uppercase;letter-spacing:.06em;margin:14px 0 6px}'; document.head.appendChild(st); })();
+(function () { var st = document.createElement('style'); st.textContent = '#top-header{margin:8px 12px 0 !important;border-radius:16px !important;box-shadow:inset 0 0 0 4px #FF681D !important;top:0 !important;padding:14px 22px !important;overflow:hidden}#top-header::after{left:4px !important;right:4px !important;bottom:4px !important;height:4px !important}@media(max-width:768px){#top-header{margin:4px 6px 0 !important;padding:8px 10px 12px !important}}.pm-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border:1px solid #d1d5db;border-radius:99px;background:#fff;color:#4b5563;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}.pm-chip.on{border-color:#1f2937;color:#1f2937;background:#f9fafb}.pm-chip i{width:7px;height:7px;border-radius:50%;display:inline-block}.pm-grp{border:1px solid #e5e7eb;border-radius:12px;background:#fff;overflow:hidden;margin-bottom:10px}.pm-grp-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid #eee;background:#f9fafb;font-weight:700;font-size:14px;color:#1f2937}.pm-grp-b{padding:8px 10px}.pm-sec{font-size:11px;font-weight:800;color:#6b7280;text-transform:uppercase;letter-spacing:.06em;margin:14px 0 6px}'; document.head.appendChild(st); })();
 window.pcMenuClose = function () { Array.prototype.forEach.call(document.querySelectorAll('.pcm.open'), function (m) { m.classList.remove('open'); }); };
 window.pcMenuToggle = function (ev, id) {
   if (ev) ev.stopPropagation();
@@ -11406,7 +11406,7 @@ function pcVcardText(p, kind) {
   var origine = (kind === 'co' ? 'Prospect Consultant · ' : 'Prospect Client · ') + owner;
   var src = kind === 'co' ? pcoNormSource(p.source) : (p.source || '');
   var note = [origine, p.statut || '', src].filter(Boolean).join(' · ');
-  return ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + esc(last) + ';' + esc(first) + ';;;', 'FN:' + esc(full || 'Contact'), 'ORG:' + esc(owner),
+  return ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + esc(last) + ';' + esc(first) + ';;;', 'FN:' + esc(full || 'Contact'), 'ORG:' + esc((kind === 'co' ? 'Prospect Consultant · ' : 'Prospect Client · ') + owner),
     tel ? 'TEL;TYPE=CELL:' + tel : '', p.email ? 'EMAIL;TYPE=INTERNET:' + esc(p.email) : '', 'NOTE:' + esc(note), 'END:VCARD'].filter(Boolean).join('\r\n');
 }
 function pcVcfDownload(text, filename) {
@@ -17386,6 +17386,8 @@ var CRMFACT_CTX = {
       if (mob && meta.smartphone) c.push({ id: 'smartphone', label: 'Smartphone dans l\'abonnement (client lié)' + (meta.smartphoneInfo ? ' : ' + meta.smartphoneInfo : ''), v: '1' });
       if (meta.smartphone && meta.finOffre) c.push({ id: 'date-fin-contrat', label: 'Fin de l\'offre conjointe', v: meta.finOffre });
       if (meta.easySwitch) c.push({ id: 'easyswitch', label: 'N° EasySwitch', v: meta.easySwitch });
+      var gsm1 = (meta.gsms || []).filter(function (g) { return /^\+324/.test(g); })[0];
+      if (gsm1) c.push({ id: 'tel', label: 'Téléphone (premier GSM de la facture)', v: pcTelFmt(gsm1) });
       var haveG = crmParseGsms((document.getElementById('pcl-gsms') || {}).value || ''), newG = (meta.gsms || []).filter(function (g) { return haveG.indexOf(g) < 0; });
       if (newG.length) c.push({ id: 'gsms', label: 'Lignes (GSM / fixe)', v: newG.map(function (g) { return pcTelFmt(g); }).join(', ') });
       return c;
@@ -17511,9 +17513,15 @@ function crmFactTypeOf(d) {
   if (soc && d.typeClient === 'Société') return 'Société';
   return d.typeClient === 'Particulier' ? 'Particulier' : '';
 }
+// Build 17.9.6 : retire la civilité (M, M., Mr, Mme, Mlle, Monsieur, Madame...) devant le nom d'une personne
+function crmFactStripCiv(t) {
+  var r = String(t || '').trim().replace(/^(?:m|mr|mme|mlle|monsieur|madame|mademoiselle|dhr|mevr)\.?\s+(?=\S)/i, '');
+  return r || String(t || '').trim();
+}
 function crmFactCleanMeta(d, file) {
   d = d || {};
   var n = parseFloat(d.montantTvac), typ = crmFactTypeOf(d);
+  if (typ !== 'Société' && !String(d.societe || '').trim()) d = Object.assign({}, d, { titulaire: crmFactStripCiv(d.titulaire) });
   return {
     name: file.name, uploadedAt: new Date().toISOString(),
     fournisseur: String(d.fournisseur || '').trim(), titulaire: pcNormName(String(d.titulaire || '').trim()),
@@ -17561,6 +17569,11 @@ function crmFactShowReview(d, meta) {
   var ctx = crmFactCtx();
   var rv = document.getElementById(ctx.review); if (!rv) return;
   meta.typeClient = crmFactTypeOf(d) || meta.typeClient;
+  // Build 17.9.6 : fiche sans nom + facture au nom d'une personne -> Prénom et Nom remplis automatiquement
+  if (!ctx.name() && meta.titulaire && meta.typeClient !== 'Société') {
+    ctx.setName(meta.titulaire);
+    crmFactStatus('ok', '✅ Nom du client : ' + meta.titulaire + ' (lu sur la facture). Vérifie puis clique sur Enregistrer.');
+  }
   var cand = ctx.cands(d, meta);
   var html = '', n = 0;
   cand.forEach(function (c) {

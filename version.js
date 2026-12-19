@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "17.9.5 - Détection de version";
+  scope.APP_VERSION = "17.9.6 - Factures et contacts GSM";
 })();
