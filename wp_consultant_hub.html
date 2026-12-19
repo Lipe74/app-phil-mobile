@@ -7797,8 +7797,14 @@ function ptsConsIsActive(x) { return /^(active|not qualified|pending|inactive)$/
 function ptsConsTracked(x) { return ptsConsIsActive(x) || /^new$/i.test(x.st || '') || !!x.via; }
 // Trimestres : 0 = trimestre de la signature ; amnistie = trimestres 0, 1 et 2 (Smartplan 6.2)
 function ptsConsQIdx(d) { return d.getFullYear() * 4 + Math.floor(d.getMonth() / 3); }
-function ptsConsQd(x) { var sd = ptsConsDate(x.sd); return sd ? ptsConsQIdx(new Date()) - ptsConsQIdx(sd) : null; }
-function ptsConsAmnEnd(x) { var sd = ptsConsDate(x.sd); if (!sd) return null; var i = ptsConsQIdx(sd) + 2; return new Date(Math.floor(i / 4), (i % 4 + 1) * 3, 0); }
+// Date de signature : celle du tableau, sinon la date de démarrage de son compte dans l'app (évite les fausses alertes sur un nouveau)
+function ptsConsSdOf(x) {
+  if (x.sd && ptsConsDate(x.sd)) return x.sd;
+  var u = ptsConsUser(x.id), f = u && u.startDate ? ptsConsDmy(u.startDate) : '';
+  return f && ptsConsDate(f) ? f : '';
+}
+function ptsConsQd(x) { var sd = ptsConsDate(ptsConsSdOf(x)); return sd ? ptsConsQIdx(new Date()) - ptsConsQIdx(sd) : null; }
+function ptsConsAmnEnd(x) { var sd = ptsConsDate(ptsConsSdOf(x)); if (!sd) return null; var i = ptsConsQIdx(sd) + 2; return new Date(Math.floor(i / 4), (i % 4 + 1) * 3, 0); }
 // Chiffres réseau déduits du tableau : directs actifs, consultants actifs, points de l'équipe (somme des Personal smart points)
 function ptsConsNet() {
   var fr = 0, co = 0, cp = 0;
@@ -8020,12 +8026,12 @@ function ptsConsStepVal(x, key) {
 }
 function ptsConsHasSteps(x) {
   if (ptsConsLv(x) !== 1 || !ptsConsTracked(x)) return false;
-  var d = ptsConsDays(x.sd);
+  var d = ptsConsDays(ptsConsSdOf(x));
   return !!ptsConsApp(x.id) || (d !== null && d <= ONB_DAYS) || Object.keys(x.ed || {}).length > 0;
 }
 function ptsConsFlags(x, cq, dq) {
-  var flags = [], d = ptsConsDays(x.sd), u = ptsConsUser(x.id), r = u && _pts.teamById ? _pts.teamById[u.id] : null;
-  var qd = ptsConsQd(x), st = String(x.st || '').toLowerCase(), guard = qd !== null && qd <= 1;   // pendant les 2 premiers trimestres : rien à surveiller
+  var flags = [], d = ptsConsDays(ptsConsSdOf(x)), u = ptsConsUser(x.id), r = u && _pts.teamById ? _pts.teamById[u.id] : null;
+  var qd = ptsConsQd(x), st = String(x.st || '').toLowerCase(), guard = qd === null || qd <= 1;   // 2 premiers trimestres (ou date de signature inconnue) : rien à surveiller
   if (ptsConsIsActive(x) && !guard && dq <= 30) {
     var q = r ? (r.qKey === cq.key ? (r.qAsp || 0) : 0) : null, dp = ptsConsDays(x.pc);
     if (st === 'active') {
@@ -8055,7 +8061,7 @@ function ptsConsFlags(x, cq, dq) {
 // Ligne d'aperçu sous le nom : statut, signature, amnistie / échéance de qualification, démarrage
 function ptsConsLine(x, f, cq) {
   var st = String(x.st || ''), low = st.toLowerCase(), p = [], col = { 'active': '#16a34a', 'not qualified': '#b45309', 'pending': '#b45309', 'inactive': '#b45309', 'new': '#2563eb', 'cancelled': '#b91c1c' }[low] || '#6b7280';
-  p.push(st ? '<b style="color:' + col + ';">' + pcEsc(st) + '</b>' + (x.sd ? ' · signé le ' + ptsConsFr(x.sd) : '') : '<span style="color:#b45309;">statut et points à compléter (import My Smart ou ✏️ Corriger)</span>' + (x.sd ? ' · arrivé le ' + ptsConsFr(x.sd) : ''));
+  p.push(st ? '<b style="color:' + col + ';">' + pcEsc(st) + '</b>' + (ptsConsSdOf(x) ? ' · signé le ' + ptsConsFr(ptsConsSdOf(x)) : ' · <span style="color:#b45309;">date de signature à compléter</span>') : '<span style="color:#b45309;">statut et points à compléter (import My Smart ou ✏️ Corriger)</span>' + (x.sd ? ' · arrivé le ' + ptsConsFr(x.sd) : ''));
   var end = ptsConsAmnEnd(x), cqe = cq.end.toLocaleDateString('fr-BE');
   if (!st) { /* via l'app : rien à afficher de plus */ }
   else if (low === 'new') p.push('pas encore activé');
