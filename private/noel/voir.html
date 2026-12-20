@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#062B68">
+<title>Vos photos du Marché de Noël - Phil-Mobile</title>
+<style>
+:root{--navy:#062B68;--bg:#f4f6fa;--card:#fff;--txt:#14213d;--mut:#5b6b88;--acc:#f97316;--line:#dfe5f0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.stripe{height:4px;background:linear-gradient(90deg,#f97316 0 33%,#84BD00 33% 66%,#00A7FF 66%)}
+header{background:var(--navy);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 16px 16px;text-align:center}
+header h1{margin:0;font-size:21px}
+header p{margin:4px 0 0;color:#b9cdf2;font-size:14px}
+main{max-width:900px;margin:0 auto;padding:16px}
+.lead{text-align:center;margin:4px 0 14px}
+.lead b{display:block;font-size:17px}
+.lead span{color:var(--mut);font-size:14px}
+.all{display:block;margin:0 auto 16px;background:var(--acc);color:#1a0a00;border:0;border-radius:12px;padding:14px 22px;font-size:16px;font-weight:700;cursor:pointer}
+.all:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.ph{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;color:inherit}
+.ph img{display:block;width:100%;height:auto;min-height:120px;background:#e6ebf4}
+.ph span{display:block;text-align:center;padding:10px;font-weight:700;font-size:14px;color:var(--navy)}
+.tip{margin:18px 0 0;text-align:center;color:var(--mut);font-size:13px;line-height:1.5}
+.msg{text-align:center;padding:50px 16px;color:var(--mut);font-size:16px;line-height:1.5}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:22px 16px calc(22px + env(safe-area-inset-bottom));line-height:1.6}
+footer a{color:var(--navy)}
+</style>
+</head>
+<body>
+<div class="stripe"></div>
+<header>
+  <h1>🎄 Vos photos du Marché de Noël</h1>
+  <p>Phil-Mobile · Zen-Connect</p>
+</header>
+<main>
+  <div class="msg" id="msg">Chargement de vos photos…</div>
+  <div id="content" hidden>
+    <div class="lead"><b id="title"></b><span id="count"></span></div>
+    <button class="all" id="bAll" type="button">⬇ Tout télécharger</button>
+    <div class="grid" id="grid"></div>
+    <p class="tip">Touchez une photo pour la télécharger.<br>Astuce : gardez le doigt appuyé sur une photo pour l’enregistrer directement dans votre galerie.</p>
+  </div>
+</main>
+<footer>
+  Merci de votre visite !<br>
+  Phil-Mobile · <a href="mailto:infos@phil-mobile.be">infos@phil-mobile.be</a> · <a href="tel:+32475240205">+32 475 24 02 05</a>
+</footer>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js';
+import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+
+const fbApp = initializeApp({
+  apiKey: 'AIzaSyDagghvP8ujE0fdUcYsOfmLaXps2ZSUexo',
+  authDomain: 'phil-mobile.firebaseapp.com',
+  projectId: 'phil-mobile',
+  storageBucket: 'phil-mobile.firebasestorage.app',
+  messagingSenderId: '193213939481',
+  appId: '1:193213939481:web:f8a750e89f0e645b62cf88'
+}, 'noel-public');
+const db = getFirestore(fbApp);
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function msg(t){ $('msg').innerHTML=t; $('msg').hidden=false; $('content').hidden=true; }
+function isHttps(u){ return typeof u==='string' && /^https:\/\//.test(u); }
+
+var files=[];
+
+function dl(url, name){
+  var a=document.createElement('a');
+  a.href=url; a.download=name||''; a.rel='noopener'; a.style.display='none';
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ a.remove(); }, 1000);
+}
+
+async function load(){
+  var id=new URLSearchParams(location.search).get('a');
+  if(!id || !/^[A-Za-z0-9_-]{8,64}$/.test(id)){ msg('Lien incomplet.<br>Scannez à nouveau le QR code.'); return; }
+  try{
+    var snap=await getDoc(doc(db,'noelAlbums',id));
+    if(!snap.exists()){ msg('Ces photos ne sont plus disponibles.<br>Contactez-nous : infos@phil-mobile.be'); return; }
+    var d=snap.data();
+    files=(d.files||[]).filter(function(f){ return f && isHttps(f.url); });
+    if(!files.length){ msg('Aucune photo dans ce groupe.'); return; }
+    $('title').textContent=d.label||'';
+    $('title').hidden=!d.label;
+    $('count').textContent=files.length+' photo'+(files.length>1?'s':'');
+    $('grid').innerHTML=files.map(function(f,i){
+      return '<a class="ph" href="'+esc(f.url)+'" download="'+esc(f.name||('photo-'+(i+1)+'.jpg'))+'">'+
+        '<img loading="lazy" decoding="async" alt="Photo '+(i+1)+'" src="'+esc(f.url)+'"><span>⬇ Télécharger</span></a>';
+    }).join('');
+    $('bAll').hidden=files.length<2;
+    $('msg').hidden=true; $('content').hidden=false;
+  }catch(e){
+    console.error(e);
+    msg('Impossible de charger les photos.<br>Vérifiez votre connexion puis rechargez la page.');
+  }
+}
+
+$('bAll').addEventListener('click', function(){
+  var b=this; b.disabled=true;
+  var i=0;
+  (function step(){
+    if(i>=files.length){ b.disabled=false; b.textContent='⬇ Tout télécharger'; return; }
+    b.textContent='Téléchargement '+(i+1)+' / '+files.length+'…';
+    dl(files[i].url, files[i].name); i++;
+    setTimeout(step, 900);
+  })();
+});
+
+load();
+</script>
+</body>
+</html>

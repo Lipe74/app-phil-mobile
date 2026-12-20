@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#062B68">
+<title>Marché de Noël - Phil-Mobile</title>
+<style>
+:root{
+  --bg:#0f1115;--card:#181b22;--card2:#1f232c;--line:#2a2f3a;--txt:#e8ebf1;--mut:#8f98a8;
+  --acc:#f97316;--ok:#2ecc71;--bad:#e5484d;--navy:#062B68;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+#splash{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);background:var(--bg);z-index:100;text-align:center;padding:20px}
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:100%;max-width:360px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.login-card h1{margin:0;text-align:center;font-size:20px}
+.login-card h1 span{color:var(--acc)}
+.login-card p{margin:0;text-align:center;color:var(--mut);font-size:13px}
+.login-card label{display:block;font-size:12px;font-weight:700;color:var(--mut)}
+.login-card input{display:block;width:100%;margin-top:4px;background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px 12px;font-size:16px;outline:none}
+.login-card input:focus{border-color:var(--acc)}
+.login-card button{background:var(--acc);color:#1a0a00;border:0;border-radius:10px;padding:12px;font-size:15px;font-weight:700;cursor:pointer}
+.login-card .err{color:var(--bad);font-size:13px}
+.stripe{height:3px;background:linear-gradient(90deg,#f97316 0 33%,#84BD00 33% 66%,#00A7FF 66%)}
+header{background:var(--navy);padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
+.top{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;max-width:1200px;margin:0 auto}
+h1.t{font-size:19px;margin:0}
+h1.t small{color:#9db4dd;font-size:11px;font-weight:400;margin-left:6px}
+.out{background:transparent;color:#cfe0ff;border:1px solid #3b5a93;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
+main{padding:16px;max-width:1200px;margin:0 auto}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}
+.panel h2{margin:0 0 12px;font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row input[type=text]{flex:1 1 220px;background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px 12px;font-size:16px;outline:none}
+.row input[type=text]:focus{border-color:var(--acc)}
+.btn{background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#1a0a00}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:default}
+#drop{margin-top:12px;border:2px dashed var(--line);border-radius:12px;padding:22px 12px;text-align:center;color:var(--mut);font-size:14px;cursor:pointer;transition:border-color .15s,background .15s}
+#drop.over{border-color:var(--acc);background:var(--card2);color:var(--txt)}
+#picked{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+#picked .th{position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;background:var(--card2)}
+#picked .th img{width:100%;height:100%;object-fit:cover;display:block}
+#picked .th button{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:13px;line-height:1;cursor:pointer;padding:0}
+#info{margin-top:10px;font-size:13px;color:var(--mut)}
+#prog{margin-top:12px}
+.bar{height:8px;background:var(--card2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--ok));transition:width .2s}
+#progTxt{margin-top:6px;font-size:13px;color:var(--mut)}
+.albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.al{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.al .hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.al .nm{font-weight:700;font-size:15px;word-break:break-word}
+.al .meta{color:var(--mut);font-size:12px;white-space:nowrap}
+.al .ths{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.al .ths img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--card2);display:block}
+.al .acts{display:flex;gap:6px;flex-wrap:wrap}
+.al .acts .btn{padding:8px 10px;font-size:13px}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+#qrOv{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+#qrBox{background:#fff;color:#111;border-radius:18px;padding:22px;max-width:560px;width:100%;text-align:center;max-height:96vh;overflow:auto}
+#qrBox h3{margin:0 0 4px;font-size:20px}
+#qrBox p{margin:0 0 12px;color:#555;font-size:14px}
+#qrImg{display:block;margin:0 auto;width:min(80vw,62vh,420px);height:auto;image-rendering:pixelated}
+#qrUrl{margin:12px 0 4px;font-size:12px;color:#555;word-break:break-all}
+#qrBox .btn{background:#eee;color:#111;border-color:#ccc;margin:6px 4px 0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:9px 14px;border-radius:10px;font-size:13px;display:none;z-index:80;max-width:90vw;text-align:center}
+#toast.error{border-color:var(--bad);color:#ffb4b6}
+</style>
+</head>
+<body>
+<div id="splash">Chargement…</div>
+
+<div id="login" hidden>
+  <form class="login-card" id="loginForm">
+    <h1>Marché de Noël <span>Photos</span></h1>
+    <p>Accès privé</p>
+    <label>E-mail<input name="email" type="email" autocomplete="username" value="infos@phil-mobile.be" required></label>
+    <label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="loginErr" hidden></p>
+    <button type="submit">Se connecter</button>
+  </form>
+</div>
+
+<div id="app" hidden>
+<div class="stripe"></div>
+<header>
+  <div class="top">
+    <h1 class="t">🎄 Marché de Noël · Photos<small>Build 1</small></h1>
+    <button class="out" id="bOut" type="button">Déconnexion</button>
+  </div>
+</header>
+<main>
+  <section class="panel">
+    <h2>Nouveau groupe de photos</h2>
+    <div class="row">
+      <input id="label" type="text" maxlength="60" placeholder="Nom (facultatif) : ex. Famille Dupont" autocomplete="off">
+      <button class="btn" id="bPick" type="button">📷 Choisir des photos</button>
+      <button class="btn main" id="bSend" type="button" disabled>Envoyer et créer le QR code</button>
+    </div>
+    <div id="drop">Glisse les photos ici ou clique pour les choisir</div>
+    <input id="files" type="file" accept="image/*" multiple hidden>
+    <div id="picked"></div>
+    <div id="info"></div>
+    <div id="prog" hidden>
+      <div class="bar"><i id="progBar"></i></div>
+      <div id="progTxt"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 style="font-size:16px;margin:0 0 12px">Groupes envoyés <span id="nAlbums" style="color:var(--mut);font-weight:400"></span></h2>
+    <div class="albums" id="albums"></div>
+    <div class="empty" id="empty" hidden>Aucun groupe pour l’instant.</div>
+  </section>
+</main>
+</div>
+
+<div id="qrOv" hidden>
+  <div id="qrBox">
+    <h3 id="qrTitle">Scanne pour récupérer tes photos</h3>
+    <p id="qrSub"></p>
+    <img id="qrImg" alt="QR code">
+    <div id="qrUrl"></div>
+    <button class="btn" id="qrCopy" type="button">Copier le lien</button>
+    <button class="btn" id="qrOpen" type="button">Ouvrir la page</button>
+    <button class="btn" id="qrClose" type="button">Fermer</button>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="qrcode.js"></script>
+<script>
+// Filet de sécurité : si Firebase ne se charge pas (pas de connexion)
+setTimeout(function(){ var s=document.getElementById('splash'); if(s) s.innerHTML='Impossible de charger la connexion.<br>Vérifie ta connexion internet puis recharge la page.'; }, 10000);
+</script>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js';
+import { getFirestore, collection, doc, setDoc, deleteDoc, query, orderBy, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+import { getStorage, ref as sRef, uploadBytesResumable, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-storage.js';
+
+const OWNER = 'infos@phil-mobile.be';
+const fbApp = initializeApp({
+  apiKey: 'AIzaSyDagghvP8ujE0fdUcYsOfmLaXps2ZSUexo',
+  authDomain: 'phil-mobile.firebaseapp.com',
+  projectId: 'phil-mobile',
+  storageBucket: 'phil-mobile.firebasestorage.app',
+  messagingSenderId: '193213939481',
+  appId: '1:193213939481:web:f8a750e89f0e645b62cf88'
+}, 'noel'); // nom distinct : la session Noël ne remplace pas celle du Hub
+const auth = getAuth(fbApp);
+const db = getFirestore(fbApp);
+const storage = getStorage(fbApp);
+
+const COL = 'noelAlbums';
+const MAX_MB = 25;       // doit rester inférieur ou égal à la limite des règles Storage
+const PARALLEL = 3;
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function toast(m, isErr){ var t=$('toast'); t.textContent=m; t.className=isErr?'error':''; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){ t.style.display='none'; }, isErr?7000:2400); }
+function fsErr(e){
+  console.error(e);
+  var c = e && e.code || '';
+  if(c==='permission-denied' || c==='storage/unauthorized') return 'Accès refusé : vérifie que les règles Firebase du Marché de Noël sont bien publiées.';
+  if(c==='storage/canceled') return 'Envoi annulé.';
+  return 'Erreur : ' + ((e && e.message) || e);
+}
+
+// ---------- Fichiers choisis ----------
+var picked = [];   // { file, url }
+var busy = false;
+
+function fmtMo(n){ return (n/1048576).toFixed(1).replace('.', ',') + ' Mo'; }
+function renderPicked(){
+  var h='';
+  picked.forEach(function(p,i){
+    h+='<div class="th"><img alt="" src="'+p.url+'"><button type="button" data-rm="'+i+'" aria-label="Retirer">×</button></div>';
+  });
+  $('picked').innerHTML=h;
+  var tot=picked.reduce(function(a,p){ return a+p.file.size; },0);
+  $('info').textContent = picked.length ? picked.length+' photo'+(picked.length>1?'s':'')+' · '+fmtMo(tot) : '';
+  $('bSend').disabled = busy || !picked.length;
+}
+function addFiles(list){
+  var skipped=0;
+  Array.prototype.forEach.call(list, function(f){
+    if(!/^image\//.test(f.type)){ skipped++; return; }
+    if(f.size > MAX_MB*1048576){ toast(f.name+' dépasse '+MAX_MB+' Mo : ignorée.', true); return; }
+    picked.push({ file:f, url:URL.createObjectURL(f) });
+  });
+  if(skipped) toast(skipped+' fichier'+(skipped>1?'s':'')+' ignoré'+(skipped>1?'s':'')+' (pas une image).', true);
+  renderPicked();
+}
+function clearPicked(){
+  picked.forEach(function(p){ URL.revokeObjectURL(p.url); });
+  picked=[]; renderPicked();
+}
+
+// ---------- Identifiant de groupe non devinable ----------
+function newId(){
+  var a=new Uint8Array(16); crypto.getRandomValues(a);
+  return Array.prototype.map.call(a,function(b){ return ('0'+b.toString(16)).slice(-2); }).join('');
+}
+function extOf(f){
+  var t=(f.type||'').toLowerCase();
+  if(t==='image/png') return 'png';
+  if(t==='image/webp') return 'webp';
+  if(t==='image/heic' || t==='image/heif') return 'heic';
+  if(t==='image/gif') return 'gif';
+  return 'jpg';
+}
+function albumUrl(id){ return new URL('voir.html?a='+encodeURIComponent(id), location.href).href; }
+
+// ---------- Envoi ----------
+function uploadOne(id, idx, file){
+  var ext=extOf(file);
+  var path='noel/'+id+'/'+(idx+1)+'-'+newId().slice(0,6)+'.'+ext;
+  var r=sRef(storage, path);
+  var task=uploadBytesResumable(r, file, {
+    contentType: file.type || 'image/jpeg',
+    contentDisposition: 'attachment; filename="photo-'+(idx+1)+'.'+ext+'"',
+    cacheControl: 'public,max-age=31536000'
+  });
+  return new Promise(function(resolve,reject){
+    task.on('state_changed', function(s){ uploadOne.onBytes && uploadOne.onBytes(idx, s.bytesTransferred); }, reject, function(){
+      getDownloadURL(r).then(function(url){ resolve({ path:path, url:url, name:'photo-'+(idx+1)+'.'+ext }); }, reject);
+    });
+  });
+}
+
+async function send(){
+  if(busy || !picked.length) return;
+  busy=true; $('bSend').disabled=true; $('bPick').disabled=true;
+  var id=newId(), label=$('label').value.trim();
+  var list=picked.slice();
+  var total=list.reduce(function(a,p){ return a+p.file.size; },0) || 1;
+  var done=new Array(list.length).fill(0), results=new Array(list.length), doneCount=0, next=0, failed=null;
+  $('prog').hidden=false;
+  function upd(){
+    var sum=done.reduce(function(a,b){ return a+b; },0);
+    $('progBar').style.width=Math.min(100, sum*100/total)+'%';
+    $('progTxt').textContent='Envoi : '+doneCount+' / '+list.length+' photo'+(list.length>1?'s':'');
+  }
+  uploadOne.onBytes=function(i,b){ done[i]=b; upd(); };
+  upd();
+  async function worker(){
+    while(!failed){
+      var i=next++; if(i>=list.length) return;
+      try{
+        results[i]=await uploadOne(id,i,list[i].file);
+        done[i]=list[i].file.size; doneCount++; upd();
+      }catch(e){ failed=e; }
+    }
+  }
+  try{
+    await Promise.all(Array.from({length:Math.min(PARALLEL,list.length)}, worker));
+    if(failed) throw failed;
+    await setDoc(doc(db, COL, id), { label:label, count:results.length, files:results, createdAt:serverTimestamp() });
+    clearPicked(); $('label').value='';
+    showQr(id, label, results.length);
+  }catch(e){
+    toast(fsErr(e), true);
+    // Nettoyage des photos déjà envoyées de ce groupe incomplet
+    results.forEach(function(r){ if(r) deleteObject(sRef(storage, r.path)).catch(function(){}); });
+  }finally{
+    uploadOne.onBytes=null;
+    busy=false; $('bPick').disabled=false; $('prog').hidden=true; $('progBar').style.width='0';
+    renderPicked();
+  }
+}
+
+// ---------- QR code ----------
+var qrCur='';
+function showQr(id, label, count){
+  qrCur=albumUrl(id);
+  var qr=qrcode(0,'M'); qr.addData(qrCur); qr.make();
+  $('qrImg').src=qr.createDataURL(12,4);
+  $('qrTitle').textContent = label ? label : 'Tes photos du Marché de Noël';
+  $('qrSub').textContent = 'Scanne ce QR code avec ton téléphone · '+count+' photo'+(count>1?'s':'');
+  $('qrUrl').textContent = qrCur;
+  $('qrOv').hidden=false;
+}
+function copyText(t){
+  if(navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t);
+  return new Promise(function(res,rej){
+    try{ var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); res(); }catch(e){ rej(e); }
+  });
+}
+
+// ---------- Liste des groupes ----------
+var albums=[];
+function fmtDate(ts){
+  var d = ts && ts.toDate ? ts.toDate() : null; if(!d) return '';
+  return d.toLocaleDateString('fr-BE',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit'});
+}
+function renderAlbums(){
+  $('nAlbums').textContent = albums.length ? '('+albums.length+')' : '';
+  $('empty').hidden = albums.length>0;
+  $('albums').innerHTML = albums.map(function(a){
+    var f=a.files||[];
+    var ths=f.slice(0,4).map(function(x){ return '<img loading="lazy" alt="" src="'+esc(x.url)+'">'; }).join('');
+    return '<div class="al" data-id="'+esc(a.id)+'">'+
+      '<div class="hd"><div class="nm">'+esc(a.label||'Sans nom')+'</div><div class="meta">'+f.length+' photo'+(f.length>1?'s':'')+' · '+esc(fmtDate(a.createdAt))+'</div></div>'+
+      '<div class="ths">'+ths+'</div>'+
+      '<div class="acts">'+
+        '<button class="btn main" type="button" data-act="qr">QR code</button>'+
+        '<button class="btn" type="button" data-act="copy">Copier le lien</button>'+
+        '<button class="btn danger" type="button" data-act="del">Supprimer</button>'+
+      '</div></div>';
+  }).join('');
+}
+async function delAlbum(a){
+  if(!confirm('Supprimer ce groupe et ses '+(a.files||[]).length+' photo(s) ? Le QR code ne fonctionnera plus.')) return;
+  try{
+    await Promise.all((a.files||[]).map(function(x){ return deleteObject(sRef(storage, x.path)).catch(function(e){ if(!e || e.code!=='storage/object-not-found') throw e; }); }));
+    await deleteDoc(doc(db, COL, a.id));
+    toast('Groupe supprimé');
+  }catch(e){ toast(fsErr(e), true); }
+}
+
+// ---------- Événements ----------
+function bindUI(){
+  $('bPick').addEventListener('click', function(){ $('files').click(); });
+  $('drop').addEventListener('click', function(){ $('files').click(); });
+  $('files').addEventListener('change', function(){ addFiles(this.files); this.value=''; });
+  ['dragenter','dragover'].forEach(function(n){ $('drop').addEventListener(n,function(e){ e.preventDefault(); $('drop').classList.add('over'); }); });
+  ['dragleave','drop'].forEach(function(n){ $('drop').addEventListener(n,function(e){ e.preventDefault(); $('drop').classList.remove('over'); }); });
+  $('drop').addEventListener('drop', function(e){ if(e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+  $('picked').addEventListener('click', function(e){
+    var b=e.target.closest('[data-rm]'); if(!b || busy) return;
+    var i=parseInt(b.getAttribute('data-rm'),10);
+    URL.revokeObjectURL(picked[i].url); picked.splice(i,1); renderPicked();
+  });
+  $('bSend').addEventListener('click', send);
+  $('albums').addEventListener('click', function(e){
+    var b=e.target.closest('[data-act]'); if(!b) return;
+    var id=b.closest('.al').getAttribute('data-id');
+    var a=albums.filter(function(x){ return x.id===id; })[0]; if(!a) return;
+    var act=b.getAttribute('data-act');
+    if(act==='qr') showQr(a.id, a.label, (a.files||[]).length);
+    else if(act==='copy') copyText(albumUrl(a.id)).then(function(){ toast('Lien copié'); }, function(){ toast('Copie impossible', true); });
+    else if(act==='del') delAlbum(a);
+  });
+  $('qrClose').addEventListener('click', function(){ $('qrOv').hidden=true; });
+  $('qrOv').addEventListener('click', function(e){ if(e.target===$('qrOv')) $('qrOv').hidden=true; });
+  $('qrCopy').addEventListener('click', function(){ copyText(qrCur).then(function(){ toast('Lien copié'); }, function(){ toast('Copie impossible', true); }); });
+  $('qrOpen').addEventListener('click', function(){ window.open(qrCur, '_blank', 'noopener'); });
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape') $('qrOv').hidden=true; });
+  $('bOut').addEventListener('click', function(){ signOut(auth).then(function(){ location.reload(); }); });
+}
+
+// ---------- Connexion ----------
+$('loginForm').addEventListener('submit', async function(ev){
+  ev.preventDefault();
+  var f=ev.target, err=$('loginErr'); err.hidden=true;
+  try{
+    await signInWithEmailAndPassword(auth, f.email.value.trim(), f.password.value);
+    f.password.value='';
+  }catch(e){
+    err.textContent = e.code==='auth/network-request-failed' ? 'Pas de connexion internet.' : 'Identifiants incorrects.';
+    err.hidden=false;
+  }
+});
+
+var unsub=null, uiReady=false;
+onAuthStateChanged(auth, async function(user){
+  if(unsub){ unsub(); unsub=null; }
+  if(user && (user.email||'').toLowerCase()!==OWNER){
+    await signOut(auth);
+    toast('Ce compte n’a pas accès à cette page.', true);
+    return;
+  }
+  var sp=$('splash'); if(sp) sp.remove();
+  $('login').hidden=!!user;
+  $('app').hidden=!user;
+  if(!user) return;
+  if(!uiReady){ bindUI(); uiReady=true; }
+  renderPicked();
+  unsub=onSnapshot(query(collection(db, COL), orderBy('createdAt','desc')), function(snap){
+    albums=snap.docs.map(function(d){ var x=d.data(); x.id=d.id; return x; });
+    renderAlbums();
+  }, function(e){ toast(fsErr(e), true); });
+});
+</script>
+</body>
+</html>
