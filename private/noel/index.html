@@ -8,7 +8,14 @@
 <meta http-equiv="Expires" content="0">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#062B68">
-<title>Marché de Noël - Phil-Mobile</title>
+<title>Phil-Mobile Photos</title>
+<link rel="manifest" href="manifest.json?v=7">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Phil Photos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{
   --bg:#0f1115;--card:#181b22;--card2:#1f232c;--line:#2a2f3a;--txt:#e8ebf1;--mut:#8f98a8;
@@ -88,6 +95,10 @@ main{padding:16px;max-width:1200px;margin:0 auto}
   #lbSide{flex:0 0 auto;width:100%}
   .lbnav{width:40px;height:56px;font-size:28px}
 }
+.fbar .lbl{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
+.fbar select{flex:1 1 200px;min-width:0;background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px 12px;font-size:16px;outline:none}
+.fbar select:focus{border-color:var(--acc)}
+#fEdit{margin-top:10px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:9px 14px;border-radius:10px;font-size:13px;display:none;z-index:80;max-width:90vw;text-align:center}
 #toast.error{border-color:var(--bad);color:#ffb4b6}
 </style>
@@ -97,7 +108,7 @@ main{padding:16px;max-width:1200px;margin:0 auto}
 
 <div id="login" hidden>
   <form class="login-card" id="loginForm">
-    <h1>Marché de Noël <span>Photos</span></h1>
+    <h1>Phil-Mobile <span>Photos</span></h1>
     <p>Accès privé</p>
     <label>E-mail<input name="email" type="email" autocomplete="username" value="infos@phil-mobile.be" required></label>
     <label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
@@ -110,13 +121,28 @@ main{padding:16px;max-width:1200px;margin:0 auto}
 <div class="stripe"></div>
 <header>
   <div class="top">
-    <h1 class="t">🎄 Marché de Noël · Photos<small>Build 6</small></h1>
+    <h1 class="t">🎄 Phil-Mobile · Photos<small>Build 7</small></h1>
     <button class="out" id="bOut" type="button">Déconnexion</button>
   </div>
 </header>
 <main>
+  <section class="panel fbar">
+    <div class="lbl">Dossier</div>
+    <div class="row">
+      <select id="folderSel" aria-label="Dossier"></select>
+      <button class="btn" id="fNew" type="button">＋ Nouveau</button>
+      <button class="btn" id="fRen" type="button">✏️ Renommer</button>
+      <button class="btn danger" id="fDel" type="button">🗑 Supprimer</button>
+    </div>
+    <div class="row" id="fEdit" hidden>
+      <input id="fName" type="text" maxlength="40" placeholder="Nom du dossier : ex. Marché de Pâques" autocomplete="off">
+      <button class="btn main" id="fOk" type="button">Valider</button>
+      <button class="btn" id="fCancel" type="button">Annuler</button>
+    </div>
+  </section>
+
   <section class="panel">
-    <h2>Nouveau groupe de photos</h2>
+    <h2 id="upTitle">Envoyer des photos</h2>
     <div class="row">
       <input id="label" type="text" maxlength="60" placeholder="Nom (facultatif) : ex. Famille Dupont" autocomplete="off">
       <button class="btn" id="bPick" type="button">📷 Choisir des photos</button>
@@ -134,9 +160,9 @@ main{padding:16px;max-width:1200px;margin:0 auto}
   </section>
 
   <section id="listSec">
-    <h2 style="font-size:16px;margin:0 0 12px">Groupes envoyés <span id="nAlbums" style="color:var(--mut);font-weight:400"></span></h2>
+    <h2 style="font-size:16px;margin:0 0 12px"><span id="listTitle">Photos envoyées</span> <span id="nAlbums" style="color:var(--mut);font-weight:400"></span></h2>
     <div class="albums" id="albums"></div>
-    <div class="empty" id="empty" hidden>Aucun groupe pour l’instant.</div>
+    <div class="empty" id="empty" hidden>Aucune photo dans ce dossier pour l’instant.</div>
   </section>
 </main>
 </div>
@@ -277,11 +303,10 @@ function extOf(f){
 function albumUrl(id){ return new URL('voir.html?a='+encodeURIComponent(id), location.href).href; }
 
 // ---------- Envoi ----------
-// Nom automatique si le champ est vide : « Photo 14h05 · 2 » ; si un nom est saisi : « Nom 2 » (plusieurs photos)
-// Prochain numéro « Photo N » : plus grand numéro déjà présent dans la liste + 1
+// Prochain numéro « Photo N » : plus grand numéro déjà présent dans le dossier actif + 1
 function nextPhotoNumber(){
   var max=0;
-  albums.forEach(function(a){
+  visAlbums().forEach(function(a){
     var m=/^Photo (\d+)$/.exec(a.label||'');
     if(m){ var n=parseInt(m[1],10); if(n>max) max=n; }
   });
@@ -310,8 +335,9 @@ function uploadOne(id, nameIdx, file, progIdx){
 
 async function send(){
   if(busy || converting || !picked.length) return;
+  if(!fLoaded){ toast('Chargement des dossiers…', true); return; }
   busy=true; $('bSend').disabled=true; $('bPick').disabled=true; $('perPhoto').disabled=true;
-  var list=picked.slice(), base=$('label').value.trim(), per=$('perPhoto').checked, start=nextPhotoNumber();
+  var list=picked.slice(), base=$('label').value.trim(), per=$('perPhoto').checked, start=nextPhotoNumber(), fid=curFolder, fname=curName();
   var total=list.reduce(function(a,p){ return a+p.file.size; },0) || 1;
   // jobs : un envoi par photo ; items : un groupe (donc un QR code) par photo, ou un seul groupe pour toutes
   var items = per
@@ -345,10 +371,10 @@ async function send(){
     if(failed) throw failed;
     await Promise.all(items.map(function(it){
       created.push(it.id);
-      return setDoc(doc(db, COL, it.id), { label:it.label, count:it.files.length, files:it.files, createdAt:serverTimestamp() });
+      return setDoc(doc(db, COL, it.id), { label:it.label, count:it.files.length, files:it.files, folder:fid, createdAt:serverTimestamp() });
     }));
     clearPicked(); $('label').value='';
-    toast(list.length+' photo'+(list.length>1?'s':'')+' envoyée'+(list.length>1?'s':'')+' ✔');
+    toast(list.length+' photo'+(list.length>1?'s':'')+' envoyée'+(list.length>1?'s':'')+' dans « '+fname+' » ✔');
     var sec=$('listSec'); if(sec) window.scrollTo({ top:Math.max(0, sec.offsetTop-10), behavior:'smooth' });
   }catch(e){
     toast(fsErr(e), true);
@@ -394,14 +420,74 @@ function copyText(t){
 
 // ---------- Liste des groupes ----------
 var albums=[];
+
+// ---------- Dossiers ----------
+var DEF_FOLDER={ id:'noel', name:'Marché de Noël' };  // dossier d'origine : reçoit aussi les anciens groupes sans champ « folder »
+var FDOC='_dossiers';                                  // document réservé : liste des dossiers (sans createdAt, donc absent de la liste des groupes)
+function loadCur(){ try{ return localStorage.getItem('noelFolder')||''; }catch(e){ return ''; } }
+function saveCur(){ try{ localStorage.setItem('noelFolder', curFolder); }catch(e){} }
+var folders=[DEF_FOLDER], curFolder=loadCur()||DEF_FOLDER.id, fMode='', fLoaded=false;
+function folderOf(a){ return a.folder||DEF_FOLDER.id; }
+function visAlbums(){ return albums.filter(function(a){ return folderOf(a)===curFolder; }); }
+function photosIn(id){ return albums.reduce(function(n,a){ return folderOf(a)===id ? n+(a.files||[]).length : n; }, 0); }
+function curName(){ var f=folders.find(function(x){ return x.id===curFolder; }); return f ? f.name : ''; }
+function renderFolders(){
+  if(!folders.some(function(f){ return f.id===curFolder; })){ curFolder=folders[0].id; saveCur(); }
+  $('folderSel').innerHTML = folders.map(function(f){
+    var n=photosIn(f.id);
+    return '<option value="'+esc(f.id)+'"'+(f.id===curFolder?' selected':'')+'>'+esc(f.name)+' ('+n+' photo'+(n>1?'s':'')+')</option>';
+  }).join('');
+  $('fDel').disabled = folders.length<2;
+  $('upTitle').textContent = 'Envoyer des photos dans « '+curName()+' »';
+  $('listTitle').textContent = 'Photos du dossier « '+curName()+' »';
+}
+function refresh(){ if(fLoaded) renderFolders(); renderAlbums(); }
+function saveFolders(list){ return setDoc(doc(db, COL, FDOC), { list:list, updatedAt:serverTimestamp() }); }
+function openEdit(mode){
+  fMode=mode; $('fEdit').hidden=false;
+  $('fName').value = mode==='ren' ? curName() : '';
+  $('fOk').textContent = mode==='ren' ? 'Renommer' : 'Créer le dossier';
+  $('fName').focus(); if(mode==='ren') $('fName').select();
+}
+function closeEdit(){ fMode=''; $('fEdit').hidden=true; }
+async function okEdit(){
+  var name=$('fName').value.trim().replace(/\s+/g,' ');
+  if(!name){ toast('Donne un nom au dossier.', true); return; }
+  var self = fMode==='ren' ? curFolder : '';
+  if(folders.some(function(f){ return f.id!==self && f.name.toLowerCase()===name.toLowerCase(); })){ toast('Ce nom existe déjà.', true); return; }
+  try{
+    if(fMode==='new'){
+      var id='f'+newId().slice(0,10);
+      await saveFolders(folders.concat([{ id:id, name:name }]));
+      curFolder=id; saveCur(); toast('Dossier créé ✔');
+    }else{
+      await saveFolders(folders.map(function(f){ return f.id===curFolder ? { id:f.id, name:name } : f; }));
+      toast('Dossier renommé ✔');
+    }
+    closeEdit(); refresh();
+  }catch(e){ toast(fsErr(e), true); }
+}
+async function delFolder(){
+  if(folders.length<2){ toast('Impossible de supprimer le dernier dossier.', true); return; }
+  var id=curFolder, inF=albums.filter(function(a){ return folderOf(a)===id; }), n=photosIn(id);
+  if(!confirm('Supprimer le dossier « '+curName()+' » avec ses '+n+' photo'+(n>1?'s':'')+' ? Les QR codes ne fonctionneront plus. Cette action est définitive.')) return;
+  var rest=folders.filter(function(f){ return f.id!==id; });
+  try{
+    await Promise.all(inF.map(purgeAlbum));
+    await saveFolders(rest);
+    curFolder=rest[0].id; saveCur(); closeEdit(); refresh();
+    toast('Dossier supprimé');
+  }catch(e){ toast(fsErr(e), true); }
+}
 function fmtDate(ts){
   var d = ts && ts.toDate ? ts.toDate() : null; if(!d) return '';
   return d.toLocaleDateString('fr-BE',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit'});
 }
 function renderAlbums(){
-  $('nAlbums').textContent = albums.length ? '('+albums.length+')' : '';
-  $('empty').hidden = albums.length>0;
-  $('albums').innerHTML = albums.map(function(a){
+  var vis=visAlbums();
+  $('nAlbums').textContent = vis.length ? '('+vis.length+')' : '';
+  $('empty').hidden = vis.length>0;
+  $('albums').innerHTML = vis.map(function(a){
     var f=a.files||[];
     var ths=f.slice(0,4).map(function(x){ return '<img loading="lazy" alt="" data-open="1" src="'+esc(x.url)+'">'; }).join('');
     return '<div class="al" data-id="'+esc(a.id)+'">'+
@@ -414,13 +500,14 @@ function renderAlbums(){
       '</div></div>';
   }).join('');
 }
+async function purgeAlbum(a){
+  await Promise.all((a.files||[]).map(function(x){ return deleteObject(sRef(storage, x.path)).catch(function(e){ if(!e || e.code!=='storage/object-not-found') throw e; }); }));
+  await deleteDoc(doc(db, COL, a.id));
+}
 async function delAlbum(a){
   if(!confirm('Supprimer ce groupe et ses '+(a.files||[]).length+' photo(s) ? Le QR code ne fonctionnera plus.')) return;
-  try{
-    await Promise.all((a.files||[]).map(function(x){ return deleteObject(sRef(storage, x.path)).catch(function(e){ if(!e || e.code!=='storage/object-not-found') throw e; }); }));
-    await deleteDoc(doc(db, COL, a.id));
-    toast('Groupe supprimé');
-  }catch(e){ toast(fsErr(e), true); }
+  try{ await purgeAlbum(a); toast('Groupe supprimé'); }
+  catch(e){ toast(fsErr(e), true); }
 }
 
 // ---------- Événements ----------
@@ -437,15 +524,27 @@ function bindUI(){
     URL.revokeObjectURL(picked[i].url); picked.splice(i,1); renderPicked();
   });
   $('bSend').addEventListener('click', send);
+  function lockedBusy(){ if(busy){ toast('Envoi en cours : patiente un instant.', true); return true; } return false; }
+  $('folderSel').addEventListener('change', function(){
+    if(lockedBusy()){ renderFolders(); return; }
+    curFolder=this.value; saveCur(); closeEdit(); refresh();
+  });
+  $('fNew').addEventListener('click', function(){ if(!lockedBusy()) openEdit('new'); });
+  $('fRen').addEventListener('click', function(){ if(!lockedBusy()) openEdit('ren'); });
+  $('fDel').addEventListener('click', function(){ if(!lockedBusy()) delFolder(); });
+  $('fOk').addEventListener('click', okEdit);
+  $('fCancel').addEventListener('click', closeEdit);
+  $('fName').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); okEdit(); } else if(e.key==='Escape') closeEdit(); });
   $('albums').addEventListener('click', function(e){
     var op=e.target.closest('[data-open]');
     var b=e.target.closest('[data-act]'); if(!b && !op) return;
     var id=(b||op).closest('.al').getAttribute('data-id');
-    var idx=albums.findIndex(function(x){ return x.id===id; }); if(idx<0) return;
-    var a=albums[idx];
-    if(op){ openLb(albums.slice(), idx); return; }
+    var vis=visAlbums();
+    var idx=vis.findIndex(function(x){ return x.id===id; }); if(idx<0) return;
+    var a=vis[idx];
+    if(op){ openLb(vis, idx); return; }
     var act=b.getAttribute('data-act');
-    if(act==='qr') openLb(albums.slice(), idx);
+    if(act==='qr') openLb(vis, idx);
     else if(act==='copy') copyText(albumUrl(a.id)).then(function(){ toast('Lien copié'); }, function(){ toast('Copie impossible', true); });
     else if(act==='del') delAlbum(a);
   });
@@ -480,9 +579,10 @@ $('loginForm').addEventListener('submit', async function(ev){
   }
 });
 
-var unsub=null, uiReady=false;
+var unsub=null, unsubF=null, uiReady=false;
 onAuthStateChanged(auth, async function(user){
   if(unsub){ unsub(); unsub=null; }
+  if(unsubF){ unsubF(); unsubF=null; }
   if(user && (user.email||'').toLowerCase()!==OWNER){
     await signOut(auth);
     toast('Ce compte n’a pas accès à cette page.', true);
@@ -494,9 +594,15 @@ onAuthStateChanged(auth, async function(user){
   if(!user) return;
   if(!uiReady){ bindUI(); uiReady=true; }
   renderPicked();
+  unsubF=onSnapshot(doc(db, COL, FDOC), function(s){
+    var d=s.exists() ? s.data() : null;
+    var l=(d && Array.isArray(d.list) ? d.list : []).filter(function(f){ return f && f.id && f.name; });
+    folders = l.length ? l : [DEF_FOLDER];
+    fLoaded=true; refresh();
+  }, function(e){ toast(fsErr(e), true); });
   unsub=onSnapshot(query(collection(db, COL), orderBy('createdAt','desc')), function(snap){
-    albums=snap.docs.map(function(d){ var x=d.data(); x.id=d.id; return x; });
-    renderAlbums();
+    albums=snap.docs.filter(function(d){ return d.id!==FDOC; }).map(function(d){ var x=d.data(); x.id=d.id; return x; });
+    refresh();
   }, function(e){ toast(fsErr(e), true); });
 });
 </script>
