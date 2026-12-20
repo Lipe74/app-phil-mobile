@@ -117,7 +117,7 @@ main{padding:16px;max-width:1200px;margin:0 auto}
 <div class="stripe"></div>
 <header>
   <div class="top">
-    <h1 class="t">🎄 Marché de Noël · Photos<small>Build 3</small></h1>
+    <h1 class="t">🎄 Marché de Noël · Photos<small>Build 4</small></h1>
     <button class="out" id="bOut" type="button">Déconnexion</button>
   </div>
 </header>
@@ -131,7 +131,7 @@ main{padding:16px;max-width:1200px;margin:0 auto}
       <button class="btn main" id="bSend" type="button" disabled>Envoyer et créer les QR codes</button>
     </div>
     <div id="drop">Glisse les photos ici ou clique pour les choisir</div>
-    <input id="files" type="file" accept="image/*" multiple hidden>
+    <input id="files" type="file" accept="image/*,.heic,.heif" multiple hidden>
     <div id="picked"></div>
     <div id="info"></div>
     <div id="prog" hidden>
@@ -224,16 +224,50 @@ function renderPicked(){
   });
   $('picked').innerHTML=h;
   var tot=picked.reduce(function(a,p){ return a+p.file.size; },0);
-  $('info').textContent = picked.length ? picked.length+' photo'+(picked.length>1?'s':'')+' · '+fmtMo(tot) : '';
-  $('bSend').disabled = busy || !picked.length;
+  $('info').textContent = converting ? 'Conversion HEIC → JPEG en cours…' : (picked.length ? picked.length+' photo'+(picked.length>1?'s':'')+' · '+fmtMo(tot) : '');
+  $('bSend').disabled = busy || converting>0 || !picked.length;
 }
-function addFiles(list){
-  var skipped=0;
-  Array.prototype.forEach.call(list, function(f){
-    if(!/^image\//.test(f.type)){ skipped++; return; }
-    if(f.size > MAX_MB*1048576){ toast(f.name+' dépasse '+MAX_MB+' Mo : ignorée.', true); return; }
-    picked.push({ file:f, url:URL.createObjectURL(f) });
+var converting=0, heicLoader=null;
+function isHeic(f){ return /^image\/hei[cf]/i.test(f.type||'') || /\.hei[cf]$/i.test(f.name||''); }
+function guessType(f){
+  if(f.type) return f.type;
+  var m=/\.(jpe?g|png|webp|gif)$/i.exec(f.name||''); if(!m) return '';
+  var e=m[1].toLowerCase(); return (e==='jpg'||e==='jpeg') ? 'image/jpeg' : 'image/'+e;
+}
+// La bibliothèque de conversion (1,3 Mo) n'est chargée que si une photo HEIC est choisie
+function loadHeic(){
+  if(window.heic2any) return Promise.resolve();
+  if(!heicLoader) heicLoader=new Promise(function(res,rej){
+    var sc=document.createElement('script'); sc.src='heic2any.min.js';
+    sc.onload=res; sc.onerror=function(){ heicLoader=null; rej(new Error('heic2any.min.js introuvable')); };
+    document.head.appendChild(sc);
   });
+  return heicLoader;
+}
+async function heicToJpeg(f){
+  await loadHeic();
+  var out=await window.heic2any({ blob:f, toType:'image/jpeg', quality:0.92 });
+  var blob=Array.isArray(out) ? out[0] : out;
+  return new File([blob], (f.name||'photo').replace(/\.hei[cf]$/i,'')+'.jpg', { type:'image/jpeg' });
+}
+async function addFiles(list){
+  var arr=Array.prototype.slice.call(list), skipped=0;
+  for(var k=0;k<arr.length;k++){
+    var f=arr[k];
+    if(isHeic(f)){
+      converting++; renderPicked();
+      try{ f=await heicToJpeg(f); }
+      catch(e){ console.error(e); toast('Conversion impossible : '+f.name, true); converting--; renderPicked(); continue; }
+      converting--;
+    }else{
+      var t=guessType(f);
+      if(!/^image\//.test(t)){ skipped++; continue; }
+      if(t!==f.type) f=new File([f], f.name, { type:t });
+    }
+    if(f.size > MAX_MB*1048576){ toast(f.name+' dépasse '+MAX_MB+' Mo : ignorée.', true); continue; }
+    picked.push({ file:f, url:URL.createObjectURL(f) });
+    renderPicked();
+  }
   if(skipped) toast(skipped+' fichier'+(skipped>1?'s':'')+' ignoré'+(skipped>1?'s':'')+' (pas une image).', true);
   renderPicked();
 }
@@ -290,7 +324,7 @@ function uploadOne(id, nameIdx, file, progIdx){
 }
 
 async function send(){
-  if(busy || !picked.length) return;
+  if(busy || converting || !picked.length) return;
   busy=true; $('bSend').disabled=true; $('bPick').disabled=true; $('perPhoto').disabled=true;
   var list=picked.slice(), base=$('label').value.trim(), per=$('perPhoto').checked, start=nextPhotoNumber();
   var total=list.reduce(function(a,p){ return a+p.file.size; },0) || 1;
