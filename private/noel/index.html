@@ -69,6 +69,18 @@ main{padding:16px;max-width:1200px;margin:0 auto}
 #qrImg{display:block;margin:0 auto;width:min(80vw,62vh,420px);height:auto;image-rendering:pixelated}
 #qrUrl{margin:12px 0 4px;font-size:12px;color:#555;word-break:break-all}
 #qrBox .btn{background:#eee;color:#111;border-color:#ccc;margin:6px 4px 0}
+.tg{display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;user-select:none;font-size:14px;font-weight:600}
+.tg input{width:18px;height:18px;accent-color:var(--acc);margin:0;cursor:pointer}
+#mOv{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:55;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}
+#mBox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:1100px;width:100%}
+#mBox h3{margin:0 0 4px;font-size:18px}
+#mBox p{margin:0 0 14px;color:var(--mut);font-size:13px}
+#mGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.mc{background:#fff;color:#111;border-radius:14px;padding:10px;text-align:center;cursor:pointer}
+.mc img.ph{display:block;width:100%;height:110px;object-fit:cover;border-radius:8px;background:#e6ebf4}
+.mc img.qr{display:block;width:100%;max-width:170px;height:auto;margin:8px auto 4px;image-rendering:pixelated}
+.mc .n{font-size:13px;font-weight:700;word-break:break-word}
+#mBox .foot{display:flex;justify-content:flex-end;margin-top:14px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:9px 14px;border-radius:10px;font-size:13px;display:none;z-index:80;max-width:90vw;text-align:center}
 #toast.error{border-color:var(--bad);color:#ffb4b6}
 </style>
@@ -91,7 +103,7 @@ main{padding:16px;max-width:1200px;margin:0 auto}
 <div class="stripe"></div>
 <header>
   <div class="top">
-    <h1 class="t">🎄 Marché de Noël · Photos<small>Build 1</small></h1>
+    <h1 class="t">🎄 Marché de Noël · Photos<small>Build 2</small></h1>
     <button class="out" id="bOut" type="button">Déconnexion</button>
   </div>
 </header>
@@ -101,7 +113,8 @@ main{padding:16px;max-width:1200px;margin:0 auto}
     <div class="row">
       <input id="label" type="text" maxlength="60" placeholder="Nom (facultatif) : ex. Famille Dupont" autocomplete="off">
       <button class="btn" id="bPick" type="button">📷 Choisir des photos</button>
-      <button class="btn main" id="bSend" type="button" disabled>Envoyer et créer le QR code</button>
+      <label class="tg"><input type="checkbox" id="perPhoto" checked> Un QR code par photo</label>
+      <button class="btn main" id="bSend" type="button" disabled>Envoyer et créer les QR codes</button>
     </div>
     <div id="drop">Glisse les photos ici ou clique pour les choisir</div>
     <input id="files" type="file" accept="image/*" multiple hidden>
@@ -130,6 +143,14 @@ main{padding:16px;max-width:1200px;margin:0 auto}
     <button class="btn" id="qrCopy" type="button">Copier le lien</button>
     <button class="btn" id="qrOpen" type="button">Ouvrir la page</button>
     <button class="btn" id="qrClose" type="button">Fermer</button>
+  </div>
+</div>
+<div id="mOv" hidden>
+  <div id="mBox">
+    <h3 id="mTitle">QR codes créés</h3>
+    <p>Touche une carte pour afficher son QR code en grand.</p>
+    <div id="mGrid"></div>
+    <div class="foot"><button class="btn" id="mClose" type="button">Fermer</button></div>
   </div>
 </div>
 <div id="toast" role="status"></div>
@@ -219,29 +240,41 @@ function extOf(f){
 function albumUrl(id){ return new URL('voir.html?a='+encodeURIComponent(id), location.href).href; }
 
 // ---------- Envoi ----------
-function uploadOne(id, idx, file){
+function pad2(n){ return (n<10?'0':'')+n; }
+// Nom automatique si le champ est vide : « Photo 14h05 · 2 » ; si un nom est saisi : « Nom 2 » (plusieurs photos)
+function autoLabel(base, i, n, word){
+  if(base) return n>1 ? base+' '+(i+1) : base;
+  var d=new Date();
+  return word+' '+pad2(d.getHours())+'h'+pad2(d.getMinutes())+(n>1?' · '+(i+1):'');
+}
+function uploadOne(id, nameIdx, file, progIdx){
   var ext=extOf(file);
-  var path='noel/'+id+'/'+(idx+1)+'-'+newId().slice(0,6)+'.'+ext;
+  var path='noel/'+id+'/'+(nameIdx+1)+'-'+newId().slice(0,6)+'.'+ext;
   var r=sRef(storage, path);
   var task=uploadBytesResumable(r, file, {
     contentType: file.type || 'image/jpeg',
-    contentDisposition: 'attachment; filename="photo-'+(idx+1)+'.'+ext+'"',
+    contentDisposition: 'attachment; filename="photo-'+(nameIdx+1)+'.'+ext+'"',
     cacheControl: 'public,max-age=31536000'
   });
   return new Promise(function(resolve,reject){
-    task.on('state_changed', function(s){ uploadOne.onBytes && uploadOne.onBytes(idx, s.bytesTransferred); }, reject, function(){
-      getDownloadURL(r).then(function(url){ resolve({ path:path, url:url, name:'photo-'+(idx+1)+'.'+ext }); }, reject);
+    task.on('state_changed', function(s){ if(uploadOne.onBytes) uploadOne.onBytes(progIdx, s.bytesTransferred); }, reject, function(){
+      getDownloadURL(r).then(function(url){ resolve({ path:path, url:url, name:'photo-'+(nameIdx+1)+'.'+ext }); }, reject);
     });
   });
 }
 
 async function send(){
   if(busy || !picked.length) return;
-  busy=true; $('bSend').disabled=true; $('bPick').disabled=true;
-  var id=newId(), label=$('label').value.trim();
-  var list=picked.slice();
+  busy=true; $('bSend').disabled=true; $('bPick').disabled=true; $('perPhoto').disabled=true;
+  var list=picked.slice(), base=$('label').value.trim(), per=$('perPhoto').checked;
   var total=list.reduce(function(a,p){ return a+p.file.size; },0) || 1;
-  var done=new Array(list.length).fill(0), results=new Array(list.length), doneCount=0, next=0, failed=null;
+  // jobs : un envoi par photo ; items : un groupe (donc un QR code) par photo, ou un seul groupe pour toutes
+  var items = per
+    ? list.map(function(p,i){ return { id:newId(), label:autoLabel(base,i,list.length,'Photo'), n:[i], files:[] }; })
+    : [{ id:newId(), label:autoLabel(base,0,1,'Photos'), n:list.map(function(p,i){ return i; }), files:[] }];
+  var jobs=[];
+  items.forEach(function(it){ it.n.forEach(function(fi,k){ jobs.push({ it:it, fi:fi, k:k }); }); });
+  var done=new Array(list.length).fill(0), doneCount=0, next=0, failed=null;
   $('prog').hidden=false;
   function upd(){
     var sum=done.reduce(function(a,b){ return a+b; },0);
@@ -252,26 +285,34 @@ async function send(){
   upd();
   async function worker(){
     while(!failed){
-      var i=next++; if(i>=list.length) return;
+      var j=next++; if(j>=jobs.length) return;
+      var job=jobs[j];
       try{
-        results[i]=await uploadOne(id,i,list[i].file);
-        done[i]=list[i].file.size; doneCount++; upd();
+        var r=await uploadOne(job.it.id, job.k, list[job.fi].file, job.fi);
+        job.it.files[job.k]=r;
+        done[job.fi]=list[job.fi].file.size; doneCount++; upd();
       }catch(e){ failed=e; }
     }
   }
+  var created=[];
   try{
-    await Promise.all(Array.from({length:Math.min(PARALLEL,list.length)}, worker));
+    await Promise.all(Array.from({length:Math.min(PARALLEL,jobs.length)}, worker));
     if(failed) throw failed;
-    await setDoc(doc(db, COL, id), { label:label, count:results.length, files:results, createdAt:serverTimestamp() });
+    await Promise.all(items.map(function(it){
+      created.push(it.id);
+      return setDoc(doc(db, COL, it.id), { label:it.label, count:it.files.length, files:it.files, createdAt:serverTimestamp() });
+    }));
     clearPicked(); $('label').value='';
-    showQr(id, label, results.length);
+    if(items.length===1) showQr(items[0].id, items[0].label, items[0].files.length);
+    else showMulti(items);
   }catch(e){
     toast(fsErr(e), true);
-    // Nettoyage des photos déjà envoyées de ce groupe incomplet
-    results.forEach(function(r){ if(r) deleteObject(sRef(storage, r.path)).catch(function(){}); });
+    // Nettoyage : photos envoyées et groupes créés d'un envoi incomplet
+    items.forEach(function(it){ it.files.forEach(function(r){ if(r) deleteObject(sRef(storage, r.path)).catch(function(){}); }); });
+    created.forEach(function(id){ deleteDoc(doc(db, COL, id)).catch(function(){}); });
   }finally{
     uploadOne.onBytes=null;
-    busy=false; $('bPick').disabled=false; $('prog').hidden=true; $('progBar').style.width='0';
+    busy=false; $('bPick').disabled=false; $('perPhoto').disabled=false; $('prog').hidden=true; $('progBar').style.width='0';
     renderPicked();
   }
 }
@@ -280,12 +321,28 @@ async function send(){
 var qrCur='';
 function showQr(id, label, count){
   qrCur=albumUrl(id);
-  var qr=qrcode(0,'M'); qr.addData(qrCur); qr.make();
-  $('qrImg').src=qr.createDataURL(12,4);
+  $('qrImg').src=qrDataUrl(qrCur, 12, 4);
   $('qrTitle').textContent = label ? label : 'Tes photos du Marché de Noël';
   $('qrSub').textContent = 'Scanne ce QR code avec ton téléphone · '+count+' photo'+(count>1?'s':'');
   $('qrUrl').textContent = qrCur;
   $('qrOv').hidden=false;
+}
+function qrDataUrl(url, cell, margin){
+  var q=qrcode(0,'M'); q.addData(url); q.make();
+  return q.createDataURL(cell, margin);
+}
+var multiItems=[];
+function showMulti(items){
+  multiItems=items;
+  $('mTitle').textContent = items.length+' QR codes créés';
+  $('mGrid').innerHTML = items.map(function(it,i){
+    var f=it.files[0]||{};
+    return '<div class="mc" data-i="'+i+'">'+
+      '<img class="ph" alt="" src="'+esc(f.url||'')+'">'+
+      '<img class="qr" alt="QR code" src="'+qrDataUrl(albumUrl(it.id), 6, 2)+'">'+
+      '<div class="n">'+esc(it.label)+'</div></div>';
+  }).join('');
+  $('mOv').hidden=false;
 }
 function copyText(t){
   if(navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t);
@@ -348,11 +405,18 @@ function bindUI(){
     else if(act==='copy') copyText(albumUrl(a.id)).then(function(){ toast('Lien copié'); }, function(){ toast('Copie impossible', true); });
     else if(act==='del') delAlbum(a);
   });
+  $('mClose').addEventListener('click', function(){ $('mOv').hidden=true; });
+  $('mOv').addEventListener('click', function(e){ if(e.target===$('mOv')) $('mOv').hidden=true; });
+  $('mGrid').addEventListener('click', function(e){
+    var c=e.target.closest('.mc'); if(!c) return;
+    var it=multiItems[parseInt(c.getAttribute('data-i'),10)]; if(!it) return;
+    showQr(it.id, it.label, it.files.length);
+  });
   $('qrClose').addEventListener('click', function(){ $('qrOv').hidden=true; });
   $('qrOv').addEventListener('click', function(e){ if(e.target===$('qrOv')) $('qrOv').hidden=true; });
   $('qrCopy').addEventListener('click', function(){ copyText(qrCur).then(function(){ toast('Lien copié'); }, function(){ toast('Copie impossible', true); }); });
   $('qrOpen').addEventListener('click', function(){ window.open(qrCur, '_blank', 'noopener'); });
-  document.addEventListener('keydown', function(e){ if(e.key==='Escape') $('qrOv').hidden=true; });
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape'){ $('qrOv').hidden=true; $('mOv').hidden=true; } });
   $('bOut').addEventListener('click', function(){ signOut(auth).then(function(){ location.reload(); }); });
 }
 
