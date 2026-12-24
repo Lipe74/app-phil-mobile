@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "17.9.7 - Alertes et création consultants";
+  scope.APP_VERSION = "17.9.8 - Thème de Noël";
 })();

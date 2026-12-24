@@ -225,6 +225,20 @@
 #hdr-banners{order:5;flex-basis:100%;margin:0;}
 #hdr-banners #news-banner{margin-top:6px;}
 .pm-hd-logo{width:76px;height:76px;border-radius:50%;object-fit:contain;background:#fff;flex-shrink:0;}
+.pm-hd-lw{position:relative;display:inline-block;flex-shrink:0;line-height:0;}
+.pm-xmas-hat{display:none;position:absolute;top:-12px;left:-7px;width:62%;height:auto;pointer-events:none;transform:rotate(-8deg);}
+html.pm-xmas .pm-xmas-hat{display:block;}
+html.pm-xmas #top-header{background:#9b1c1f !important;box-shadow:none !important;}
+html.pm-xmas #top-header::after{background:repeating-linear-gradient(90deg,#2f9e44 0 22px,#f5c400 22px 44px,#fff 44px 66px) !important;}
+html.pm-xmas #top-header::before{content:"";position:absolute;left:0;right:0;bottom:5px;height:12px;pointer-events:none;background:radial-gradient(circle at 8px 5px,#2f9e44 0 4px,transparent 4.5px) 0 0/66px 12px repeat-x,radial-gradient(circle at 30px 5px,#f5c400 0 4px,transparent 4.5px) 0 0/66px 12px repeat-x,radial-gradient(circle at 52px 5px,#fff 0 4px,transparent 4.5px) 0 0/66px 12px repeat-x;}
+html.pm-xmas .pm-hd-title::before{content:"\2744  ";}
+html.pm-xmas .pm-hd-title::after{content:" \2744";}
+#pm-xmas-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:6px 10px;border-radius:10px;background:#f1faf3;border:1px solid #2f9e44;color:#1e6b30;font-size:13px;font-weight:600;}
+#pm-xmas-banner button{border:none;background:none;color:#1e6b30;font-size:16px;cursor:pointer;padding:0 4px;}
+#pm-xmas-snow{position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:90;overflow:hidden;}
+#pm-xmas-snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;border:1px solid #c5d3e3;opacity:.9;animation:pmSnow linear infinite;}
+@keyframes pmSnow{to{transform:translate3d(var(--dx),108vh,0);}}
+@media (prefers-reduced-motion:reduce){#pm-xmas-snow{display:none;}}
 .pm-hd-center{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;}
 .pm-hd-title{font-size:24px;font-weight:700;color:#fff;line-height:1.2;}
 .pm-hd-sub{font-size:16px;font-weight:600;color:rgba(255,255,255,.85);margin-top:3px;}
@@ -295,7 +309,7 @@ window.ACCES_TEST_ACTIF = true;
             top:0;
             z-index:100;">
 
-    <img src="images/logo.png" class="pm-hd-logo" alt="Phil-Mobile">
+    <span class="pm-hd-lw"><img src="images/logo.png" class="pm-hd-logo" alt="Phil-Mobile"><svg class="pm-xmas-hat" viewBox="0 0 40 26" aria-hidden="true"><path d="M6 24 Q10 4 28 2 Q24 14 34 24 Z" fill="#d62828"/><rect x="4" y="21" width="32" height="6" rx="3" fill="#fff"/><circle cx="29" cy="3" r="4" fill="#fff"/></svg></span>
 
     <div class="pm-hd-center">
       <span class="pm-hd-title">Application Phil-Mobile</span>
@@ -2568,8 +2582,10 @@ async function loadPMUsers() {
 
     const snap = await window.getDocs(window.collection(window.db, "consultants"));
     PM_USERS = {};
+    window.PM_START = {};
     snap.forEach(docSnap => {
       const c = docSnap.data();
+      window.PM_START[String(c.id || docSnap.id).toLowerCase()] = c.startDate || '';   // date d'entrée gardée même pour un compte désactivé (suivi « Mes consultants »)
       if (!c.active) return;
       PM_USERS[c.id || docSnap.id] = {
         id: c.id || docSnap.id,
@@ -2815,6 +2831,41 @@ function pmApplyMenuLabels() {
     if (node.nodeValue !== next) node.nodeValue = next;
   });
 }
+// ===== Thème de Noël (settings/noel : { active, until }) — Build 17.9.8 =====
+window.pmNoelApply = function () {
+  var d = window._pmNoel || {}, until = d.until || '2027-01-01';
+  var on = d.active === true && Date.now() < Date.parse(until + 'T23:59:59');
+  var root = document.documentElement;
+  if (root.classList.contains('pm-xmas') === on) return;
+  root.classList.toggle('pm-xmas', on);
+  var sub = document.querySelector('.pm-hd-sub');
+  if (sub) {
+    if (on) { if (sub.dataset.o === undefined) sub.dataset.o = sub.textContent; sub.textContent = 'Joyeuses fêtes'; }
+    else if (sub.dataset.o !== undefined) { sub.textContent = sub.dataset.o; delete sub.dataset.o; }
+  }
+  var sn = document.getElementById('pm-xmas-snow'); if (sn) sn.remove();
+  var bn = document.getElementById('pm-xmas-banner'); if (bn) bn.remove();
+  if (!on) return;
+  var box = document.createElement('div'), n = window.innerWidth <= 768 ? 22 : 38;
+  box.id = 'pm-xmas-snow'; box.setAttribute('aria-hidden', 'true');
+  for (var i = 0; i < n; i++) {
+    var f = document.createElement('i'), sz = 3 + Math.random() * 5;
+    f.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + '%;width:' + sz.toFixed(1) + 'px;height:' + sz.toFixed(1) + 'px;animation-duration:' + (8 + Math.random() * 10).toFixed(1) + 's;animation-delay:-' + (Math.random() * 14).toFixed(1) + 's;--dx:' + Math.round(Math.random() * 80 - 40) + 'px';
+    box.appendChild(f);
+  }
+  document.body.appendChild(box);
+  var closed = false; try { closed = localStorage.getItem('pmXmasClosed2026') === '1'; } catch (e) {}
+  var hb = document.getElementById('hdr-banners');
+  if (!closed && hb) {
+    var b = document.createElement('div'); b.id = 'pm-xmas-banner';
+    b.innerHTML = '<span>Joyeux Noël de la part de Phil-Mobile ! Belles fêtes à toi et à tes proches.</span><button type="button" aria-label="Fermer" onclick="pmNoelClose()">✕</button>';
+    hb.insertBefore(b, hb.firstChild);
+  }
+};
+window.pmNoelClose = function () {
+  try { localStorage.setItem('pmXmasClosed2026', '1'); } catch (e) {}
+  var b = document.getElementById('pm-xmas-banner'); if (b) b.remove();
+};
 function pmWatchMenuSettings() {
   if (window._pmMenuSettingsWatch || !window.onSnapshot || !window.db || !window.doc) return;
   window._pmMenuSettingsWatch = true;
@@ -2823,6 +2874,11 @@ function pmWatchMenuSettings() {
       window._pmTheme = snap.exists() ? snap.data() : {};
       pmApplyMenuStyle(); pmRenderFavoritesList();
     }, function () {});
+    window.onSnapshot(window.doc(window.db, 'settings', 'noel'), function (snap) {
+      window._pmNoel = snap.exists() ? snap.data() : {};
+      pmNoelApply();
+    }, function () {});
+    if (!window._pmNoelTimer) window._pmNoelTimer = setInterval(pmNoelApply, 1800000);
     window.onSnapshot(window.doc(window.db, 'settings', 'menuLabels'), function (snap) {
       window._pmLabels = (snap.exists() && snap.data().labels) || {};
       pmApplyMenuLabels(); pmRenderFavoritesList();
@@ -7800,7 +7856,7 @@ function ptsConsQIdx(d) { return d.getFullYear() * 4 + Math.floor(d.getMonth() /
 // Date de signature : celle du tableau, sinon la date de démarrage de son compte dans l'app (évite les fausses alertes sur un nouveau)
 function ptsConsSdOf(x) {
   if (x.sd && ptsConsDate(x.sd)) return x.sd;
-  var u = ptsConsUser(x.id), f = u && u.startDate ? ptsConsDmy(u.startDate) : '';
+  var u = ptsConsUser(x.id), sa = (u && u.startDate) || (window.PM_START || {})[String(x.id).toLowerCase()] || '', f = sa ? ptsConsDmy(sa) : '';
   return f && ptsConsDate(f) ? f : '';
 }
 function ptsConsQd(x) { var sd = ptsConsDate(ptsConsSdOf(x)); return sd ? ptsConsQIdx(new Date()) - ptsConsQIdx(sd) : null; }
