@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "18.0 - Tableau de bord en onglets";
+  scope.APP_VERSION = "18.0.1 - Boutons Évolution et Équipe GSM";
 })();

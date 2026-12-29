@@ -166,6 +166,12 @@
 /* Fix 7.8.3 : le display:none du bouton ✕ était uniquement dans le media query mobile,
    donc rien ne le masquait sur desktop. Règle de base valable partout : */
 #mobile-close-btn { display:none; }
+/* Build 18.0.1 : gros boutons Évolution / Équipe sur GSM seulement */
+#pm-nav-big{display:none;}
+@media(max-width:600px){
+  #pm-nav-big{display:grid;gap:8px;margin:0 0 8px;}
+  #pm-nav-pts .pts-ev,#pm-nav-pts .pts-team{display:none !important;}
+}
 /* Build 18.0 : menu GSM sur deux lignes qui défilent */
 #pm-mob-bar{display:none;}
 .pm-mob-r{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
@@ -2091,6 +2097,7 @@ STATUT: independant
             </div>
             <!-- Raccourcis (Build 14.160) : remplie par ptsRenderNav -->
             <div id="pm-rel-home" style="display:none;"></div>
+            <div id="pm-nav-big"></div>
             <div id="pm-nav-pts" style="display:none;gap:6px;overflow-x:auto;padding:2px 0 8px;margin-bottom:2px;-webkit-overflow-scrolling:touch;"></div>
             <!-- Blocs points / évolution / équipe (Build 14.160) : un encadré par thème, repliable -->
             <div id="pm-points-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
@@ -7421,9 +7428,18 @@ function ptsRenderNav() {
   var cur = _pts.tab || 'pm-points-card';
   nav.innerHTML = PTS_NAV.map(function (n) {
     var c = PTS_C[n.col], on = n.id === cur;
-    return '<button type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" onclick="ptsTab(\'' + n.id + '\')" style="flex-shrink:0;border:1px solid ' + (on ? c : '#e5e7eb') + ';background:' + (on ? c + '1a' : '#fff') + ';color:#1f2937;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">' + n.ic + ' <span style="color:' + c + ';">' + n.lb + '</span></button>';
-  }).join('') + (ptsTeamVisible() ? '<button type="button" onclick="showGestionEquipe()" style="flex-shrink:0;border:1px dashed ' + PTS_C.team + ';background:' + PTS_C.team + '14;color:' + PTS_C.team + ';border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;margin-left:auto;">👥 Gestion de l\'équipe →</button>' : '');
+    return '<button type="button" class="' + (n.id === 'pm-evol-card' ? 'pts-ev' : '') + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" onclick="ptsTab(\'' + n.id + '\')" style="flex-shrink:0;border:1px solid ' + (on ? c : '#e5e7eb') + ';background:' + (on ? c + '1a' : '#fff') + ';color:#1f2937;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">' + n.ic + ' <span style="color:' + c + ';">' + n.lb + '</span></button>';
+  }).join('') + (ptsTeamVisible() ? '<button type="button" class="pts-team" onclick="showGestionEquipe()" style="flex-shrink:0;border:1px dashed ' + PTS_C.team + ';background:' + PTS_C.team + '14;color:' + PTS_C.team + ';border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;margin-left:auto;">👥 Gestion de l\'équipe →</button>' : '');
   nav.style.display = 'flex';
+  // GSM (Build 18.0.1) : Mon évolution et Gestion de l'équipe en gros boutons au-dessus des onglets
+  var big = document.getElementById('pm-nav-big');
+  if (big) {
+    var evOn = cur === 'pm-evol-card', ce = PTS_C.evol, ct = PTS_C.team;
+    var bs = 'display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:12px 10px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;';
+    big.innerHTML = '<button type="button" onclick="ptsTab(\'pm-evol-card\')" style="' + bs + 'border:1.5px solid ' + ce + ';background:' + (evOn ? ce : ce + '1a') + ';color:' + (evOn ? '#fff' : ce) + ';">📈 Mon évolution</button>'
+      + (ptsTeamVisible() ? '<button type="button" onclick="showGestionEquipe()" style="' + bs + 'border:1.5px solid ' + ct + ';background:' + ct + '1a;color:' + ct + ';">👥 Gestion de l\'équipe</button>' : '');
+    big.style.gridTemplateColumns = ptsTeamVisible() ? 'repeat(2,minmax(0,1fr))' : 'minmax(0,1fr)';
+  }
   ptsApplyTab();
 }
 
