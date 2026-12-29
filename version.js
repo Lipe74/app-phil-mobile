@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "17.9.9.1 - Bandeau et icône des thèmes";
+  scope.APP_VERSION = "18.0 - Tableau de bord en onglets";
 })();

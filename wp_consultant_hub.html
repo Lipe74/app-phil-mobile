@@ -166,6 +166,19 @@
 /* Fix 7.8.3 : le display:none du bouton ✕ était uniquement dans le media query mobile,
    donc rien ne le masquait sur desktop. Règle de base valable partout : */
 #mobile-close-btn { display:none; }
+/* Build 18.0 : menu GSM sur deux lignes qui défilent */
+#pm-mob-bar{display:none;}
+.pm-mob-r{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.pm-mob-r::-webkit-scrollbar{display:none;}
+.pm-mob-c{flex-shrink:0;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;font-family:Arial,sans-serif;padding:6px 11px;border-radius:99px;border:1px solid #d1d5db;background:#fff;color:#1f2937;cursor:pointer;white-space:nowrap;}
+.pm-mob-c.on{background:#e8eefc;border-color:#1d3fb8;color:#1d3fb8;}
+.pm-mob-i{flex-shrink:0;font-size:12px;font-weight:600;font-family:Arial,sans-serif;padding:7px 11px;border-radius:8px;border:1px solid #e5e7eb;border-left:4px solid var(--c,#9ca3af);background:#fff;color:#1a1a1a;cursor:pointer;white-space:nowrap;}
+.pm-mob-g{flex-shrink:0;align-self:center;font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;padding:0 2px;}
+@media(max-width:600px){
+  #pm-mob-bar{display:block;}
+  body:not(.pm-mob-all) #pm-left-menu > *:not(#pm-mob-bar){position:absolute !important;left:-9999px !important;top:0 !important;width:1px !important;height:1px !important;overflow:hidden !important;visibility:hidden !important;}
+  #pm-left-menu{width:100% !important;position:static !important;max-height:none !important;}
+}
 /* Suivi contrats styles */
 .pm-sec{font-size:10px;font-weight:700;color:#f97316;text-transform:uppercase;letter-spacing:.08em;margin:12px 0 6px;}
 .pm-mc{background:#fef9f5;border-radius:8px;padding:.65rem;border:1px solid #fde8cc;}
@@ -224,6 +237,9 @@
 #top-header{flex-wrap:wrap;}
 #hdr-banners{order:5;flex-basis:100%;margin:0;}
 #hdr-banners #news-banner{margin-top:6px;}
+#pm-bienv-mid #hdr-banners{order:0;flex-basis:auto;margin:0;}
+#pm-bienv-mid #hdr-banners #news-banner{margin-top:0;}
+#pm-bienv-mid #pm-th-banner{margin-top:0;}
 .pm-hd-logo{width:76px;height:76px;border-radius:50%;object-fit:contain;background:#fff;flex-shrink:0;}
 .pm-hd-lw{position:relative;display:inline-block;flex-shrink:0;line-height:0;}
 .pm-xmas-hat{display:none;position:absolute;top:-12px;left:-7px;width:62%;height:auto;pointer-events:none;transform:rotate(-8deg);}
@@ -364,9 +380,6 @@ window.ACCES_TEST_ACTIF = true;
       </div>
     </div>
 
-    <div id="hdr-banners">
-      <div id="news-banner" onclick="this.classList.toggle('pm-hb-open')" title="Cliquer pour voir le texte complet" style="display:none;font-weight:700;"></div>
-    </div>
   </div>
 
   <button onclick="logout()"
@@ -684,6 +697,9 @@ window.ACCES_TEST_ACTIF = true;
 
         <!-- COLONNE GAUCHE : menu -->
         <div id="pm-left-menu" style="width:240px;flex-shrink:0;display:flex;flex-direction:column;gap:6px;">
+
+          <!-- Menu GSM sur deux lignes (Build 18.0) : catégories puis menus de la catégorie ; caché sur ordinateur -->
+          <div id="pm-mob-bar"><div id="pm-mob-cats" class="pm-mob-r"></div><div id="pm-mob-items" class="pm-mob-r"></div></div>
 
           <div id="pm-fixed-zone">
           <button onclick="showDashboard(this)" class="menu-item active-item" id="menu-dashboard">📊 Tableau de bord</button>
@@ -2062,6 +2078,12 @@ STATUT: independant
           <div id="welcome-panel" style="display:block;">
             <!-- Bandeau « Mon démarrage » (nouveaux consultants) -->
             <div id="onb-banner" onclick="showOnboarding(document.getElementById('menu-onboarding'))" style="display:none;cursor:pointer;border:1px solid #f97316;border-radius:12px;background:#fff7ed;padding:12px 16px;margin-bottom:10px;"></div>
+            <!-- Bandeau défilant (vœux, news) : stationné ici, puis placé dans la carte Bienvenue (Build 18.0) -->
+            <div id="pm-hb-park" style="display:none;">
+              <div id="hdr-banners">
+                <div id="news-banner" onclick="this.classList.toggle('pm-hb-open')" title="Cliquer pour voir le texte complet" style="display:none;font-weight:700;"></div>
+              </div>
+            </div>
             <!-- Carte Bienvenue -->
             <div style="border:1px solid #f0f0f0;border-radius:12px;background:#fff;padding:16px;margin-bottom:10px;">
               <div style="font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;">BIENVENUE</div>
@@ -2077,18 +2099,23 @@ STATUT: independant
             <div id="pm-voy-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
             <div id="pm-exp-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
             <div id="pm-decl-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
-            <div id="pm-evol-card" style="border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;">
+            <div id="pm-evol-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;">
               <div class="pm-niv-bar" id="pm-accueil-niv-bar" style="display:none;"></div>
               <div id="pm-accueil-niv-info" style="display:none;"></div>
             </div>
-            <div id="pm-team-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
             <!-- Métriques -->
             <div id="pm-accueil-metrics" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;"></div>
             <!-- Mes rémunérations (Build 14.146) — alimenté par les notes de rémunération MySmart importées par le consultant -->
             <div id="pm-smart-stats-card" style="display:none;border:1px solid #f0f0f0;border-radius:12px;background:#fff;padding:16px;margin-bottom:10px;">
-              <div style="font-size:10px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;">💶 MES RÉMUNÉRATIONS</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><div><div style="font-size:16px;font-weight:800;color:#111827;line-height:1.2;">💶 Mes commissions</div><div style="font-size:11px;color:#6b7280;">Tes notes de rémunération My Smart</div></div><button type="button" onclick="openSimulator('https://app.phil-mobile.be/wp_rem.html', document.getElementById('menu-sim-rem'))" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;">🧮 Ouvrir le calculateur</button></div>
               <div id="mp-smart-stats-table" style="overflow-x:auto;"></div>
             </div>
+          </div>
+
+          <!-- Page Gestion de l'équipe (Build 18.0) : visible seulement pour ceux qui ont des consultants -->
+          <div id="panel-gestion-equipe" class="script-panel" style="display:none;border:1px solid #0d9488;border-radius:12px;background:#fff;padding:16px;overflow-y:auto;">
+            <button type="button" onclick="showDashboard()" style="background:#fff;border:1px solid #d1d5db;color:#374151;border-radius:99px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:12px;">← Tableau de bord</button>
+            <div id="pm-team-card" style="display:none;border-radius:14px;background:#fff;padding:16px;margin-bottom:10px;"></div>
           </div>
 
           <!-- Panel Suivi des contrats v6 -->
@@ -2888,9 +2915,18 @@ window.pmThFavicon = function (th) {
     ln.setAttribute('href', window.pmDefaultLogoUrl || ln.dataset.o); ln.setAttribute('type', 'image/png'); ln.removeAttribute('data-pm-fixed'); delete ln.dataset.o;
   }
 };
-window.pmThArt = function () {
-  var hb = document.getElementById('hdr-banners'), h = hb ? hb.offsetHeight : 0;
-  document.documentElement.style.setProperty('--pm-art-b', (h ? h + 20 : 18) + 'px');
+// Build 18.0 : le bandeau n'est plus dans l'en-tête, les illustrations restent au bord bas
+window.pmThArt = function () { document.documentElement.style.setProperty('--pm-art-b', '18px'); };
+window.pmHbVis = function () {
+  var hb = document.getElementById('hdr-banners'), mid = document.getElementById('pm-bienv-mid'); if (!hb || !mid) return;
+  var any = false; Array.prototype.forEach.call(hb.children, function (c) { if (getComputedStyle(c).display !== 'none') any = true; });
+  mid.style.display = any ? '' : 'none';
+};
+window.pmHbPlace = function () {
+  var hb = document.getElementById('hdr-banners'), mid = document.getElementById('pm-bienv-mid'); if (!hb || !mid) return;
+  if (hb.parentNode !== mid) mid.appendChild(hb);
+  if (window.MutationObserver && !window._pmHbMO) { window._pmHbMO = new MutationObserver(function () { pmHbVis(); }); window._pmHbMO.observe(hb, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] }); }
+  pmHbVis();
 };
 window.pmSeasonApply = function () {
   var d = window._pmSeason || {}, th = String(d.theme || ''), P = PM_TH[th];
@@ -3362,6 +3398,94 @@ function pmRenderFavoritesList() {
   // Badges QR des favoris : resynchroniser tout de suite (la liste vient d'être reconstruite)
   if (typeof qrBadgesRender === 'function') qrBadgesRender();
 }
+
+// ----- Menu GSM sur deux lignes (Build 18.0) : se lit dans le menu existant, qui reste intact (bouton « Tout » pour le revoir en entier) -----
+var _pmMob = { cat: '', t: 0 };
+function pmMobIsOn() { return !!(window.matchMedia && window.matchMedia('(max-width:600px)').matches); }
+function pmMobShown(b) {
+  if (!b || b.hasAttribute('hidden') || getComputedStyle(b).display === 'none') return false;
+  var row = b.closest ? b.closest('.pm-fav-row') : null; if (row && getComputedStyle(row).display === 'none') return false;
+  var sm = b.closest ? b.closest('.submenu') : null;
+  if (sm && sm.previousElementSibling && getComputedStyle(sm.previousElementSibling).display === 'none') return false;
+  return true;
+}
+function pmMobText(b) {
+  var c = b.cloneNode(true); c.querySelectorAll('span,img').forEach(function (x) { x.remove(); });
+  return c.textContent.replace(/\s+/g, ' ').trim();
+}
+function pmMobColor(b) {
+  var c = b.dataset && b.dataset.famcolor;
+  if (!c) { var it = b.closest ? b.closest('.pm-fav-item') : null, k = it && it.dataset.key; var fm = (typeof pmFavMap !== 'undefined') ? pmFavMap : null; if (k && fm && fm[k]) c = fm[k].dataset.famcolor; }
+  return c || '';
+}
+function pmMobCats() {
+  var out = [], fav = document.getElementById('pm-favoris-list');
+  if (fav && fav.querySelector('.pm-fav-item button.menu-item')) out.push({ id: 'fav', lb: '❤️ Favoris' });
+  document.querySelectorAll('#pm-left-menu button.pm-sec-toggle').forEach(function (t) {
+    var m = /toggleSection\('([^']+)'\)/.exec(t.getAttribute('onclick') || ''); if (!m || m[1] === 'sec-accueil') return;
+    if (!pmMobShown(t)) return;
+    var sp = t.firstElementChild, lb = (sp ? sp.textContent : t.textContent).replace(/\s+/g, ' ').replace(/[▾▸]/g, '').trim();
+    out.push({ id: m[1], lb: lb });
+  });
+  return out;
+}
+function pmMobItems(cat) {
+  var out = [];
+  if (cat === 'fav') {
+    document.querySelectorAll('#pm-favoris-list .pm-fav-item button.menu-item').forEach(function (b) { out.push({ b: b, lb: pmMobText(b), c: pmMobColor(b) }); });
+    return out;
+  }
+  var body = document.getElementById(cat); if (!body) return out;
+  body.querySelectorAll('button.menu-item, button.group-toggle').forEach(function (b) {
+    if (!pmMobShown(b)) return;
+    if (b.classList.contains('group-toggle')) { out.push({ g: pmMobText(b) }); return; }
+    out.push({ b: b, lb: pmMobText(b), c: pmMobColor(b) });
+  });
+  // un titre de groupe sans menu visible juste après n'a pas d'intérêt
+  return out.filter(function (x, i) { return !x.g || (out[i + 1] && !out[i + 1].g); });
+}
+function pmMobMk(cls, txt, fn) {
+  var e = document.createElement('button'); e.type = 'button'; e.className = cls; e.textContent = txt; if (fn) e.onclick = fn; return e;
+}
+window.pmMobRender = function () {
+  var bar = document.getElementById('pm-mob-bar'); if (!bar || !pmMobIsOn()) return;
+  var r1 = document.getElementById('pm-mob-cats'), r2 = document.getElementById('pm-mob-items'); if (!r1 || !r2) return;
+  var cats = pmMobCats(), all = document.body.classList.contains('pm-mob-all');
+  if (!cats.some(function (c) { return c.id === _pmMob.cat; })) _pmMob.cat = cats.length ? cats[0].id : '';
+  var s1 = r1.scrollLeft, s2 = r2.scrollLeft;
+  r1.textContent = ''; r2.textContent = '';
+  r1.appendChild(pmMobMk('pm-mob-c', '📊 Tableau', function () { var b = document.getElementById('menu-dashboard'); if (b) b.click(); }));
+  var ob = document.getElementById('menu-onboarding');
+  if (ob && pmMobShown(ob)) r1.appendChild(pmMobMk('pm-mob-c', '🚀 Démarrage', function () { ob.click(); }));
+  r1.appendChild(pmMobMk('pm-mob-c', '🔍', function () {
+    try { pmSrShowPanel(); pmSrLoad(); } catch (e) {}
+    var i = document.getElementById('pm-search-input2'); if (i) setTimeout(function () { i.focus(); }, 60);
+  }));
+  cats.forEach(function (c) {
+    r1.appendChild(pmMobMk('pm-mob-c' + (c.id === _pmMob.cat && !all ? ' on' : ''), c.lb, function () { _pmMob.cat = c.id; document.body.classList.remove('pm-mob-all'); pmMobRender(); }));
+  });
+  r1.appendChild(pmMobMk('pm-mob-c' + (all ? ' on' : ''), '☰ Tout', function () { document.body.classList.toggle('pm-mob-all'); pmMobRender(); }));
+  if (!all) {
+    pmMobItems(_pmMob.cat).forEach(function (x) {
+      if (x.g) { var g = document.createElement('span'); g.className = 'pm-mob-g'; g.textContent = x.g; r2.appendChild(g); return; }
+      var e = pmMobMk('pm-mob-i', x.lb, function () { x.b.click(); }); if (x.c) e.style.setProperty('--c', x.c); r2.appendChild(e);
+    });
+  }
+  r1.scrollLeft = s1; r2.scrollLeft = s2;
+};
+function pmMobInit() {
+  var m = document.getElementById('pm-left-menu'); if (!m) return;
+  var run = function () { clearTimeout(_pmMob.t); _pmMob.t = setTimeout(function () { try { pmMobRender(); } catch (e) {} }, 250); };
+  if (window.MutationObserver) {
+    new MutationObserver(function (muts) {
+      var bar = document.getElementById('pm-mob-bar');
+      if (muts.some(function (x) { return !(bar && bar.contains(x.target)); })) run();
+    }).observe(m, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+  }
+  window.addEventListener('resize', run);
+  run();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pmMobInit); else pmMobInit();
 
 async function initFavorites() {
   if (!window._pmFavLoaded) { await pmLoadFavorites(); window._pmFavLoaded = true; }
@@ -6918,6 +7042,8 @@ function renderDashboard() {
   // Remplir dynamiquement le panel "Contacts" (upline réel, ou Philippe/Phil-Mobile par défaut)
   fillUplineContactPanel(u.uplineName || p.upline, u.uplineTel || p.uplineTel, u.uplineEmail || p.uplineEmail, u.uplineId);
 
+  const _hbEl = document.getElementById('hdr-banners'), _hbPark = document.getElementById('pm-hb-park');
+  if (_hbEl && _hbPark && _hbEl.parentNode !== _hbPark) _hbPark.appendChild(_hbEl);
   const el = document.getElementById('pm-dashboard-info');
   if (el) el.innerHTML = `
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
@@ -6957,9 +7083,11 @@ function renderDashboard() {
           : '<span style="font-size:13px;padding:4px 12px;border-radius:99px;background:#f5f7fa;color:#9ca3af;font-weight:600;border:1px solid #e5e7eb;">⚡ Fast EC expiré</span>'}
     </div>
     </div>
+    <div id="pm-bienv-mid" style="flex:1 1 230px;min-width:200px;max-width:100%;"></div>
     <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;margin-left:auto;">${sponsorHtml}${supportHtml}</div>
     </div>
   `;
+  try { pmHbPlace(); } catch (e) {}
 
   // Niveaux bar
   const nivBar = document.getElementById('pm-accueil-niv-bar');
@@ -6987,7 +7115,7 @@ function renderDashboard() {
   // Mes rémunérations — visible pour tous ; alimenté par les notes de rémunération importées par le consultant
   const smartCard = document.getElementById('pm-smart-stats-card');
   if (smartCard) {
-    smartCard.style.display = 'block';
+    ptsApplyTab();
     renderSmartStatsBlock();
   }
 }
@@ -7033,7 +7161,7 @@ var PTS_MLM = [
   { code: 'NMC', fr: 11, co: 100, asp: 10000, pa: 3500,  cr: 'MC',  lvl: 7, ib: 250 },
   { code: 'PMC', fr: 12, co: 200, asp: 25000, pa: 10000, cr: 'NMC', lvl: 7, ib: 300 }
 ];
-var PTS_C = { pts: '#f97316', evol: '#6366f1', mlm: '#9333ea', team: '#0d9488', gift: '#ec4899', voy: '#0ea5e9', exp: '#ca8a04', decl: '#475569', obj: '#e11d48' };
+var PTS_C = { pts: '#f97316', evol: '#6366f1', mlm: '#9333ea', team: '#0d9488', gift: '#ec4899', voy: '#0ea5e9', exp: '#ca8a04', decl: '#475569', obj: '#e11d48', com: '#16a34a' };
 var PTS_MOIS = ['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
 var _pts = { contracts: null, at: 0, last: null, teamAt: 0, teamData: null, sync: '', b2b: null, b2bLoaded: false, manualQ: {}, manualV: {}, claws: [], manualUpd: {}, net: {}, teamQ: {}, teamListHtml: '', edit: '', cons: [], consUpd: '', consPanel: '', consRow: '', consPrev: null, consBusy: '', consTxt: '', teamById: {} };
 
@@ -7235,22 +7363,22 @@ var PTS_NAV = [
   { id: 'pm-exp-card', ic: '🏆', lb: 'Experts', col: 'exp' },
   { id: 'pm-decl-card', ic: '✍️', lb: 'Déclarer', col: 'decl' },
   { id: 'pm-evol-card', ic: '📈', lb: 'Mon évolution', col: 'evol' },
-  { id: 'pm-team-card', ic: '👥', lb: 'Mon équipe', col: 'team' }
+  { id: 'pm-smart-stats-card', ic: '💶', lb: 'Mes commissions', col: 'com' }
 ];
 function ptsFoldGet() { try { return JSON.parse(localStorage.getItem('pmFold14160') || '{}') || {}; } catch (e) { return {}; } }
 function ptsFoldSet(id, v) { try { var m = ptsFoldGet(); if (v) m[id] = 1; else delete m[id]; localStorage.setItem('pmFold14160', JSON.stringify(m)); } catch (e) {} }
 // Dessine un bloc : bandeau de couleur, titre, bouton replier ▾ / ▸ et corps
 function ptsPaint(id, color, bg, icon, title, sub, body, sum) {
   var el = document.getElementById(id); if (!el) return;
-  var folded = !!ptsFoldGet()[id];
+  var folded = false; // Build 18.0 : onglets, plus de repli
   el.innerHTML = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;' + (folded ? '' : 'margin-bottom:12px;') + '">'
     + '<span style="background:' + color + '1f;color:' + color + ';border-radius:11px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">' + icon + '</span>'
     + '<div style="flex:1 1 150px;min-width:0;"><div style="font-size:16px;font-weight:800;color:#111827;line-height:1.2;">' + title + '</div><div style="font-size:11px;color:#6b7280;">' + sub + '</div></div>'
     + '<div id="' + id + '-sum" style="display:' + (folded && sum ? 'block' : 'none') + ';flex:0 1 auto;margin-left:auto;font-size:12px;font-weight:700;color:#374151;background:' + color + '14;border-radius:99px;padding:4px 12px;">' + (sum || '') + '</div>'
-    + '<button type="button" onclick="ptsFold(\'' + id + '\')" title="Replier / déplier" aria-label="Replier ou déplier" style="border:1px solid ' + color + '55;background:#fff;color:' + color + ';border-radius:99px;width:30px;height:30px;font-size:14px;font-weight:800;cursor:pointer;flex-shrink:0;line-height:1;">' + (folded ? '▸' : '▾') + '</button></div>'
+    + '</div>'
     + '<div id="' + id + '-body" style="display:' + (folded ? 'none' : 'block') + ';">' + body + '</div>';
   ptsCardStyle(el, color, bg);
-  el.style.display = 'block';
+  el.style.display = (id === 'pm-team-card' || ptsTabIs(id)) ? 'block' : 'none';
 }
 window.ptsFold = function (id) {
   var b = document.getElementById(id + '-body'), el = document.getElementById(id); if (!b || !el) return;
@@ -7262,10 +7390,23 @@ window.ptsFold = function (id) {
   if (head) { head.style.marginBottom = fold ? '0' : '12px'; var bt = head.querySelector('button'); if (bt) bt.textContent = fold ? '▸' : '▾'; }
   ptsFoldSet(id, fold);
 };
-window.ptsGoto = function (id) {
-  var el = document.getElementById(id); if (!el) return;
-  var b = document.getElementById(id + '-body'); if (b && b.style.display === 'none') window.ptsFold(id);
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+// ----- Onglets du tableau de bord + page Gestion de l'équipe (Build 18.0) -----
+function ptsTabIs(id) { return (_pts.tab || 'pm-points-card') === id; }
+function ptsApplyTab() {
+  PTS_NAV.forEach(function (n) { var el = document.getElementById(n.id); if (el) el.style.display = ptsTabIs(n.id) ? 'block' : 'none'; });
+}
+window.ptsTab = function (id) { _pts.tab = id; ptsRenderNav(); };
+window.ptsGoto = function (id) { if (id === 'pm-team-card') return window.showGestionEquipe(); window.ptsTab(id); };
+// Le bouton n'apparaît que si le consultant a au moins un consultant dans son tableau ou dans son équipe (app)
+function ptsTeamVisible() { try { return ptsConsAll().length > 0; } catch (e) { return false; } }
+window.showGestionEquipe = function () {
+  document.querySelectorAll('.menu-item').forEach(function (b) { b.classList.remove('active-item'); });
+  ['welcome-panel', 'iframe-panel', 'suivi-panel'].forEach(function (i) { var e = document.getElementById(i); if (e) e.style.display = 'none'; });
+  document.querySelectorAll('.script-panel').forEach(function (p) { p.style.display = 'none'; });
+  var el = document.getElementById('panel-gestion-equipe'); if (el) el.style.display = 'block';
+  document.body.classList.add('mobile-panel-open');
+  if (!_pts.last && typeof ptsRefresh === 'function') { try { ptsRefresh(); } catch (e) {} }
+  try { ptsRenderTeamCard(); } catch (e) {}
 };
 function ptsExpSummary(r) {
   var v = ptsExpertValues(r), mk = function (nm, x) { return nm + ' ' + ptsFmt(x) + (x >= PTS.EXP_MASTER ? ' ✅ Master' : (x >= PTS.EXP_MEMBER ? ' ✅ Member' : '')); };
@@ -7277,11 +7418,13 @@ function ptsDeclSummary(r) {
 }
 function ptsRenderNav() {
   var nav = document.getElementById('pm-nav-pts'); if (!nav) return;
+  var cur = _pts.tab || 'pm-points-card';
   nav.innerHTML = PTS_NAV.map(function (n) {
-    var c = PTS_C[n.col];
-    return '<button type="button" onclick="ptsGoto(\'' + n.id + '\')" style="flex-shrink:0;border:1px solid #e5e7eb;background:#fff;color:#1f2937;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">' + n.ic + ' <span style="color:' + c + ';">' + n.lb + '</span></button>';
-  }).join('');
+    var c = PTS_C[n.col], on = n.id === cur;
+    return '<button type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" onclick="ptsTab(\'' + n.id + '\')" style="flex-shrink:0;border:1px solid ' + (on ? c : '#e5e7eb') + ';background:' + (on ? c + '1a' : '#fff') + ';color:#1f2937;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">' + n.ic + ' <span style="color:' + c + ';">' + n.lb + '</span></button>';
+  }).join('') + (ptsTeamVisible() ? '<button type="button" onclick="showGestionEquipe()" style="flex-shrink:0;border:1px dashed ' + PTS_C.team + ';background:' + PTS_C.team + '14;color:' + PTS_C.team + ';border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;margin-left:auto;">👥 Gestion de l\'équipe →</button>' : '');
   nav.style.display = 'flex';
+  ptsApplyTab();
 }
 
 function ptsRenderMine(r) {
@@ -7344,7 +7487,7 @@ function ptsRenderMine(r) {
     + (r.netPts > 0 ? '<div style="font-size:11px;color:#6b7280;text-align:right;">' + ptsFmt(r.qAsp) + ' ASP + ' + ptsFmt(r.netPts) + ' points réseau</div>' : '')
     + ptsBar(r.qPts, maxQ, gs.tiers.map(function (t) { return { v: t.v, label: t.v + ' 🎁' }; }))
     + '<div style="font-size:12px;color:#374151;display:flex;flex-direction:column;gap:3px;">' + gl.map(function (t) { return '<div>' + t + '</div>'; }).join('') + '</div>'
-    + ptsHelp('Points gift = tes ASP du trimestre + les points réseau (PQS et promotions) que tu déclares dans « Mon équipe ». Les paliers dépendent de ton statut.', PTS_C.gift);
+    + ptsHelp('Points gift = tes ASP du trimestre + les points réseau (PQS et promotions) que tu déclares dans « Gestion de l\'équipe ». Les paliers dépendent de ton statut.', PTS_C.gift);
   ptsPaint('pm-gifts-card', PTS_C.gift, '#fdf2f8', '🎁', 'Gifts', 'Trimestre ' + q.label + ' · paliers selon ton statut', hg,
     (gs.reached ? '🎁 ' + gs.reached.name + ' · ' : '') + (gs.next ? 'prochain ' + gs.next.name + ' : encore ' + ptsFmt(gs.next.v - r.qPts) + ' pts' : '🏆 dernier palier'));
   // --- Bloc 3 : Voyage
@@ -7507,7 +7650,7 @@ function ptsRenderExtras() {
   var r = _pts.last; if (!r) return;
   ptsPaint('pm-exp-card', PTS_C.exp, '#fefce8', '🏆', 'Groupes Expert', 'Trimestre ' + r.q.label + ' · avantages le trimestre suivant',
     ptsExpertHtml(r, ['sales', 'soho'], '', PTS_C.exp)
-    + '<div style="font-size:10px;color:#9ca3af;margin-top:8px;">Tu peux être dans plusieurs groupes le même trimestre. Les avantages se cumulent. Network Expert et Expert en recrutement : voir « Mon équipe ».</div>',
+    + '<div style="font-size:10px;color:#9ca3af;margin-top:8px;">Tu peux être dans plusieurs groupes le même trimestre. Les avantages se cumulent. Network Expert et Expert en recrutement : voir « Gestion de l\'équipe ».</div>',
     ptsExpSummary(r));
 }
 // Saisie manuelle du B2B (trimestre en cours) — enregistrée dans le résumé personnel
@@ -7584,7 +7727,7 @@ function ptsCheck(label, have, need, unit) {
 function ptsConsAutoRows() {
   var n = ptsConsNet(), M = PTS_C.mlm, row = function (l, v) { return '<div style="display:flex;justify-content:space-between;gap:6px;border:1px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin-top:8px;background:#fff;font-size:12px;"><b>' + l + '</b><span><b style="font-size:16px;color:' + M + ';">' + v + '</b></span></div>'; };
   return row('Frontline <span style="font-weight:400;color:#9ca3af;">(tes directs actifs)</span>', n.fr) + row('Consultants <span style="font-weight:400;color:#9ca3af;">(équipe, actifs)</span>', n.co)
-    + '<div style="font-size:10px;color:#9ca3af;margin-top:4px;">Calculés depuis « Mes consultants » (bloc Mon équipe) : importe une capture de My Smart pour les mettre à jour.</div>';
+    + '<div style="font-size:10px;color:#9ca3af;margin-top:4px;">Calculés depuis « Mes consultants » (page Gestion de l\'équipe) : importe une capture de My Smart pour les mettre à jour.</div>';
 }
 function ptsMsHtml(m, tot) {
   var M = PTS_C.mlm, upd = ptsUpdLabel('n'), inp = 'width:100px;padding:6px 8px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;', auto = ptsConsList().length > 0;
@@ -7663,19 +7806,20 @@ function ptsRenderEvol(r) {
   ptsPaint('pm-evol-card', C, '#eef2ff', '📈', 'Mon évolution', 'Ton titre en services et ton éligibilité en réseau',
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;">'
     + '<div style="border:1px solid ' + C + '44;border-top:4px solid ' + C + ';border-radius:12px;padding:10px 12px;background:' + C + '0d;">' + hs + '</div>'
-    + '<div style="border:1px solid ' + M + '44;border-top:4px solid ' + M + ';border-radius:12px;padding:10px 12px;background:' + M + '0d;">' + hn + '</div></div>' + ms + how,
+    + '<div style="border:1px solid ' + M + '44;border-top:4px solid ' + M + ';border-radius:12px;padding:10px 12px;background:' + M + '0d;">' + hn + '</div></div>' + ms + how + (ptsTeamVisible() ? '' : '<div style="margin-top:10px;font-size:12px;color:#6b7280;">Tu as des consultants dans ton équipe ? <a href="#" onclick="showGestionEquipe();return false;" style="color:' + PTS_C.team + ';font-weight:700;text-decoration:none;">👥 Ouvrir la Gestion de l\'équipe</a></div>'),
     cur.label + ' · ' + ptsFmt(tot) + ' ASP · réseau : ' + m.cur.code);
 }
 
-// ----- Mon équipe (Build 14.159) : chiffres déclarés + liste de ceux qui ont l'app -----
+// ----- Gestion de l'équipe (ex Mon équipe, Build 14.159) : chiffres déclarés + liste de ceux qui ont l'app -----
 function ptsRenderTeamCard() {
   var el = document.getElementById('pm-team-card'), r = _pts.last; if (!el || !r) return;
   var C = PTS_C.team, h = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 12px;">' + ptsNumRow('trec', r) + ptsNumRow('tpqs', r, 'QS1') + ptsNumRow('tpts', r) + '</div>'
     + ptsHelp('Ces chiffres sont à déclarer à la main (tu les vois sur My Smart SN). Les points réseau s\'ajoutent à tes ASP pour tes gifts, et un QS1 te qualifie pour le trimestre.', C)
     + ptsExpertHtml(r, ['network'], '🌐 Network Expert', C) + '<div style="margin-top:2px;">' + ptsRecruitExpertHtml(r) + '</div>'
     + ptsConsHtml();
-  ptsPaint('pm-team-card', C, '#f0fdfa', '👥', 'Mon équipe', 'Trimestre ' + r.q.label + ' · tes chiffres réseau', h,
+  ptsPaint('pm-team-card', C, '#f0fdfa', '👥', 'Gestion de l\'équipe', 'Trimestre ' + r.q.label + ' · tes consultants et tes chiffres réseau', h,
     ptsConsList().length ? ptsConsSummary() : 'recrues ' + ptsFmt(r.decl.rec) + ' · PQS ' + ptsFmt(r.decl.pqs) + ' · ' + ptsFmt(r.netPts) + ' pts');
+  ptsRenderNav();
 }
 // Données des filleuls qui ont l'app (Build 15.2 : affichées dans le tableau « Mes consultants »)
 function ptsTeamRender(members, byId) {
@@ -7712,7 +7856,7 @@ function ptsDeclHtml(r) {
   var h = '<div>'
     + '<div style="font-size:11px;color:#6b7280;margin-top:2px;">Pour les ASP qui ne sont pas dans tes contrats importés. Tu mets à jour quand tu veux : tu entres toujours ton total actuel, jamais un ajout.</div>'
     + '<div style="background:' + (stale ? '#fff7ed' : '#f0fdf4') + ';border-left:3px solid ' + (stale ? '#f97316' : '#16a34a') + ';border-radius:8px;padding:6px 10px;font-size:11px;color:#374151;margin-top:7px;">' + (stale ? '🔔 <b>Mets à jour tes ASP</b> pour que ton trimestre, tes gifts et ton voyage soient justes.' : '✅ ASP à jour') + (lastUpd ? ' <span style="color:#6b7280;">(dernière mise à jour le ' + lastUpd + ')</span>' : '') + '</div>';
-  h += ptsDeclRow('q', 'ASP du trimestre en cours <span style="font-weight:400;color:#9ca3af;">(depuis le ' + since + ')</span>', qDecl, 'ton trimestre, tes gifts, tes groupes Expert et « Mon équipe »', ptsUpdLabel('q:' + q.key),
+  h += ptsDeclRow('q', 'ASP du trimestre en cours <span style="font-weight:400;color:#9ca3af;">(depuis le ' + since + ')</span>', qDecl, 'ton trimestre, tes gifts, tes groupes Expert et « Gestion de l\'équipe »', ptsUpdLabel('q:' + q.key),
     r.qContracts > 0 ? '+ ' + ptsFmt(r.qContracts) + ' ASP de contrats importés (ajoutés automatiquement)' : '');
   if (r.showV) {
     var vDecl = (_pts.manualV || {})[r.vKey], vHas = vDecl !== undefined && vDecl !== null && vDecl !== '';
