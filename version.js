@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "18.1.1 - Visio et adresse des rendez-vous";
+  scope.APP_VERSION = "18.2 - Modifier les rendez-vous";
 })();

@@ -7851,7 +7851,7 @@ function ptsRenderTeamCard() {
 
 // ===== Build 18.1 : RDV et suivi des consultants (sponsor -> consultants) =====
 // Collections : rdvSuivi (RDV individuels et réunion d'équipe) ; suiviNotes (notes privées du sponsor, lisibles par lui seul)
-var RDV = { at: 0, loading: null, mine: [], tome: [], meetOwn: [], meetUp: [], notes: {}, form: '' };
+var RDV = { at: 0, loading: null, mine: [], tome: [], meetOwn: [], meetUp: [], notes: {}, form: '', editId: '' };
 var RDV_LIEUX = ['Visio', 'Téléphone', 'WhatsApp', 'En personne'];
 var RDV_FOND = '/images/fond-visio-phil-mobile.png';
 function rdvKey(s) { return String(s || '').trim().toLowerCase(); }
@@ -7977,10 +7977,14 @@ function rdvFicheHtml(x, f) {
   if (!u) return h + '<div style="font-size:12px;color:#6b7280;">Ce consultant n\'a pas l\'app : propose-la-lui d\'abord, les rendez-vous passent par l\'app.</div></div>';
   if (RDV.form === id) {
     var d0 = new Date(Date.now() + 3 * 86400000); d0.setHours(18, 0, 0, 0);
-    return h + '<div style="font-size:11px;color:#6b7280;">Propose jusqu\'à 3 dates : il en choisit une dans son app.</div>'
-      + [1, 2, 3].map(function (i) { return rdvIn('rdv-d' + i, 'Date ' + i, i === 1 ? rdvLocalVal(d0) : '', 'datetime-local'); }).join('')
-      + rdvLieuSel('rdv-lieu', 'Visio') + rdvIn('rdv-sujet', 'Sujet (facultatif)', '')
-      + '<div style="display:flex;gap:6px;margin-top:10px;"><button onclick="rdvPropose(\'' + id + '\')" style="' + RDV_BTN + 'background:' + C + ';color:#fff;">Envoyer</button>'
+    var er = RDV.editId ? RDV.mine.filter(function (y) { return y.id === RDV.editId; })[0] : null, eds = [];
+    if (er) eds = er.statut === 'confirme' ? [er.choisie] : (er.dates || []);
+    var dv = function (i) { if (!er) return i === 1 ? rdvLocalVal(d0) : ''; var dd = rdvDt(eds[i - 1]); return dd ? rdvLocalVal(dd) : ''; };
+    return h + '<div style="font-size:13px;font-weight:700;color:#111827;margin-bottom:2px;">' + (er ? '✏️ Modifier le rendez-vous' : 'Nouveau rendez-vous') + '</div>'
+      + '<div style="font-size:11px;color:#6b7280;">' + (er ? (er.statut === 'confirme' ? 'Change la date ou ajoute des dates : il devra reconfirmer. Si tu gardes la même date, il voit directement la mise à jour.' : 'Change les dates ou le lieu : il verra les nouvelles propositions.') : 'Propose jusqu\'à 3 dates : il en choisit une dans son app.') + '</div>'
+      + [1, 2, 3].map(function (i) { return rdvIn('rdv-d' + i, 'Date ' + i, dv(i), 'datetime-local'); }).join('')
+      + rdvLieuSel('rdv-lieu', er ? er.lieu : 'Visio', er ? er.lien : '', er ? er.adresse : '') + rdvIn('rdv-sujet', 'Sujet (facultatif)', er ? (er.sujet || '') : '')
+      + '<div style="display:flex;gap:6px;margin-top:10px;"><button onclick="rdvPropose(\'' + id + '\')" style="' + RDV_BTN + 'background:' + C + ';color:#fff;">' + (er ? 'Enregistrer' : 'Envoyer') + '</button>'
       + '<button onclick="rdvForm(\'\')" style="' + RDV_BTN + 'background:#f3f4f6;color:#374151;">Annuler</button></div></div>';
   }
   var btn = function (t, fn, bg, fg) { return '<button onclick="' + fn + '" style="' + RDV_BTN + 'background:' + bg + ';color:' + fg + ';">' + t + '</button>'; };
@@ -7990,12 +7994,12 @@ function rdvFicheHtml(x, f) {
     if (s.k === 'propose') {
       h += '<div style="font-size:12px;color:#374151;margin-bottom:6px;">Dates proposées, en attente de sa réponse' + meta + ' :</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">'
         + (r.dates || []).map(function (d) { return '<span style="font-size:12px;background:#f3f4f6;border-radius:99px;padding:4px 10px;">' + rdvFmt(d) + '</span>'; }).join('') + '</div>'
-        + rdvLieuLinks(r, false) + '<div style="margin-top:6px;">' + btn('Annuler la demande', 'rdvCancel(\'' + r.id + '\')', '#fff', '#b91c1c') + '</div>';
+        + rdvLieuLinks(r, false) + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">' + btn('✏️ Modifier', 'rdvEdit(\'' + r.id + '\',\'' + id + '\')', '#f3f4f6', '#374151') + btn('Annuler la demande', 'rdvCancel(\'' + r.id + '\')', '#fff', '#b91c1c') + '</div>';
     } else if (s.k === 'aucune') {
       h += '<div style="font-size:12px;color:#991b1b;font-weight:700;margin-bottom:8px;">Aucune des dates ne lui convient.</div>' + btn('Proposer de nouvelles dates', 'rdvForm(\'' + id + '\')', C, '#fff');
     } else {
       h += '<div style="font-size:13px;font-weight:700;color:#166534;margin-bottom:2px;">' + (s.k === 'past' ? '⏱ ' : '✅ ') + rdvFmt(r.choisie) + '</div><div style="font-size:12px;color:#6b7280;margin-bottom:8px;">' + (meta ? meta.slice(3) : 'Confirmé par le consultant') + '</div>' + rdvLieuLinks(r, true)
-        + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">' + btn('✔ RDV fait', 'rdvDone(\'' + r.id + '\',\'' + id + '\')', '#16a34a', '#fff') + btn('📅 Agenda', 'rdvIcs(\'' + r.id + '\')', '#f3f4f6', '#374151') + btn('Annuler', 'rdvCancel(\'' + r.id + '\')', '#fff', '#b91c1c') + '</div>';
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">' + btn('✔ RDV fait', 'rdvDone(\'' + r.id + '\',\'' + id + '\')', '#16a34a', '#fff') + btn('✏️ Modifier', 'rdvEdit(\'' + r.id + '\',\'' + id + '\')', '#f3f4f6', '#374151') + btn('📅 Agenda', 'rdvIcs(\'' + r.id + '\')', '#f3f4f6', '#374151') + btn('Annuler', 'rdvCancel(\'' + r.id + '\')', '#fff', '#b91c1c') + '</div>';
     }
   }
   return h + '</div>';
@@ -8032,21 +8036,31 @@ window.rdvHistDel = async function (id, idx) {
   var h = (rdvNoteOf({ id: id }).hist || []).slice(); h.splice(idx, 1);
   if (await rdvNotePut(id, { hist: h })) ptsRenderTeamCard();
 };
-window.rdvForm = function (k) { RDV.form = k || ''; ptsRenderTeamCard(); };
+window.rdvForm = function (k) { RDV.form = k || ''; RDV.editId = ''; ptsRenderTeamCard(); };
+window.rdvEdit = function (rid, id) { RDV.form = id; RDV.editId = rid; ptsRenderTeamCard(); };
 window.rdvPropose = async function (id) {
   var u = rdvMe(), c = ptsConsUser(id); if (!u || !c) return;
-  var ds = [1, 2, 3].map(function (i) { return (document.getElementById('rdv-d' + i) || {}).value; }).filter(Boolean).map(function (v) { return new Date(v); })
-    .filter(function (d) { return !isNaN(d) && d.getTime() > Date.now(); }).map(function (d) { return d.toISOString(); });
+  var er = RDV.editId ? RDV.mine.filter(function (y) { return y.id === RDV.editId; })[0] : null;
+  var all = [1, 2, 3].map(function (i) { return (document.getElementById('rdv-d' + i) || {}).value; }).filter(Boolean).map(function (v) { return new Date(v); }).filter(function (d) { return !isNaN(d); });
+  // modification d'un RDV confirmé avec la même date : reste confirmé, seul le lieu / sujet change
+  var same = !!(er && er.statut === 'confirme' && all.length === 1 && rdvDt(er.choisie) && Math.floor(all[0].getTime() / 60000) === Math.floor(rdvDt(er.choisie).getTime() / 60000));
+  var ds = same ? [er.choisie] : all.filter(function (d) { return d.getTime() > Date.now(); }).map(function (d) { return d.toISOString(); });
   if (!ds.length) { alert('Entre au moins une date dans le futur.'); return; }
   var lx = rdvLieuRead('rdv-lieu'); if (!lx) { alert('Le lien de la visio n\'est pas valide.'); return; }
-  var prev = rdvOf(id), now = new Date().toISOString();
+  var sujet = ((document.getElementById('rdv-sujet') || {}).value || '').trim(), prev = er || rdvOf(id), now = new Date().toISOString();
   try {
-    if (prev) await window.updateDoc(window.doc(window.db, 'rdvSuivi', prev.id), { statut: 'annule', maj: now });
-    await window.addDoc(window.collection(window.db, 'rdvSuivi'), {
-      type: 'indiv', sponsorId: u.id, sponsorKey: rdvKey(u.id), sponsorNom: rdvName(u), consultantId: c.id, consultantKey: rdvKey(c.id), consultantNom: rdvName(c),
-      dates: ds, choisie: '', statut: 'propose', lieu: lx.lieu, lien: lx.lien, adresse: lx.adresse, sujet: ((document.getElementById('rdv-sujet') || {}).value || '').trim(), creeLe: now, maj: now
-    });
-    RDV.form = ''; pcToast('✅ Dates envoyées à ' + rdvName(c));
+    if (er) {
+      var patch = { lieu: lx.lieu, lien: lx.lien, adresse: lx.adresse, sujet: sujet, maj: now, modifLe: now };
+      if (!same) { patch.dates = ds; patch.choisie = ''; patch.statut = 'propose'; }
+      await window.updateDoc(window.doc(window.db, 'rdvSuivi', er.id), patch);
+    } else {
+      if (prev) await window.updateDoc(window.doc(window.db, 'rdvSuivi', prev.id), { statut: 'annule', maj: now });
+      await window.addDoc(window.collection(window.db, 'rdvSuivi'), {
+        type: 'indiv', sponsorId: u.id, sponsorKey: rdvKey(u.id), sponsorNom: rdvName(u), consultantId: c.id, consultantKey: rdvKey(c.id), consultantNom: rdvName(c),
+        dates: ds, choisie: '', statut: 'propose', lieu: lx.lieu, lien: lx.lien, adresse: lx.adresse, sujet: sujet, creeLe: now, maj: now
+      });
+    }
+    RDV.form = ''; RDV.editId = ''; pcToast(er ? (same ? '✅ Rendez-vous modifié' : '✅ Nouvelles dates envoyées à ' + rdvName(c)) : '✅ Dates envoyées à ' + rdvName(c));
     await rdvLoad(true);
   } catch (e) { alert('Enregistrement impossible : ' + e.message); }
 };
@@ -8154,12 +8168,12 @@ function rdvHomeRender() {
   var line = function (inner) { return '<div style="padding:8px 0;border-top:1px dashed #99f6e4;font-size:13px;color:#134e4a;">' + inner + '</div>'; };
   var b = function (t, fn, bg, fg) { return '<button onclick="' + fn + '" style="' + RDV_BTN + 'background:' + bg + ';color:' + fg + ';margin:4px 6px 0 0;">' + t + '</button>'; };
   RDV.tome.filter(function (r) { return r.statut === 'propose'; }).forEach(function (r) {
-    parts.push(line('<b>' + pcEsc(r.sponsorNom || 'Ton sponsor') + '</b> te propose un rendez-vous' + (r.lieu ? ' (' + pcEsc(r.lieu) + ')' : '') + (r.sujet ? ' : ' + pcEsc(r.sujet) : '') + '.' + rdvLieuLinks(r, false) + ' Choisis une date :<div>'
+    parts.push(line('<b>' + pcEsc(r.sponsorNom || 'Ton sponsor') + '</b>' + (r.modifLe ? ' te propose de <b>nouvelles dates</b>' : ' te propose un rendez-vous') + (r.lieu ? ' (' + pcEsc(r.lieu) + ')' : '') + (r.sujet ? ' : ' + pcEsc(r.sujet) : '') + '.' + rdvLieuLinks(r, false) + ' Choisis une date :<div>'
       + (r.dates || []).map(function (d, i) { return b(rdvFmt(d), 'rdvChoose(\'' + r.id + '\',' + i + ')', C, '#fff'); }).join('') + b('Aucune ne me convient', 'rdvChoose(\'' + r.id + '\',-1)', '#fff', '#b91c1c') + '</div>'));
   });
   RDV.tome.filter(function (r) { var d = rdvDt(r.choisie); return r.statut === 'confirme' && d && d.getTime() > now - 2 * 3600000 && d.getTime() < now + 30 * 86400000; })
     .sort(function (a, c) { return String(a.choisie).localeCompare(String(c.choisie)); }).forEach(function (r) {
-      parts.push(line('✅ Rendez-vous avec <b>' + pcEsc(r.sponsorNom || 'ton sponsor') + '</b> : <b>' + rdvFmt(r.choisie) + '</b>' + (r.lieu ? ' · ' + pcEsc(r.lieu) : '') + rdvLieuLinks(r, true) + '<div>' + b('📅 Ajouter à l\'agenda', 'rdvIcs(\'' + r.id + '\')', '#fff', C) + '</div>'));
+      parts.push(line('✅ Rendez-vous avec <b>' + pcEsc(r.sponsorNom || 'ton sponsor') + '</b> : <b>' + rdvFmt(r.choisie) + '</b>' + (r.lieu ? ' · ' + pcEsc(r.lieu) : '') + (r.modifLe && Date.now() - new Date(r.modifLe).getTime() < 14 * 86400000 ? ' <span style="font-size:10px;font-weight:700;background:#fef3c7;color:#92400e;border-radius:99px;padding:2px 8px;">modifié</span>' : '') + rdvLieuLinks(r, true) + '<div>' + b('📅 Ajouter à l\'agenda', 'rdvIcs(\'' + r.id + '\')', '#fff', C) + '</div>'));
     });
   var ms = RDV.meetUp.filter(function (m) { var d = rdvDt(m.date); return d && d.getTime() > now - 2 * 3600000 && d.getTime() < now + 45 * 86400000; }).sort(function (a, c) { return String(a.date).localeCompare(String(c.date)); })[0];
   if (ms) {
