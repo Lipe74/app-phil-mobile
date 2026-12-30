@@ -2097,6 +2097,7 @@ STATUT: independant
             </div>
             <!-- Raccourcis (Build 14.160) : remplie par ptsRenderNav -->
             <div id="pm-rel-home" style="display:none;"></div>
+            <div id="pm-rdv-home" style="display:none;"></div>
             <div id="pm-nav-big"></div>
             <div id="pm-nav-pts" style="display:none;gap:6px;overflow-x:auto;padding:2px 0 8px;margin-bottom:2px;-webkit-overflow-scrolling:touch;"></div>
             <!-- Blocs points / évolution / équipe (Build 14.160) : un encadré par thème, repliable -->
@@ -7095,6 +7096,7 @@ function renderDashboard() {
     </div>
   `;
   try { pmHbPlace(); } catch (e) {}
+  try { rdvLoad(false); rdvHomeRender(); } catch (e) {}
 
   // Niveaux bar
   const nivBar = document.getElementById('pm-accueil-niv-bar');
@@ -7827,16 +7829,309 @@ function ptsRenderEvol(r) {
 }
 
 // ----- Gestion de l'équipe (ex Mon équipe, Build 14.159) : chiffres déclarés + liste de ceux qui ont l'app -----
+function ptsNetHtml(r) {
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 12px;">' + ptsNumRow('trec', r) + ptsNumRow('tpqs', r, 'QS1') + ptsNumRow('tpts', r) + '</div>'
+    + ptsExpertHtml(r, ['network'], '🌐 Network Expert', PTS_C.team) + '<div style="margin-top:2px;">' + ptsRecruitExpertHtml(r) + '</div>';
+}
 function ptsRenderTeamCard() {
   var el = document.getElementById('pm-team-card'), r = _pts.last; if (!el || !r) return;
-  var C = PTS_C.team, h = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 12px;">' + ptsNumRow('trec', r) + ptsNumRow('tpqs', r, 'QS1') + ptsNumRow('tpts', r) + '</div>'
-    + ptsHelp('Ces chiffres sont à déclarer à la main (tu les vois sur My Smart SN). Les points réseau s\'ajoutent à tes ASP pour tes gifts, et un QS1 te qualifie pour le trimestre.', C)
-    + ptsExpertHtml(r, ['network'], '🌐 Network Expert', C) + '<div style="margin-top:2px;">' + ptsRecruitExpertHtml(r) + '</div>'
-    + ptsConsHtml();
-  ptsPaint('pm-team-card', C, '#f0fdfa', '👥', 'Gestion de l\'équipe', 'Trimestre ' + r.q.label + ' · tes consultants et tes chiffres réseau', h,
+  try { rdvLoad(false); } catch (e) {}
+  var C = PTS_C.team, tab = _pts.teamTab || 'cons', fiche = tab === 'cons' && _pts.consRow, cnt = RDV.at ? rdvTodo() : 0;
+  var tabs = [['cons', 'Consultants', 0], ['rdv', 'Rendez-vous', cnt], ['net', 'Réseau', 0]].map(function (t) {
+    var on = t[0] === tab;
+    return '<button type="button" onclick="ptsTeamTab(\'' + t[0] + '\')" style="flex:1;border:0;border-bottom:2px solid ' + (on ? C : 'transparent') + ';background:transparent;color:' + (on ? C : '#6b7280') + ';font-weight:' + (on ? '800' : '600') + ';font-size:13px;padding:9px 4px;cursor:pointer;">'
+      + t[1] + (t[2] ? ' <span style="background:#dc2626;color:#fff;border-radius:99px;padding:0 6px;font-size:10px;">' + t[2] + '</span>' : '') + '</button>';
+  }).join('');
+  var h = (fiche ? '' : '<div style="display:flex;border-bottom:1px solid #e5e7eb;margin-bottom:10px;">' + tabs + '</div>')
+    + (tab === 'rdv' ? rdvTabHtml() : tab === 'net' ? ptsNetHtml(r) : ptsConsHtml());
+  ptsPaint('pm-team-card', C, '#f0fdfa', '👥', 'Gestion de l\'équipe', 'Trimestre ' + r.q.label + ' · tes consultants, tes rendez-vous et tes chiffres réseau', h,
     ptsConsList().length ? ptsConsSummary() : 'recrues ' + ptsFmt(r.decl.rec) + ' · PQS ' + ptsFmt(r.decl.pqs) + ' · ' + ptsFmt(r.netPts) + ' pts');
   ptsRenderNav();
 }
+
+// ===== Build 18.1 : RDV et suivi des consultants (sponsor -> consultants) =====
+// Collections : rdvSuivi (RDV individuels et réunion d'équipe) ; suiviNotes (notes privées du sponsor, lisibles par lui seul)
+var RDV = { at: 0, loading: null, mine: [], tome: [], meetOwn: [], meetUp: [], notes: {}, form: '' };
+var RDV_LIEUX = ['Teams', 'Téléphone', 'WhatsApp', 'En personne'];
+function rdvKey(s) { return String(s || '').trim().toLowerCase(); }
+function rdvMe() { return window.pmCurrentUser || null; }
+function rdvDt(iso) { var d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d : null; }
+function rdvFmt(iso) {
+  var d = rdvDt(iso); if (!d) return '';
+  return d.toLocaleDateString('fr-BE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' à ' + d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' });
+}
+function rdvShort(iso) { var d = rdvDt(iso); return d ? d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit' }) : ''; }
+function rdvLocalVal(d) { var p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+function rdvName(u) { return (u && (u.fullName || ((u.name || '') + ' ' + (u.lastName || '')).trim())) || (u && u.id) || ''; }
+function rdvChain() {
+  var u = rdvMe(), out = [], k = u ? rdvKey(u.uplineId) : '', g = 0;
+  while (k && g++ < 7) { if (out.indexOf(k) >= 0) break; out.push(k); var p = ptsConsUser(k); k = p ? rdvKey(p.uplineId) : ''; }
+  return out;
+}
+async function rdvLoad(force) {
+  var u = rdvMe(); if (!u || !window.getDocs || !window.db) return;
+  if (!force && RDV.at && Date.now() - RDV.at < 60000) return;
+  if (RDV.loading) return RDV.loading;
+  RDV.loading = (async function () {
+    var me = rdvKey(u.id), col = window.collection(window.db, 'rdvSuivi'), asS = [], asC = [], up = [];
+    var run = async function (field, op, val, into) {
+      try { var s = await window.getDocs(window.query(col, window.where(field, op, val))); s.forEach(function (d) { var r = d.data(); r.id = d.id; into.push(r); }); }
+      catch (e) { console.log('RDV illisibles (' + field + '):', e.message); }
+    };
+    await run('sponsorKey', '==', me, asS);
+    await run('consultantKey', '==', me, asC);
+    var chain = rdvChain(); if (chain.length) await run('sponsorKey', 'in', chain, up);
+    var notes = {}, em = window.pmAuthEmail ? window.pmAuthEmail() : '';
+    if (em) {
+      try { var sn = await window.getDocs(window.query(window.collection(window.db, 'suiviNotes'), window.where('sponsorEmail', '==', em))); sn.forEach(function (d) { var r = d.data(); notes[rdvKey(r.consultantKey)] = r; }); }
+      catch (e) { console.log('Notes privées illisibles:', e.message); }
+    }
+    RDV.mine = asS.filter(function (r) { return r.type === 'indiv'; });
+    RDV.meetOwn = asS.filter(function (r) { return r.type === 'equipe'; });
+    RDV.tome = asC.filter(function (r) { return r.type === 'indiv'; });
+    RDV.meetUp = up.filter(function (r) { return r.type === 'equipe'; });
+    RDV.notes = notes; RDV.at = Date.now();
+  })();
+  try { await RDV.loading; } finally { RDV.loading = null; }
+  try { rdvHomeRender(); } catch (e) {}
+  var pn = document.getElementById('panel-gestion-equipe');
+  if (pn && pn.style.display !== 'none' && typeof ptsRenderTeamCard === 'function') ptsRenderTeamCard();
+}
+// RDV individuel en cours (le plus récent non terminé) d'un consultant
+function rdvOf(id) {
+  var k = rdvKey(id), l = RDV.mine.filter(function (r) { return r.consultantKey === k && /^(propose|confirme|aucune)$/.test(r.statut); });
+  l.sort(function (a, b) { return String(b.creeLe || '').localeCompare(String(a.creeLe || '')); });
+  return l[0] || null;
+}
+function rdvState(x) {
+  if (!ptsConsUser(x.id)) return { k: 'noapp' };
+  var r = rdvOf(x.id); if (!r) return { k: 'none' };
+  if (r.statut === 'propose') return { k: 'propose', r: r };
+  if (r.statut === 'aucune') return { k: 'aucune', r: r };
+  var d = rdvDt(r.choisie);
+  return d && d.getTime() < Date.now() - 2 * 3600000 ? { k: 'past', r: r } : { k: 'ok', r: r };
+}
+function rdvPill(x) {
+  var s = rdvState(x), p = function (t, bg, fg) { return '<span style="font-size:10px;font-weight:700;background:' + bg + ';color:' + fg + ';border-radius:99px;padding:2px 8px;white-space:nowrap;">' + t + '</span>'; };
+  if (s.k === 'ok') return p('RDV ' + rdvShort(s.r.choisie), '#dcfce7', '#166534');
+  if (s.k === 'propose') return p('Dates proposées', '#dbeafe', '#1e40af');
+  if (s.k === 'aucune') return p('Aucune date ne convient', '#fee2e2', '#991b1b');
+  if (s.k === 'past') return p('À clôturer', '#fef3c7', '#92400e');
+  if (s.k === 'none') return p('RDV à fixer', '#fef3c7', '#92400e');
+  return '';
+}
+function rdvTodo() {
+  var n = 0; ptsConsAll().forEach(function (x) { if (/^cancelled$/i.test(x.st)) return; var s = rdvState(x); if (s.k === 'aucune' || s.k === 'past') n++; });
+  return n;
+}
+function rdvIn(id, lbl, val, type) {
+  return '<label style="display:block;font-size:11px;color:#6b7280;margin-top:6px;">' + lbl + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + pcEsc(val || '').replace(/"/g, '&quot;') + '" style="display:block;width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;margin-top:2px;"></label>';
+}
+function rdvLieuSel(id, cur) {
+  return '<label style="display:block;font-size:11px;color:#6b7280;margin-top:6px;">Où ?<select id="' + id + '" style="display:block;width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;margin-top:2px;">'
+    + RDV_LIEUX.map(function (l) { return '<option' + (l === cur ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></label>';
+}
+var RDV_BTN = 'border:none;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;';
+// ----- Fiche consultant : bloc rendez-vous -----
+function rdvFicheHtml(x, f) {
+  var C = PTS_C.team, u = f.user, s = rdvState(x), id = x.id;
+  var h = '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:10px;margin-top:10px;"><div style="font-size:13px;font-weight:800;color:#111827;margin-bottom:6px;">📅 Rendez-vous</div>';
+  if (!u) return h + '<div style="font-size:12px;color:#6b7280;">Ce consultant n\'a pas l\'app : propose-la-lui d\'abord, les rendez-vous passent par l\'app.</div></div>';
+  if (RDV.form === id) {
+    var d0 = new Date(Date.now() + 3 * 86400000); d0.setHours(18, 0, 0, 0);
+    return h + '<div style="font-size:11px;color:#6b7280;">Propose jusqu\'à 3 dates : il en choisit une dans son app.</div>'
+      + [1, 2, 3].map(function (i) { return rdvIn('rdv-d' + i, 'Date ' + i, i === 1 ? rdvLocalVal(d0) : '', 'datetime-local'); }).join('')
+      + rdvLieuSel('rdv-lieu', 'Teams') + rdvIn('rdv-sujet', 'Sujet (facultatif)', '')
+      + '<div style="display:flex;gap:6px;margin-top:10px;"><button onclick="rdvPropose(\'' + id + '\')" style="' + RDV_BTN + 'background:' + C + ';color:#fff;">Envoyer</button>'
+      + '<button onclick="rdvForm(\'\')" style="' + RDV_BTN + 'background:#f3f4f6;color:#374151;">Annuler</button></div></div>';
+  }
+  var btn = function (t, fn, bg, fg) { return '<button onclick="' + fn + '" style="' + RDV_BTN + 'background:' + bg + ';color:' + fg + ';">' + t + '</button>'; };
+  if (s.k === 'none') h += '<div style="font-size:12px;color:#6b7280;margin-bottom:8px;">Aucun rendez-vous prévu.</div>' + btn('➕ Proposer un RDV', 'rdvForm(\'' + id + '\')', C, '#fff');
+  else {
+    var r = s.r, meta = (r.lieu ? ' · ' + pcEsc(r.lieu) : '') + (r.sujet ? ' · ' + pcEsc(r.sujet) : '');
+    if (s.k === 'propose') {
+      h += '<div style="font-size:12px;color:#374151;margin-bottom:6px;">Dates proposées, en attente de sa réponse' + meta + ' :</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">'
+        + (r.dates || []).map(function (d) { return '<span style="font-size:12px;background:#f3f4f6;border-radius:99px;padding:4px 10px;">' + rdvFmt(d) + '</span>'; }).join('') + '</div>'
+        + btn('Annuler la demande', 'rdvCancel(\'' + r.id + '\')', '#fff', '#b91c1c');
+    } else if (s.k === 'aucune') {
+      h += '<div style="font-size:12px;color:#991b1b;font-weight:700;margin-bottom:8px;">Aucune des dates ne lui convient.</div>' + btn('Proposer de nouvelles dates', 'rdvForm(\'' + id + '\')', C, '#fff');
+    } else {
+      h += '<div style="font-size:13px;font-weight:700;color:#166534;margin-bottom:2px;">' + (s.k === 'past' ? '⏱ ' : '✅ ') + rdvFmt(r.choisie) + '</div><div style="font-size:12px;color:#6b7280;margin-bottom:8px;">' + (meta ? meta.slice(3) : 'Confirmé par le consultant') + '</div>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + btn('✔ RDV fait', 'rdvDone(\'' + r.id + '\',\'' + id + '\')', '#16a34a', '#fff') + btn('📅 Agenda', 'rdvIcs(\'' + r.id + '\')', '#f3f4f6', '#374151') + btn('Annuler', 'rdvCancel(\'' + r.id + '\')', '#fff', '#b91c1c') + '</div>';
+    }
+  }
+  return h + '</div>';
+}
+function rdvNoteOf(x) { return RDV.notes[rdvKey(x.id)] || { notes: '', hist: [] }; }
+function rdvNotesHtml(x) {
+  var n = rdvNoteOf(x), C = PTS_C.team, hist = (n.hist || []).slice(0, 15);
+  return '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:10px;margin-top:10px;"><div style="font-size:13px;font-weight:800;color:#111827;">🔒 Notes privées <span style="font-weight:400;font-size:11px;color:#6b7280;">(toi seul les vois)</span></div>'
+    + '<textarea id="rdv-note-ta" rows="3" placeholder="Ses objectifs, ses freins, ce qu\'il faut lui proposer…" style="width:100%;box-sizing:border-box;margin-top:6px;padding:8px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;font-family:inherit;">' + pcEsc(n.notes || '') + '</textarea>'
+    + '<button onclick="rdvNoteSave(\'' + x.id + '\')" style="' + RDV_BTN + 'background:' + C + ';color:#fff;margin-top:6px;">Enregistrer la note</button></div>'
+    + '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:10px;margin-top:10px;"><div style="font-size:13px;font-weight:800;color:#111827;margin-bottom:6px;">🕑 Historique</div>'
+    + '<div style="display:flex;gap:6px;"><input id="rdv-hist-in" type="text" placeholder="Ajouter une entrée (ex. : objectif T1 fixé à 10 ASP)" style="flex:1;min-width:0;padding:7px 8px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;"><button onclick="rdvHistAdd(\'' + x.id + '\')" style="' + RDV_BTN + 'background:#f3f4f6;color:#374151;">Ajouter</button></div>'
+    + (hist.length ? hist.map(function (e, i) { return '<div style="display:flex;gap:8px;font-size:12px;color:#374151;margin-top:6px;"><span style="color:#9ca3af;white-space:nowrap;">' + pcEsc(rdvShort(e.d) + '/' + String(new Date(e.d).getFullYear()).slice(2)) + '</span><span style="flex:1;">' + pcEsc(e.t) + '</span><span onclick="rdvHistDel(\'' + x.id + '\',' + i + ')" style="color:#9ca3af;cursor:pointer;" title="Supprimer">✕</span></div>'; }).join('')
+      : '<div style="font-size:12px;color:#9ca3af;margin-top:6px;">Rien pour l\'instant.</div>') + '</div>';
+}
+async function rdvNotePut(id, patch) {
+  var u = rdvMe(), em = window.pmAuthEmail ? window.pmAuthEmail() : ''; if (!u || !em) { alert('Session non reconnue : reconnecte-toi.'); return false; }
+  var k = rdvKey(id), cur = RDV.notes[k] || {};
+  var data = Object.assign({ sponsorKey: rdvKey(u.id), sponsorEmail: em, consultantKey: k, notes: cur.notes || '', hist: cur.hist || [] }, patch, { maj: new Date().toISOString() });
+  try { await window.setDoc(window.doc(window.db, 'suiviNotes', rdvKey(u.id) + '_' + k), data, { merge: true }); RDV.notes[k] = data; return true; }
+  catch (e) { alert('Enregistrement impossible : ' + e.message + '\n\nLes règles Firebase de la Build 18.1 sont-elles publiées ?'); return false; }
+}
+window.rdvNoteSave = async function (id) {
+  var ta = document.getElementById('rdv-note-ta'); if (!ta) return;
+  if (await rdvNotePut(id, { notes: ta.value })) pcToast('✅ Note enregistrée');
+};
+window.rdvHistAdd = async function (id) {
+  var i = document.getElementById('rdv-hist-in'), t = i ? i.value.trim() : ''; if (!t) return;
+  var cur = rdvNoteOf({ id: id });
+  if (await rdvNotePut(id, { hist: [{ d: new Date().toISOString(), t: t }].concat(cur.hist || []).slice(0, 60) })) ptsRenderTeamCard();
+};
+window.rdvHistDel = async function (id, idx) {
+  if (!confirm('Supprimer cette entrée ?')) return;
+  var h = (rdvNoteOf({ id: id }).hist || []).slice(); h.splice(idx, 1);
+  if (await rdvNotePut(id, { hist: h })) ptsRenderTeamCard();
+};
+window.rdvForm = function (k) { RDV.form = k || ''; ptsRenderTeamCard(); };
+window.rdvPropose = async function (id) {
+  var u = rdvMe(), c = ptsConsUser(id); if (!u || !c) return;
+  var ds = [1, 2, 3].map(function (i) { return (document.getElementById('rdv-d' + i) || {}).value; }).filter(Boolean).map(function (v) { return new Date(v); })
+    .filter(function (d) { return !isNaN(d) && d.getTime() > Date.now(); }).map(function (d) { return d.toISOString(); });
+  if (!ds.length) { alert('Entre au moins une date dans le futur.'); return; }
+  var prev = rdvOf(id), now = new Date().toISOString();
+  try {
+    if (prev) await window.updateDoc(window.doc(window.db, 'rdvSuivi', prev.id), { statut: 'annule', maj: now });
+    await window.addDoc(window.collection(window.db, 'rdvSuivi'), {
+      type: 'indiv', sponsorId: u.id, sponsorKey: rdvKey(u.id), sponsorNom: rdvName(u), consultantId: c.id, consultantKey: rdvKey(c.id), consultantNom: rdvName(c),
+      dates: ds, choisie: '', statut: 'propose', lieu: (document.getElementById('rdv-lieu') || {}).value || '', sujet: ((document.getElementById('rdv-sujet') || {}).value || '').trim(), creeLe: now, maj: now
+    });
+    RDV.form = ''; pcToast('✅ Dates envoyées à ' + rdvName(c));
+    await rdvLoad(true);
+  } catch (e) { alert('Enregistrement impossible : ' + e.message); }
+};
+window.rdvCancel = async function (rid) {
+  if (!confirm('Annuler ce rendez-vous ?')) return;
+  try { await window.updateDoc(window.doc(window.db, 'rdvSuivi', rid), { statut: 'annule', maj: new Date().toISOString() }); await rdvLoad(true); } catch (e) { alert('Enregistrement impossible : ' + e.message); }
+};
+window.rdvDone = async function (rid, id) {
+  var r = RDV.mine.filter(function (y) { return y.id === rid; })[0]; if (!r) return;
+  var t = prompt('RDV fait. Une note pour l\'historique ? (facultatif)', ''); if (t === null) return;
+  try {
+    await window.updateDoc(window.doc(window.db, 'rdvSuivi', rid), { statut: 'fait', maj: new Date().toISOString() });
+    var cur = rdvNoteOf({ id: id });
+    await rdvNotePut(id, { hist: [{ d: r.choisie || new Date().toISOString(), t: 'RDV fait' + (t.trim() ? ' · ' + t.trim() : '') }].concat(cur.hist || []).slice(0, 60) });
+    await rdvLoad(true);
+  } catch (e) { alert('Enregistrement impossible : ' + e.message); }
+};
+// Réponse du consultant à une proposition (idx = numéro de la date, -1 = aucune ne convient)
+window.rdvChoose = async function (rid, idx) {
+  var r = RDV.tome.filter(function (y) { return y.id === rid; })[0]; if (!r) return;
+  var patch = idx >= 0 && r.dates && r.dates[idx] ? { statut: 'confirme', choisie: r.dates[idx] } : { statut: 'aucune' };
+  patch.maj = new Date().toISOString();
+  try { await window.updateDoc(window.doc(window.db, 'rdvSuivi', rid), patch); pcToast(idx >= 0 ? '✅ Rendez-vous confirmé' : 'Réponse envoyée'); await rdvLoad(true); } catch (e) { alert('Envoi impossible : ' + e.message); }
+};
+window.rdvAnswer = async function (mid, v) {
+  var u = rdvMe(); if (!u) return;
+  var patch = {}; patch['reponses.' + rdvKey(u.id)] = v;
+  try { await window.updateDoc(window.doc(window.db, 'rdvSuivi', mid), patch); await rdvLoad(true); } catch (e) { alert('Envoi impossible : ' + e.message); }
+};
+window.rdvIcs = function (rid) {
+  var r = RDV.mine.concat(RDV.tome, RDV.meetOwn, RDV.meetUp).filter(function (y) { return y.id === rid; })[0]; if (!r) return;
+  var d = rdvDt(r.type === 'equipe' ? r.date : r.choisie); if (!d) return;
+  var f = function (x) { return x.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }, e = function (t) { return String(t || '').replace(/[\\;,]/g, ' ').replace(/\r?\n/g, ' '); };
+  var titre = r.type === 'equipe' ? 'Réunion d\'équipe Phil-Mobile' : 'Rendez-vous Phil-Mobile' + (r.sponsorNom ? ' avec ' + r.sponsorNom : '');
+  var txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Phil-Mobile//FR', 'BEGIN:VEVENT', 'UID:' + rid + '@phil-mobile.be', 'DTSTAMP:' + f(new Date()), 'DTSTART:' + f(d), 'DTEND:' + f(new Date(d.getTime() + 3600000)),
+    'SUMMARY:' + e(titre), 'LOCATION:' + e(r.lieu), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/calendar' })); a.download = 'rdv-phil-mobile.ics';
+  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+};
+// ----- Réunion d'équipe mensuelle -----
+function rdvMeetCur() {
+  var l = RDV.meetOwn.filter(function (m) { var d = rdvDt(m.date); return d && d.getTime() > Date.now() - 3 * 3600000; });
+  l.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+  return l[0] || null;
+}
+function rdvInvitees() {
+  return ptsConsAll().filter(function (x) { return !/^cancelled$/i.test(x.st) && ptsConsUser(x.id); }).map(function (x) { var u = ptsConsUser(x.id); return { key: rdvKey(u.id), nm: rdvName(u) || x.nm }; });
+}
+function rdvMeetHtml() {
+  var C = PTS_C.team, m = rdvMeetCur(), box = 'border:1px solid ' + C + '55;background:' + C + '0f;border-radius:12px;padding:12px;';
+  var btn = function (t, fn, bg, fg) { return '<button onclick="' + fn + '" style="' + RDV_BTN + 'background:' + bg + ';color:' + fg + ';">' + t + '</button>'; };
+  if (RDV.form === 'meet') {
+    var last = RDV.meetOwn.slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); })[0], d0 = last && rdvDt(last.date) ? new Date(rdvDt(last.date)) : new Date(Date.now() + 7 * 86400000);
+    if (m) d0 = rdvDt(m.date); else if (last) { d0.setMonth(d0.getMonth() + 1); if (d0.getTime() < Date.now()) d0 = new Date(Date.now() + 7 * 86400000); }
+    return '<div style="' + box + '"><div style="font-size:14px;font-weight:800;color:#111827;">👥 Réunion d\'équipe</div>' + rdvIn('rdv-m-d', 'Date et heure', rdvLocalVal(d0), 'datetime-local')
+      + rdvLieuSel('rdv-m-l', m ? m.lieu : 'Teams') + rdvIn('rdv-m-n', 'Lien ou précision (facultatif)', m ? (m.note || '') : '')
+      + '<div style="display:flex;gap:6px;margin-top:10px;">' + btn('Enregistrer', 'rdvMeetSave(\'' + (m ? m.id : '') + '\')', C, '#fff') + btn('Annuler', 'rdvForm(\'\')', '#fff', '#374151') + '</div></div>';
+  }
+  if (!m) return '<div style="' + box + '"><div style="font-size:14px;font-weight:800;color:#111827;">👥 Réunion d\'équipe du mois</div><div style="font-size:12px;color:#6b7280;margin:4px 0 8px;">Aucune réunion programmée. Tes consultants la verront sur leur tableau de bord et répondront présent ou absent.</div>' + btn('➕ Fixer la réunion', 'rdvForm(\'meet\')', C, '#fff') + '</div>';
+  var inv = rdvInvitees(), rep = m.reponses || {}, yes = [], no = [], nr = [];
+  inv.forEach(function (i) { (rep[i.key] === 'oui' ? yes : rep[i.key] === 'non' ? no : nr).push(i.nm); });
+  var list = function (t, a) { return a.length ? '<div style="font-size:12px;margin-top:4px;"><b>' + t + ' :</b> ' + a.map(pcEsc).join(', ') + '</div>' : ''; };
+  return '<div style="' + box + '"><div style="font-size:14px;font-weight:800;color:#111827;">👥 Réunion d\'équipe du mois</div><div style="font-size:13px;margin-top:2px;"><b>' + rdvFmt(m.date) + '</b> · ' + pcEsc(m.lieu || '') + (m.note ? ' · ' + pcEsc(m.note) : '') + '</div>'
+    + '<div style="font-size:12px;color:#374151;margin:6px 0;">' + yes.length + ' présent(s) sur ' + inv.length + ' · ' + nr.length + ' sans réponse · ' + no.length + ' absent(s)</div>'
+    + '<details style="margin-bottom:8px;"><summary style="font-size:12px;color:' + C + ';cursor:pointer;">Voir qui a répondu</summary>' + list('Présents', yes) + list('Absents', no) + list('Sans réponse', nr) + '</details>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + btn('✏️ Changer', 'rdvForm(\'meet\')', '#fff', '#374151') + btn('📅 Agenda', 'rdvIcs(\'' + m.id + '\')', '#fff', '#374151') + btn('🗑️ Annuler la réunion', 'rdvMeetDel(\'' + m.id + '\')', '#fff', '#b91c1c') + '</div></div>';
+}
+window.rdvMeetSave = async function (mid) {
+  var u = rdvMe(); if (!u) return;
+  var d = new Date((document.getElementById('rdv-m-d') || {}).value); if (isNaN(d)) { alert('Choisis une date et une heure.'); return; }
+  var lieu = (document.getElementById('rdv-m-l') || {}).value || '', note = ((document.getElementById('rdv-m-n') || {}).value || '').trim(), now = new Date().toISOString();
+  try {
+    if (mid) {
+      var old = RDV.meetOwn.filter(function (y) { return y.id === mid; })[0], patch = { date: d.toISOString(), lieu: lieu, note: note, maj: now };
+      if (old && old.date !== patch.date) patch.reponses = {};
+      await window.updateDoc(window.doc(window.db, 'rdvSuivi', mid), patch);
+    } else await window.addDoc(window.collection(window.db, 'rdvSuivi'), { type: 'equipe', sponsorId: u.id, sponsorKey: rdvKey(u.id), sponsorNom: rdvName(u), date: d.toISOString(), lieu: lieu, note: note, reponses: {}, creeLe: now, maj: now });
+    RDV.form = ''; pcToast('✅ Réunion enregistrée'); await rdvLoad(true);
+  } catch (e) { alert('Enregistrement impossible : ' + e.message); }
+};
+window.rdvMeetDel = async function (mid) {
+  if (!confirm('Annuler la réunion d\'équipe ?')) return;
+  try { await window.deleteDoc(window.doc(window.db, 'rdvSuivi', mid)); await rdvLoad(true); } catch (e) { alert('Suppression impossible : ' + e.message); }
+};
+// ----- Onglet « Rendez-vous » du sponsor -----
+function rdvTabHtml() {
+  if (!RDV.at) return '<div style="font-size:12px;color:#9ca3af;padding:10px 0;">Chargement…</div>';
+  var rank = { aucune: 0, past: 1, none: 2, propose: 3, ok: 4 };
+  var rows = ptsConsAll().filter(function (x) { return !/^cancelled$/i.test(x.st) && ptsConsUser(x.id); }).map(function (x) { return { x: x, s: rdvState(x) }; });
+  rows.sort(function (a, b) { return (rank[a.s.k] - rank[b.s.k]) || String(a.s.r ? a.s.r.choisie : '').localeCompare(String(b.s.r ? b.s.r.choisie : '')); });
+  return rdvMeetHtml() + '<div style="font-size:13px;font-weight:800;color:#111827;margin:14px 0 6px;">Rendez-vous individuels</div>'
+    + (rows.length ? '<div style="border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;">' + rows.map(function (y) {
+      var U = ptsConsUser(y.x.id);
+      return '<div onclick="ptsConsOpen(\'' + y.x.id + '\')" style="cursor:pointer;display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid #f3f4f6;"><div style="flex:1;min-width:0;font-size:13px;font-weight:700;color:#111827;">' + pcEsc(rdvName(U) || y.x.nm) + (y.s.r && y.s.r.choisie ? '<div style="font-size:11px;font-weight:400;color:#6b7280;">' + rdvFmt(y.s.r.choisie) + '</div>' : '') + '</div>' + rdvPill(y.x) + '<span style="color:#9ca3af;">›</span></div>';
+    }).join('') + '</div>' : '<div style="font-size:12px;color:#9ca3af;">Aucun consultant avec l\'app pour l\'instant.</div>');
+}
+// ----- Accueil du consultant : ce qui l'attend (réponse à donner, prochain RDV, réunion) -----
+function rdvHomeRender() {
+  var el = document.getElementById('pm-rdv-home'), u = rdvMe(); if (!el) return;
+  if (!u || !RDV.at) { el.style.display = 'none'; return; }
+  var me = rdvKey(u.id), now = Date.now(), parts = [], C = '#0d9488';
+  var line = function (inner) { return '<div style="padding:8px 0;border-top:1px dashed #99f6e4;font-size:13px;color:#134e4a;">' + inner + '</div>'; };
+  var b = function (t, fn, bg, fg) { return '<button onclick="' + fn + '" style="' + RDV_BTN + 'background:' + bg + ';color:' + fg + ';margin:4px 6px 0 0;">' + t + '</button>'; };
+  RDV.tome.filter(function (r) { return r.statut === 'propose'; }).forEach(function (r) {
+    parts.push(line('<b>' + pcEsc(r.sponsorNom || 'Ton sponsor') + '</b> te propose un rendez-vous' + (r.lieu ? ' (' + pcEsc(r.lieu) + ')' : '') + (r.sujet ? ' : ' + pcEsc(r.sujet) : '') + '. Choisis une date :<div>'
+      + (r.dates || []).map(function (d, i) { return b(rdvFmt(d), 'rdvChoose(\'' + r.id + '\',' + i + ')', C, '#fff'); }).join('') + b('Aucune ne me convient', 'rdvChoose(\'' + r.id + '\',-1)', '#fff', '#b91c1c') + '</div>'));
+  });
+  RDV.tome.filter(function (r) { var d = rdvDt(r.choisie); return r.statut === 'confirme' && d && d.getTime() > now - 2 * 3600000 && d.getTime() < now + 30 * 86400000; })
+    .sort(function (a, c) { return String(a.choisie).localeCompare(String(c.choisie)); }).forEach(function (r) {
+      parts.push(line('✅ Rendez-vous avec <b>' + pcEsc(r.sponsorNom || 'ton sponsor') + '</b> : <b>' + rdvFmt(r.choisie) + '</b>' + (r.lieu ? ' · ' + pcEsc(r.lieu) : '') + '<div>' + b('📅 Ajouter à l\'agenda', 'rdvIcs(\'' + r.id + '\')', '#fff', C) + '</div>'));
+    });
+  var ms = RDV.meetUp.filter(function (m) { var d = rdvDt(m.date); return d && d.getTime() > now - 2 * 3600000 && d.getTime() < now + 45 * 86400000; }).sort(function (a, c) { return String(a.date).localeCompare(String(c.date)); })[0];
+  if (ms) {
+    var rp = (ms.reponses || {})[me];
+    parts.push(line('👥 Réunion d\'équipe : <b>' + rdvFmt(ms.date) + '</b>' + (ms.lieu ? ' · ' + pcEsc(ms.lieu) : '') + (ms.note ? ' · ' + pcEsc(ms.note) : '') + '<div>'
+      + b(rp === 'oui' ? '✔ Présent' : 'Je serai présent', 'rdvAnswer(\'' + ms.id + '\',\'oui\')', rp === 'oui' ? '#16a34a' : '#fff', rp === 'oui' ? '#fff' : '#16a34a')
+      + b(rp === 'non' ? '✔ Absent' : 'Je serai absent', 'rdvAnswer(\'' + ms.id + '\',\'non\')', rp === 'non' ? '#b91c1c' : '#fff', rp === 'non' ? '#fff' : '#b91c1c')
+      + b('📅 Agenda', 'rdvIcs(\'' + ms.id + '\')', '#fff', C) + '</div>'));
+  }
+  if (!parts.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.cssText = 'display:block;border:1px solid ' + C + ';border-left-width:5px;background:#f0fdfa;border-radius:12px;padding:10px 14px 6px;margin:10px 0;';
+  el.innerHTML = '<div style="font-size:14px;font-weight:800;color:#111827;">📅 Rendez-vous</div>' + parts.join('');
+}
+
 // Données des filleuls qui ont l'app (Build 15.2 : affichées dans le tableau « Mes consultants »)
 function ptsTeamRender(members, byId) {
   _pts.teamById = byId || {}; _pts.teamListHtml = ''; ptsRenderTeamCard();
@@ -8428,19 +8723,8 @@ function ptsConsStSelect(x) {
     + (x.st ? '' : '<option value="" selected>statut ?</option>')
     + PTS_CONS_ST_ORDER.map(function (k) { return '<option value="' + k + '"' + (String(x.st || '').toLowerCase() === k.toLowerCase() ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>';
 }
-function ptsConsRowHtml(x, f) {
-  var C = PTS_C.team, open = _pts.consRow === x.id, dot = /^active$/i.test(x.st) ? '#16a34a' : (/^(not qualified|pending|inactive)$/i.test(x.st) ? '#f59e0b' : (/^cancelled$/i.test(x.st) ? '#dc2626' : '#9ca3af')), a = ptsConsApp(x.id);
-  var chip = function (t, bg, fg) { return '<span style="font-size:10px;background:' + bg + ';color:' + fg + ';border-radius:99px;padding:1px 7px;white-space:nowrap;">' + t + '</span>'; };
-  var LC = PTS_LVC[ptsConsLv(x)] || C;
-  var h = '<div style="border:1px solid ' + (f.flags.length ? '#fecaca' : '#e5e7eb') + ';border-left:5px solid ' + LC + ';border-radius:10px;margin-top:6px;background:#fff;">'
-    + '<div onclick="ptsConsToggle(\'' + x.id + '\')" style="cursor:pointer;display:flex;align-items:center;gap:6px;padding:7px 10px;flex-wrap:wrap;font-size:12px;">'
-    + '<span style="width:9px;height:9px;border-radius:50%;background:' + dot + ';flex-shrink:0;"></span><b>' + pcEsc(f.user ? (f.user.fullName || f.user.name || x.nm) : (x.nm || x.id)) + '</b>'
-    + (x.ti ? chip(pcEsc(ptsConsAbbr(x.ti)), '#f3f4f6', '#6b7280') : '') + '<select onclick="event.stopPropagation()" onchange="ptsConsLvSet(\'' + x.id + '\',this.value)" title="Niveau (choisis-le à la main)" style="font-size:10px;font-weight:700;border:1px solid ' + LC + ';background:' + LC + '22;color:' + LC + ';border-radius:99px;padding:1px 4px;cursor:pointer;">'
-      + [1, 2, 3, 4, 5, 6, 7].map(function (k) { return '<option value="' + k + '"' + (ptsConsLv(x) === k ? ' selected' : '') + '>N' + k + (x.lm && ptsConsLv(x) === k ? ' ✋' : '') + '</option>'; }).join('') + '</select>' + ptsConsStSelect(x) + (f.user ? (x.via ? chip('via l\'app', C + '1a', C) : '') : chip('hors app', '#f3f4f6', '#9ca3af')) + (f.user && /test/i.test(f.user.accountType || '') ? chip('🧪 test', '#eff6ff', '#2563eb') : '')
-    + (f.flags.length ? chip('⚠️ ' + f.flags.length, '#fef2f2', '#b91c1c') : '')
-    + '<span style="margin-left:auto;color:#6b7280;"><b style="color:#111827;">' + ptsFmt(x.pp) + '</b> pts ' + (open ? '▾' : '▸') + '</span>'
-    + ptsConsLine(x, f, ptsQuarter(new Date())) + '</div>';
-  if (open) {
+function ptsConsDetailHtml(x, f) {
+  var C = PTS_C.team, a = ptsConsApp(x.id), h = '';
     h += '<div style="padding:2px 10px 10px;border-top:1px dashed #e5e7eb;font-size:12px;color:#374151;">'
       + '<div style="margin:6px 0 2px;font-size:11px;"><label style="font-weight:700;color:' + C + ';">Niveau <select onchange="ptsConsLvSet(\'' + x.id + '\',this.value)" style="padding:3px 6px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;margin-left:4px;"><option value="0"' + (x.lm ? '' : ' selected') + '>Auto (N' + Math.min(7, parseInt(x.lv, 10) || 1) + ')</option>'
       + [1, 2, 3, 4, 5, 6, 7].map(function (k) { return '<option value="' + k + '"' + (parseInt(x.lm, 10) === k ? ' selected' : '') + '>N' + k + (k === 1 ? ' (direct)' : '') + '</option>'; }).join('') + '</select></label>'
@@ -8461,8 +8745,35 @@ function ptsConsRowHtml(x, f) {
       + (tel ? '<a href="https://wa.me/' + wa + '" target="_blank" rel="noopener" style="background:#25d366;color:#fff;border-radius:99px;padding:4px 10px;font-size:11px;text-decoration:none;">💬 WhatsApp</a><a href="tel:' + tel + '" style="background:#1a1a2e;color:#fff;border-radius:99px;padding:4px 10px;font-size:11px;text-decoration:none;">📞</a>' : '')
       + '<button onclick="ptsConsPanel(\'edit:' + x.id + '\')" style="background:#f3f4f6;color:#374151;border:none;border-radius:99px;padding:4px 10px;font-size:11px;cursor:pointer;">✏️ Corriger</button>'
       + (x.via ? '' : '<button onclick="ptsConsDel(\'' + x.id + '\')" style="background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:99px;padding:4px 10px;font-size:11px;cursor:pointer;">🗑️ Retirer</button>') + '</div></div>';
-  }
-  return h + '</div>';
+  return h;
+}
+function ptsConsLineShort(x, f) {
+  var st = String(x.st || ''), col = PTS_CONS_ST_COL[st.toLowerCase()] || '#6b7280', p = [];
+  p.push(st ? '<b style="color:' + col + ';">' + pcEsc(st) + '</b>' : '<span style="color:#b45309;">statut ?</span>');
+  if (f.q !== null && ptsConsIsActive(x)) p.push('ASP ' + ptsFmt(f.q) + '/' + PTS.QUALIF);
+  return '<div style="font-size:11px;color:#6b7280;">' + p.join(' · ') + '</div>'
+    + (f.flags.length ? '<div style="font-size:11px;color:#b91c1c;font-weight:700;">⚠️ ' + pcEsc(f.flags[0]) + (f.flags.length > 1 ? ' (+' + (f.flags.length - 1) + ')' : '') + '</div>' : '');
+}
+// Ligne de la liste (épurée) : le détail est dans la fiche
+function ptsConsRowHtml(x, f) {
+  var LC = PTS_LVC[ptsConsLv(x)] || PTS_C.team, dot = /^active$/i.test(x.st) ? '#16a34a' : (/^(not qualified|pending|inactive)$/i.test(x.st) ? '#f59e0b' : (/^cancelled$/i.test(x.st) ? '#dc2626' : '#9ca3af'));
+  return '<div onclick="ptsConsToggle(\'' + x.id + '\')" style="cursor:pointer;display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid #f3f4f6;border-left:4px solid ' + LC + ';background:#fff;">'
+    + '<span style="width:9px;height:9px;border-radius:50%;background:' + dot + ';flex-shrink:0;"></span>'
+    + '<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:700;color:#111827;">' + pcEsc(f.user ? (f.user.fullName || f.user.name || x.nm) : (x.nm || x.id)) + ' <span style="font-weight:400;font-size:11px;color:#6b7280;">N' + ptsConsLv(x) + '</span></div>' + ptsConsLineShort(x, f) + '</div>'
+    + rdvPill(x) + '<span style="font-size:13px;font-weight:700;color:#111827;white-space:nowrap;">' + ptsFmt(x.pp) + ' pts</span><span style="color:#9ca3af;">›</span></div>';
+}
+// Fiche d'un consultant : chiffres clés, RDV, notes privées, historique, détails
+function ptsConsFicheHtml(x, f) {
+  var C = PTS_C.team, U = f.user, nm = U ? (U.fullName || U.name || x.nm) : (x.nm || x.id), ini = String(nm).split(/\s+/).map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
+  var big = function (t, v) { return '<div style="background:#f9fafb;border-radius:8px;padding:8px 10px;"><div style="font-size:11px;color:#6b7280;">' + t + '</div><div style="font-size:18px;font-weight:800;color:#111827;">' + v + '</div></div>'; };
+  return '<button onclick="ptsConsToggle(\'' + x.id + '\')" style="background:#f3f4f6;color:#374151;border:none;border-radius:99px;padding:6px 12px;font-size:12px;cursor:pointer;margin-bottom:10px;">← Retour à la liste</button>'
+    + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><div style="width:42px;height:42px;border-radius:50%;background:' + C + '1f;color:' + C + ';display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;">' + pcEsc(ini) + '</div>'
+    + '<div style="flex:1;min-width:0;"><div style="font-size:16px;font-weight:800;color:#111827;">' + pcEsc(nm) + '</div><div style="margin-top:3px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' + ptsConsStSelect(x)
+    + '<span style="font-size:11px;color:#6b7280;">N' + ptsConsLv(x) + ' · ' + (U ? 'a l\'app' : 'hors app') + '</span></div></div></div>'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px;">' + big('Points du trimestre', ptsFmt(x.pp)) + (f.q !== null && ptsConsIsActive(x) ? big('ASP du trimestre', ptsFmt(f.q) + ' / ' + PTS.QUALIF) : '') + big('Équipe', ptsFmt(x.tp) + ' pts') + '</div>'
+    + '<div style="margin-top:8px;">' + ptsConsLine(x, f, ptsQuarter(new Date())) + '</div>'
+    + rdvFicheHtml(x, f) + rdvNotesHtml(x)
+    + '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:2px 10px 10px;margin-top:10px;">' + ptsConsDetailHtml(x, f) + '</div>';
 }
 function ptsConsReminder() {
   var C = PTS_C.team;
@@ -8478,23 +8789,32 @@ function ptsConsReminder() {
 }
 function ptsConsHtml() {
   var C = PTS_C.team, l = ptsConsAll(), cq = ptsQuarter(new Date()), dq = ptsDaysLeft(cq.end), n = ptsConsNet(), upd = ptsConsFr(_pts.consUpd), toFill = l.filter(function (x) { return !x.st; }).length;
-  var rows = l.map(function (x) { return { x: x, f: ptsConsFlags(x, cq, dq) }; }), todo = rows.filter(function (y) { return y.f.flags.length; });
+  var rows = l.map(function (x) { return { x: x, f: ptsConsFlags(x, cq, dq) }; });
   var panel = _pts.consPanel || '', ed = /^edit:/.test(panel) ? l.filter(function (x) { return x.id === panel.slice(5); })[0] : null;
-  var h = '<div style="margin-top:14px;border-top:1px dashed #e5e7eb;padding-top:12px;">'
-    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><div><div style="font-size:14px;font-weight:800;color:#111827;">👥 Mes consultants' + (l.length ? ' <span style="font-weight:400;color:#6b7280;font-size:12px;">(' + l.length + ')</span>' : '') + '</div>'
-    + '<div style="font-size:10px;color:#9ca3af;">' + (upd ? 'mis à jour le ' + upd + ' · ' : '') + 'visible par toi seul, avec ou sans l\'app</div></div>'
-    + '<div style="display:flex;gap:6px;"><button onclick="ptsConsPanel(\'imp\')" style="background:' + C + ';color:#fff;border:none;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">📥 Importer</button>'
-    + '<button onclick="ptsConsPanel(\'add\')" style="background:#fff;color:' + C + ';border:1px solid ' + C + ';border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">➕ Ajouter</button></div></div>';
+  var open = _pts.consRow ? rows.filter(function (y) { return y.x.id === _pts.consRow; })[0] : null;
+  if (open) {
+    var fh = ptsConsFicheHtml(open.x, open.f);
+    return ed ? ptsConsFormHtml(ed) + fh : (panel === 'add' ? ptsConsFormHtml(null) : '') + fh;
+  }
+  var canc = rows.filter(function (y) { return /^cancelled$/i.test(y.x.st); }), vis = rows.filter(function (y) { return !/^cancelled$/i.test(y.x.st); }), todo = vis.filter(function (y) { return y.f.flags.length; });
+  var h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><div style="font-size:12px;color:#6b7280;">' + (l.length ? '<b>' + n.fr + '</b> directs · <b>' + n.co + '</b> actifs · <b>' + ptsFmt(n.cp) + '</b> pts d\'équipe' : 'Pas encore de tableau') + (upd ? '<div style="font-size:10px;color:#9ca3af;">mis à jour le ' + upd + '</div>' : '') + '</div>'
+    + '<div style="display:flex;gap:6px;"><button onclick="ptsConsPanel(\'add\')" style="background:#fff;color:' + C + ';border:1px solid ' + C + ';border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">➕ Ajouter</button>'
+    + '<button onclick="ptsConsPanel(\'imp\')" style="background:' + C + ';color:#fff;border:none;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">📥 Importer</button></div></div>';
   if (panel === 'imp') h += ptsConsImportHtml();
   else if (panel === 'add') h += ptsConsFormHtml(null);
   else if (ed) h += ptsConsFormHtml(ed);
-  if (!l.length) return h + '<div style="font-size:12px;color:#9ca3af;margin-top:8px;">Pas encore de tableau. Importe une capture de « Network members » (My Smart) : l\'app calcule alors tes directs actifs, tes consultants actifs et leurs points.</div>' + ptsConsReminder() + '</div>';
-  h += '<div style="font-size:11px;color:#6b7280;margin-top:8px;"><b>' + n.fr + '</b> directs actifs · <b>' + n.co + '</b> consultants actifs · <b>' + ptsFmt(n.cp) + '</b> pts d\'équipe <span style="color:#9ca3af;">(calculés depuis ce tableau)</span></div>'
-    + (toFill ? '<div style="font-size:11px;color:#b45309;margin-top:2px;">' + toFill + ' consultant(s) « via l\'app » pas encore comptés : importe My Smart ou corrige leur statut et leurs points.</div>' : '');
-  if (todo.length) h += '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12px;"><div style="font-weight:700;color:#b91c1c;margin-bottom:3px;">📞 À relancer</div>'
-    + todo.map(function (y) { return '<div>• <b>' + pcEsc(y.x.nm || y.x.id) + '</b> : ' + pcEsc(y.f.flags.join(' · ')) + '</div>'; }).join('') + '</div>';
-  return h + rows.map(function (y) { return ptsConsRowHtml(y.x, y.f); }).join('') + ptsConsReminder() + '</div>';
+  if (!l.length) return h + '<div style="font-size:12px;color:#9ca3af;margin-top:8px;">Importe une capture de « Network members » (My Smart) : l\'app calcule alors tes directs actifs, tes consultants actifs et leurs points.</div>' + ptsConsReminder();
+  if (toFill) h += '<div style="font-size:11px;color:#b45309;margin-top:6px;">' + toFill + ' consultant(s) « via l\'app » pas encore comptés : importe My Smart ou corrige leur statut et leurs points.</div>';
+  if (todo.length) h += '<details style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12px;"><summary style="cursor:pointer;font-weight:700;color:#b91c1c;">📞 ' + todo.length + ' à relancer</summary><div style="margin-top:4px;">'
+    + todo.map(function (y) { return '<div>• <b>' + pcEsc(y.x.nm || y.x.id) + '</b> : ' + pcEsc(y.f.flags.join(' · ')) + '</div>'; }).join('') + '</div></details>';
+  var shown = _pts.showCancel ? rows : vis;
+  h += '<div style="border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;margin-top:8px;">' + shown.map(function (y) { return ptsConsRowHtml(y.x, y.f); }).join('') + '</div>';
+  if (canc.length) h += '<div style="text-align:center;margin-top:8px;"><a href="#" onclick="ptsConsCancToggle();return false;" style="font-size:12px;color:#6b7280;">' + (_pts.showCancel ? 'Masquer les annulés' : 'Afficher les annulés (' + canc.length + ')') + '</a></div>';
+  return h + ptsConsReminder();
 }
+window.ptsConsCancToggle = function () { _pts.showCancel = !_pts.showCancel; ptsRenderTeamCard(); };
+window.ptsTeamTab = function (t) { _pts.teamTab = t; _pts.consRow = ''; RDV.form = ''; ptsRenderTeamCard(); };
+window.ptsConsOpen = function (id) { _pts.teamTab = 'cons'; _pts.consRow = id; RDV.form = ''; ptsRenderTeamCard(); };
 function ptsConsSummary() {
   var n = ptsConsNet(), c = ptsConsList().length, cq = ptsQuarter(new Date()), dq = ptsDaysLeft(cq.end), w = 0;
   ptsConsAll().forEach(function (x) { if (ptsConsFlags(x, cq, dq).flags.length) w++; });
@@ -8502,7 +8822,7 @@ function ptsConsSummary() {
 }
 window.ptsConsImpKind = function (k) { _pts.impKind = (k === 'pqs') ? 'pqs' : 'net'; _pts.consPrev = null; _pts.consBusy = ''; _pts.consTxt = ''; ptsRenderTeamCard(); };
 window.ptsConsPanel = function (k) { _pts.consPanel = k || ''; _pts.consPrev = null; _pts.consBusy = ''; ptsRenderTeamCard(); };
-window.ptsConsToggle = function (id) { _pts.consRow = _pts.consRow === id ? '' : id; ptsRenderTeamCard(); };
+window.ptsConsToggle = function (id) { _pts.consRow = _pts.consRow === id ? '' : id; RDV.form = ''; ptsRenderTeamCard(); };
 window.ptsConsTxt = function (el) { _pts.consTxt = el.value; };
 window.ptsConsPreview = function (rows) {
   if (!rows.length) { alert('Aucune ligne reconnue. Vérifie que la capture ou le texte contient bien le tableau « Network members » avec la colonne Smart id.'); _pts.consBusy = ''; ptsRenderTeamCard(); return; }
@@ -18129,6 +18449,7 @@ getDoc(doc(window.db, 'settings', 'app')).then(snap => {
     document.querySelectorAll('img.pm-default-logo').forEach(img => { img.onerror = null; img.src = window.pmDefaultLogoUrl; });
   }
 }).catch(() => {});
+window.pmAuthEmail = () => ((auth.currentUser && auth.currentUser.email) || '').toLowerCase();
 window.changeMyPassword = async (currentPassword, newPassword) => {
   const user = auth.currentUser;
   if (!user) throw new Error('Aucune session active');
