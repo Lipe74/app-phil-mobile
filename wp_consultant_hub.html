@@ -11631,7 +11631,7 @@ var FLY_FILMS = {
   net_ess: ['1 écran · HD 720p', ''], net_std: ['2 écrans · Full HD 1080p', ''], net_prem: ['4 écrans · Ultra HD 4K + HDR', ''],
   disney_std_ads: ['2 écrans · Full HD 1080p', 'via Orange : 0 €'], disney_std: ['2 écrans · 1080p · téléchargements', 'via Orange : 4 €'], disney_prem: ['4 écrans · 4K HDR · Dolby Atmos', 'via Orange : 9 €']
 };
-var FLY = { mode: 'blank', items: null, client: -1, offer: -1, sim: 0, busy: false };
+var FLY = { mode: 'blank', items: null, client: -1, offer: -1, sim: 0, busy: false, ready: null };
 
 function flyEur(v, force2) {
   var n = Number(v) || 0;
@@ -11837,7 +11837,8 @@ window.flyOpen = function () {
     + '<div id="fly-op-blank" onclick="flySetMode(\'blank\')" style="border:1.5px solid #f97316;background:#fff7ed;border-radius:10px;padding:10px 12px;cursor:pointer;margin-bottom:8px;"><div style="font-weight:700;font-size:14px;">Flyer vierge</div><div style="font-size:11px;color:#6b7280;">Prix de l\'admin, cases promo à compléter à la main. Pour avoir du stock papier.</div></div>'
     + '<div id="fly-op-offer" onclick="flySetMode(\'offer\')" style="border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px;cursor:pointer;"><div style="font-weight:700;font-size:14px;">Flyer avec une offre client</div><div style="font-size:11px;color:#6b7280;">Les produits et les prix de l\'offre sont remplis sur le recto.</div>'
     + '<div id="fly-offer-box" style="display:none;margin-top:10px;" onclick="event.stopPropagation()"></div></div>'
-    + '<button type="button" id="fly-go" onclick="flyGenerate()" style="' + btn + 'background:#f97316;color:#fff;">⬇️ Générer le PDF</button>'
+    + '<button type="button" id="fly-go" onclick="flyGenerate()" style="' + btn + 'background:#f97316;color:#fff;">⬇️ Télécharger le PDF</button>'
+    + (flyCanShare() ? '<button type="button" id="fly-share" onclick="flyGenerate(\'share\')" style="' + btn + 'background:#25d366;color:#04342c;">📲 Partager (WhatsApp, mail…)</button>' : '')
     + '<button type="button" onclick="pcModalClose()" style="' + btn + 'background:#f3f4f6;color:#4b5563;margin-top:6px;">Annuler</button>');
 };
 
@@ -11903,8 +11904,32 @@ window.flyRenderPick = function () {
 window.flyPickClient = function (v) { FLY.client = parseInt(v, 10); FLY.offer = -1; FLY.sim = 0; var c = FLY.items[FLY.client]; if (c && c.offres.length === 1) FLY.offer = 0; flyRenderPick(); };
 window.flyPickOffer = function (v) { FLY.offer = parseInt(v, 10); FLY.sim = 0; flyRenderPick(); };
 
-window.flyGenerate = async function () {
+// Le partage (menu du téléphone) n'existe que sur certains appareils ; sinon on garde seulement le téléchargement
+function flyCanShare() {
+  try {
+    return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] }));
+  } catch (e) { return false; }
+}
+async function flyShareFile(file) {
+  try {
+    await navigator.share({ files: [file], title: 'Mon offre Orange', text: 'Voici mon offre.' });
+    return 'ok';
+  } catch (e) {
+    if (e && e.name === 'AbortError') return 'cancel';
+    return e && e.name === 'NotAllowedError' ? 'denied' : 'fail';
+  }
+}
+window.flyGenerate = async function (action) {
   if (FLY.busy) return;
+  var key = JSON.stringify([FLY.mode, FLY.client, FLY.offer, FLY.sim]);
+  // PDF déjà préparé et refusé par le téléphone faute de « geste » : un second appui le partage tout de suite
+  if (action === 'share' && FLY.ready && FLY.ready.key === key) {
+    var rs = await flyShareFile(FLY.ready.file);
+    if (rs === 'ok') { FLY.ready = null; pcToast('✅ Flyer partagé.'); pcModalClose(); }
+    else if (rs === 'fail') { pcToast('Partage impossible : utilise « Télécharger le PDF ».'); }
+    return;
+  }
+  FLY.ready = null;
   var u = window.pmCurrentUser;
   if (!u) return;
   var sim = null, clientName = '';
@@ -11917,9 +11942,12 @@ window.flyGenerate = async function () {
   }
   FLY.busy = true;
   var go = document.getElementById('fly-go');
+  var shBtn = document.getElementById('fly-share'), lblGo = go ? go.textContent : '', lblSh = shBtn ? shBtn.textContent : '';
   if (go) { go.disabled = true; go.textContent = '⏳ Préparation du flyer…'; }
-  var done = function () { FLY.busy = false; var g = document.getElementById('fly-go'); if (g) { g.disabled = false; g.textContent = '⬇️ Générer le PDF'; } };
+  if (shBtn) shBtn.disabled = true;
+  var done = function () { FLY.busy = false; var g = document.getElementById('fly-go'), h = document.getElementById('fly-share'); if (g) { g.disabled = false; g.textContent = lblGo; } if (h) { h.disabled = false; h.textContent = FLY.ready ? '📲 Envoyer le PDF prêt' : lblSh; } };
   try {
+    var pdfBlob = null, pdfName = '';
     var D = await flyLoadData();
     var urlClient = pubUrl('simulation'), urlConsult = pubUrl('recrutement');
     var info = pubInfo();
@@ -11957,10 +11985,19 @@ window.flyGenerate = async function () {
         pdf.addImage(cv.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
       }
       var fn = 'Flyer-' + nm.replace(/[^a-zA-Z0-9]+/g, '_') + (clientName ? '-' + clientName.replace(/[^a-zA-Z0-9]+/g, '_') : '') + '.pdf';
-      pdf.save(fn);
+      pdfBlob = pdf.output('blob'); pdfName = fn;
+      if (action !== 'share') pdf.save(fn);
     } finally { if (fr.parentNode) fr.parentNode.removeChild(fr); }
-    pcToast('✅ Flyer généré.');
-    pcModalClose();
+    if (action === 'share') {
+      var file = new File([pdfBlob], pdfName, { type: 'application/pdf' });
+      var r = await flyShareFile(file);
+      if (r === 'ok') { pcToast('✅ Flyer partagé.'); pcModalClose(); }
+      else if (r === 'denied') { FLY.ready = { key: key, file: file }; pcToast('PDF prêt : touche « Envoyer le PDF prêt » pour le partager.'); }
+      else if (r === 'fail') { try { var a = document.createElement('a'); a.href = URL.createObjectURL(pdfBlob); a.download = pdfName; document.body.appendChild(a); a.click(); a.remove(); } catch (e2) {} pcToast('Partage indisponible : le PDF a été téléchargé.'); }
+    } else {
+      pcToast('✅ Flyer généré.');
+      pcModalClose();
+    }
   } catch (e) {
     console.log('Flyer non généré:', e);
     pcToast('Flyer impossible : ' + (e.message || e));

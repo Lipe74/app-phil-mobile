@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "18.4 - Mon flyer A4 recto-verso";
+  scope.APP_VERSION = "18.5 - Partager le flyer";
 })();
