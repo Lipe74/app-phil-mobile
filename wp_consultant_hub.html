@@ -11810,7 +11810,15 @@ function flyBuildPdf(D, ctx) {
   // ---------- RECTO ----------
   rect(0, 0, 794, 1123, '#f0f6ff');
   rect(0, 0, 794, 106, NAVY);
-  txt(ctx.name.toUpperCase() + ' | OFFRE DE PRIX ORANGE', 48, 58, fit(ctx.name.toUpperCase() + ' | OFFRE DE PRIX ORANGE', 15, true, 440), '#ffffff', true);
+  // Nom : pseudo en grand + nom entre parenthèses (plus petit), sinon nom seul
+  var hBig = (ctx.pseudo || ctx.name).toUpperCase(), hSmall = ctx.pseudo ? ' (' + ctx.name + ')' : '', hEnd = ' | OFFRE DE PRIX ORANGE';
+  var hz = 15, hk = 0.72;
+  while (hz > 9 && tw(hBig, hz, true) + (hSmall ? tw(hSmall, hz * hk, false) : 0) + tw(hEnd, hz, true) > 440) hz -= 0.5;
+  var hx = 48;
+  txt(hBig, hx, 54, hz, '#ffffff', true); hx += tw(hBig, hz, true);
+  if (hSmall) { txt(hSmall, hx, 54, hz * hk, '#dbe6f7', false); hx += tw(hSmall, hz * hk, false); }
+  txt(hEnd, hx, 54, hz, '#ffffff', true);
+  txt('Tarifs TVAC en vigueur au ' + ctx.dateTxt + ', sous réserve de modification par Orange', 48, 78, fit('Tarifs TVAC en vigueur au ' + ctx.dateTxt + ', sous réserve de modification par Orange', 10, false, 470), '#b9cbe8', false);
   txt('PROPOSITION | 1/2', 654, 58, 14, '#dbe6f7', false, 'right');
   logo(711, 53, 35, '#ffffff', 3);
   bars(106, 6);
@@ -11936,10 +11944,6 @@ function flyBuildPdf(D, ctx) {
   txt('Smart Services Network · Eneco · Orange', 72, 1052, 13.5, '#c9d4e8', false);
   txt(ctx.tel, 722, 1013, 16, '#ffffff', true, 'right');
   txt(ctx.email, 722, 1040, fit(ctx.email, 16, true, 300), '#ffffff', true, 'right');
-  line(48, 1087, 746, 1087, '#dbe6f5', 1);
-  var f1 = ctx.name + ' | Votre conseiller en télécom & énergie', f2 = 'Tarifs TVAC en vigueur au ' + ctx.dateTxt + ', sous réserve de modification par Orange';
-  var fz = 10.5; while (fz > 8 && tw(f1, fz, false) + tw(f2, fz, false) + 20 > 698) fz -= 0.5;
-  txt(f1, 48, 1106, fz, '#7a8aa5', false); txt(f2, 746, 1106, fz, '#7a8aa5', false, 'right');
 
   // ---------- VERSO ----------
   doc.addPage();
@@ -12124,7 +12128,7 @@ window.flyGenerate = async function (action) {
     if (!qrClient || !qrConsult) throw new Error('QR indisponible');
     var nm = info.name || 'Consultant Phil-Mobile';
     var ctx = {
-      name: nm, tel: info.tel || '', email: info.email || '',
+      name: nm, pseudo: (info.pseudo || '').trim(), tel: info.tel || '', email: info.email || '',
       initials: nm.split(/\s+/).filter(Boolean).slice(0, 2).map(function (x) { return x.charAt(0).toUpperCase(); }).join('') || 'PM',
       avatar: avatar, qrClient: qrClient, qrConsult: qrConsult, urlClient: urlClient, urlConsult: urlConsult,
       dateTxt: new Date().toLocaleDateString('fr-BE'), sim: sim, clientName: clientName
@@ -16130,7 +16134,7 @@ function pubUrl(type) { return MON_QR_BASE + '?c=' + encodeURIComponent(window.p
 function pubCur() { return _pub.ideas.filter(function (i) { return i.id === _pub.sel; })[0] || null; }
 function pubInfo() {
   var u = window.pmCurrentUser || {};
-  return { name: u.fullName || u.name || '', first: u.name || '', tel: u.phone || '', email: u.emailOffres || u.email || '' };
+  return { name: u.fullName || u.name || '', first: u.name || '', pseudo: u.pseudo || '', tel: u.phone || '', email: u.emailOffres || u.email || '' };
 }
 function pubFill(text, type) {
   var i = pubInfo();

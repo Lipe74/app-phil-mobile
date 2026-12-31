@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "18.8 - Prix 2027 et polices du flyer";
+  scope.APP_VERSION = "18.9 - En-tête et pied du flyer";
 })();
