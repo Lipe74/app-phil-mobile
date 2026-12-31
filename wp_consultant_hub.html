@@ -11678,15 +11678,16 @@ function flyLoadLib(url, test, cb) {
   document.head.appendChild(sc);
 }
 
-// Logo du consultant (même source que « Ma publicité »), recadré en carré ; null si indisponible (initiales à la place)
+// Logo du consultant (même source que « Ma publicité »), découpé en rond ; null si indisponible (initiales à la place)
 function flyAvatar(cb) {
   var img = new Image(); img.crossOrigin = 'anonymous';
   img.onload = function () {
     try {
-      var c = document.createElement('canvas'); c.width = 240; c.height = 240;
-      var x = c.getContext('2d'), s = Math.max(240 / img.width, 240 / img.height), w = img.width * s, h = img.height * s;
-      x.fillStyle = '#fff'; x.fillRect(0, 0, 240, 240);
-      x.drawImage(img, (240 - w) / 2, (240 - h) / 2, w, h);
+      var S = 400, c = document.createElement('canvas'); c.width = S; c.height = S;
+      var x = c.getContext('2d'), s = Math.max(S / img.width, S / img.height), w = img.width * s, h = img.height * s;
+      x.beginPath(); x.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); x.closePath(); x.clip();
+      x.fillStyle = '#fff'; x.fillRect(0, 0, S, S);
+      x.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
       cb(c.toDataURL('image/png'));
     } catch (e) { cb(null); }
   };
@@ -11694,139 +11695,243 @@ function flyAvatar(cb) {
   img.src = pmAvatarSrc(window.pmCurrentUser.id);
 }
 
-function flyQr(url, cb) {
+// QR code en matrice de modules (dessinée ensuite en vectoriel dans le PDF)
+function flyQrMatrix(url, cb) {
   monQrLoadLib(function () {
     var tmp = document.createElement('div');
     tmp.style.cssText = 'position:absolute;left:-9999px;top:0;';
     document.body.appendChild(tmp);
-    var out = '';
+    var out = null;
     try {
-      new window.QRCode(tmp, { text: url, width: 400, height: 400, colorDark: '#062B68', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
-      var c = tmp.querySelector('canvas'), im = tmp.querySelector('img');
-      out = c ? c.toDataURL('image/png') : (im ? im.src : '');
-    } catch (e) {}
+      var q = new window.QRCode(tmp, { text: url, width: 256, height: 256, colorDark: '#062B68', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
+      var m = q._oQRCode, n = m.getModuleCount(), rows = [];
+      for (var r = 0; r < n; r++) { var row = []; for (var c = 0; c < n; c++) row.push(!!m.isDark(r, c)); rows.push(row); }
+      out = { n: n, rows: rows };
+    } catch (e) { console.log('Flyer : QR impossible', e); }
     if (tmp.parentNode) tmp.parentNode.removeChild(tmp);
     cb(out);
   });
 }
 
-var FLY_CSS = '.fly-pg{width:794px;height:1123px;background:#f0f6ff;font-family:Arial,Helvetica,sans-serif;color:#062b68;position:relative;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box}'
-  + '.fly-pg *{box-sizing:border-box;margin:0;padding:0}'
-  + '.fly-hd{background:#062b68;color:#fff;height:106px;padding:0 48px;display:flex;align-items:center;justify-content:space-between;font-size:15px;flex:none}'
-  + '.fly-hd b{font-weight:700;letter-spacing:.2px}.fly-hr{margin-left:auto;margin-right:22px;font-size:14px;opacity:.9}'
-  + '.fly-logo{width:70px;height:70px;border-radius:50%;background:#0a3a9c;border:3px solid #fff;color:#fff;font-weight:700;font-size:24px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}'
-  + '.fly-logo img{width:100%;height:100%;object-fit:cover;display:block}'
-  + '.fly-bar{display:flex;height:6px;flex:none}.fly-bar i{flex:1}'
-  + '.fly-bd{padding:22px 48px 0;flex:1;display:flex;flex-direction:column;min-height:0}'
-  + '.fly-h1{font-size:36px;font-weight:700;line-height:1.1}.fly-sub{font-size:14px;color:#5b6f8f;margin:8px 0 18px}'
-  + '.fly-cols{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start}'
-  + '.fly-cat{display:flex;background:#fff;border:1px solid #d6e2f2;border-radius:14px;overflow:hidden;margin-bottom:11px}'
-  + '.fly-lab{width:104px;flex:none;color:#fff;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px}'
-  + '.fly-rows{flex:1;min-width:0}'
-  + '.fly-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 16px;font-size:15px;border-bottom:1px solid #e6edf7;min-height:34px}.fly-row:last-child{border-bottom:none}'
-  + '.fly-row b{white-space:nowrap;font-size:15px}.fly-row.on{background:#fff1e3;box-shadow:inset 5px 0 0 #ff6a1f;font-weight:700}'
-  + '.fly-card{background:#fff;border:1px solid #d6e2f2;border-radius:14px;overflow:hidden;margin-bottom:11px}'
-  + '.fly-ch{background:#062b68;color:#fff;font-weight:700;text-align:center;padding:10px;font-size:16px}'
-  + '.fly-ins{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;font-size:15px}.fly-ins b{color:#ff6a1f;font-size:19px;white-space:nowrap}'
-  + '.fly-ck{width:16px;height:16px;border:2px solid #062b68;border-radius:3px;display:inline-block;vertical-align:-3px;margin-right:9px;font-size:13px;line-height:12px;text-align:center;color:#ff6a1f;font-weight:700}'
-  + '.fly-pr{padding:10px 16px}.fly-pr div{margin-bottom:11px}.fly-pr div:last-child{margin-bottom:2px}'
-  + '.fly-pl{font-weight:700;font-size:14px;display:block}.fly-pv{display:flex;align-items:flex-end;gap:6px;margin-top:2px}.fly-pv i{flex:1;border-bottom:2px dotted;height:16px}.fly-pv b{font-size:18px;min-width:20px;text-align:right}'
-  + '.fly-love{background:#fff1e6;border-radius:12px;padding:12px 18px;margin:2px 0 14px;font-size:14px;color:#062b68}.fly-love b{color:#ff6a1f;font-size:13px;display:block;margin-bottom:3px}'
-  + '.fly-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}'
-  + '.fly-fh{display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:700;padding:11px 16px;font-size:17px}.fly-fh span{font-weight:400;font-size:12px}'
-  + '.fly-fl{display:flex;justify-content:space-between;align-items:center;padding:9px 16px;border-bottom:1px solid #e6edf7;gap:8px}.fly-fl:last-child{border-bottom:none}'
-  + '.fly-fl strong{font-size:15px;display:block}.fly-fl small{font-size:11.5px;color:#5b6f8f;display:block}.fly-fl b{font-size:17px;text-align:right;white-space:nowrap}.fly-fl em{display:block;font-style:normal;font-size:11px;color:#5b6f8f;font-weight:400}'
-  + '.fly-fl.on{background:#fff1e3;box-shadow:inset 5px 0 0 #ff6a1f}'
-  + '.fly-ft{margin-top:auto;background:#062b68;color:#fff;border-radius:16px;padding:20px 26px;display:flex;justify-content:space-between;align-items:center;gap:16px}'
-  + '.fly-ft .n{font-size:23px;font-weight:700;margin-bottom:4px}.fly-ft .t{font-size:13.5px;opacity:.88;line-height:1.5}.fly-ft .r{text-align:right;font-weight:700;font-size:16px;line-height:1.6}'
-  + '.fly-fo{display:flex;justify-content:space-between;gap:24px;font-size:11px;color:#7a8aa5;padding:10px 48px 14px;border-top:1px solid #dbe6f5;margin:12px 48px 0;padding-left:0;padding-right:0;flex:none}'
-  + '.fly-pg.cp .fly-row{padding:5px 16px;min-height:28px;font-size:14px}.fly-pg.cp .fly-h1{font-size:30px}.fly-pg.cp .fly-sub{margin:4px 0 12px}.fly-pg.cp .fly-bd{padding-top:14px}.fly-pg.cp .fly-cat,.fly-pg.cp .fly-card{margin-bottom:8px}.fly-pg.cp .fly-fl{padding:6px 16px}.fly-pg.cp .fly-ft{padding:14px 24px}.fly-pg.cp .fly-love{padding:8px 16px;margin-bottom:10px}.fly-pg.cp .fly-ins{padding:8px 16px}'
-  + '.fly-pg.cp2 .fly-row{padding:3px 14px;min-height:24px;font-size:13px}.fly-pg.cp2 .fly-fl{padding:4px 14px}.fly-pg.cp2 .fly-h1{font-size:27px}.fly-pg.cp2 .fly-sub{margin:2px 0 8px;font-size:12.5px}.fly-pg.cp2 .fly-pr div{margin-bottom:7px}.fly-pg.cp2 .fly-cat,.fly-pg.cp2 .fly-card{margin-bottom:6px}.fly-pg.cp2 .fly-ft .n{font-size:20px}'
-  + '.fly-v-top{background:#062b68;color:#fff;text-align:center;padding:16px 0 16px;flex:none}.fly-v-top .fly-logo{width:120px;height:120px;font-size:42px;border:5px solid #ff8a00;margin:0 auto 10px;background:#0a3a9c}'
-  + '.fly-v-top h2{font-size:38px;letter-spacing:.5px}.fly-v-top p{font-size:20px;color:#9fd0ff;margin-top:8px}.fly-v-top u{display:block;width:92px;height:6px;border-radius:3px;background:#ff6a1f;margin:16px auto 0}'
-  + '.fly-v-bd{padding:18px 44px 0;flex:1;display:flex;flex-direction:column;gap:12px;min-height:0}.fly-v-bd>*{flex:none}'
-  + '.fly-vc{background:#fff;border:1px solid #d6e2f2;border-radius:24px;padding:16px 30px;display:flex;align-items:center;gap:26px;position:relative;overflow:hidden}'
-  + '.fly-vc.o:before,.fly-vc.b:before{content:"";position:absolute;top:0;bottom:0;width:11px}.fly-vc.o:before{left:0;background:#ff6a1f}.fly-vc.b:before{right:0;background:#00a8ff}'
-  + '.fly-vc .tx{flex:1}.fly-vc h3{font-size:36px;line-height:1.1}.fly-vc h3 span{color:#ff6a1f}.fly-vc p{font-size:17px;color:#1f2f4f;line-height:1.45;margin-top:12px}'
-  + '.fly-pill{display:inline-block;background:#ff6a1f;color:#fff;font-weight:700;font-size:16px;border-radius:20px;padding:9px 34px;margin-top:16px}'
-  + '.fly-qb{text-align:center;flex:none;width:176px}.fly-qb .q{background:#fff;border:2px solid #d6e2f2;border-radius:14px;padding:7px;width:150px;height:150px;margin:0 auto}.fly-qb img{width:100%;height:100%;display:block}'
-  + '.fly-qb .l{font-size:10.5px;color:#4a5b78;margin-top:8px;word-break:break-all;line-height:1.35}'
-  + '.fly-vc.b .fly-qb{width:150px}.fly-vc.b .fly-qb .q{width:130px;height:130px;padding:6px}'
-  + '.fly-par{background:#062b68;color:#fff;border-radius:24px;text-align:center;padding:16px 30px}.fly-par small{display:block;color:#ff8a3d;font-weight:700;font-size:17px;margin-bottom:6px}.fly-par h3{font-size:36px}.fly-par p{font-size:17px;color:#c9dcf7;margin:6px 0 14px}.fly-par .fly-pill{margin-top:0;font-size:19px}'
-  + '.fly-vf{background:#ff6a1f;color:#fff;border-radius:22px;padding:20px 40px;display:flex;justify-content:space-between;align-items:center;margin-top:auto;margin-bottom:22px}.fly-vf .n{font-size:26px;font-weight:700}.fly-vf .s{font-size:19px;margin-top:5px}.fly-vf .r{text-align:right;font-size:26px;font-weight:700}';
-
-function flyRows(list, sel, color) {
-  return list.map(function (p) {
-    var on = sel && sel[p.id] > 0;
-    return '<div class="fly-row' + (on ? ' on' : '') + '"><span>' + (on ? '✓ ' : '') + pcEsc(p.name) + (on && sel[p.id] > 1 ? ' ×' + sel[p.id] : '') + '</span><b style="color:' + color + '">' + flyEur(p.price) + '</b></div>';
-  }).join('');
-}
-function flyCat(label, color, list, sel) {
-  if (!list.length) return '';
-  return '<div class="fly-cat"><div class="fly-lab" style="background:' + color + '">' + label + '</div><div class="fly-rows">' + flyRows(list, sel, color) + '</div></div>';
-}
-function flyFilmCard(title, color, sub, list, sel) {
-  var rows = list.map(function (p) {
-    var info = FLY_FILMS[p.id] || ['', ''], on = sel && sel[p.id] > 0;
-    var nm = p.name.replace(/^Netflix\s+/i, '').replace(/^Disney\+\s+/i, '').replace(/\bPub\b/, 'pub');
-    return '<div class="fly-fl' + (on ? ' on' : '') + '"><div><strong>' + (on ? '✓ ' : '') + pcEsc(nm) + '</strong>' + (info[0] ? '<small>' + info[0] + '</small>' : '') + '</div><b style="color:' + color + '">' + flyEur(p.price, true) + (info[1] ? '<em>' + info[1] + '</em>' : '') + '</b></div>';
-  }).join('');
-  if (!list.length) return '';
-  return '<div class="fly-card" style="margin-bottom:0"><div class="fly-fh" style="background:' + color + '">' + title + '<span>' + sub + '</span></div>' + rows + '</div>';
-}
-
-// ctx : { name, tel, email, initials, avatar, qrClient, qrConsult, urlClient, urlConsult, dateTxt, sim, clientName }
-function flyPageRecto(D, ctx) {
+// ===== PDF vectoriel : tout est dessiné à la main (texte, cadres, QR) en coordonnées « px » d'une page de 794 x 1123 =====
+function flyBuildPdf(D, ctx) {
+  var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+  var K = 210 / 794;
+  var NAVY = '#062b68', OR = '#ff6a1f', GR = '#86bc00', BL = '#00a8ff', GRAY = '#5b6f8f', SEP = '#e6edf7', BORD = '#d6e2f2', HI = '#fff1e3';
   var sim = ctx.sim, sel = sim ? sim.qty || {} : null;
-  var logo = '<div class="fly-logo">' + (ctx.avatar ? '<img src="' + ctx.avatar + '" alt="">' : pcEsc(ctx.initials)) + '</div>';
+  function X(v) { return v * K; }
+  function rect(x, y, w, h, fill) { doc.setFillColor(fill); doc.rect(X(x), X(y), X(w), X(h), 'F'); }
+  function rr(x, y, w, h, r, fill, stroke) {
+    doc.setFillColor(fill);
+    if (stroke) { doc.setDrawColor(stroke); doc.setLineWidth(X(1)); }
+    doc.roundedRect(X(x), X(y), X(w), X(h), X(r), X(r), stroke ? 'FD' : 'F');
+  }
+  function clipRR(x, y, w, h, r, fn) {
+    doc.saveGraphicsState();
+    doc.roundedRect(X(x), X(y), X(w), X(h), X(r), X(r), null); doc.clip(); doc.discardPath();
+    fn();
+    doc.restoreGraphicsState();
+  }
+  function line(x1, y1, x2, y2, col, w) { doc.setDrawColor(col); doc.setLineWidth(X(w || 1)); doc.line(X(x1), X(y1), X(x2), X(y2)); }
+  function txt(s, x, y, size, col, bold, align) {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size * 0.75); doc.setTextColor(col);
+    doc.text(String(s), X(x), X(y), { align: align || 'left' });
+  }
+  function tw(s, size, bold) { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size * 0.75); return doc.getTextWidth(String(s)) / K; }
+  function fit(s, size, bold, maxW) { while (size > 8 && tw(s, size, bold) > maxW) size -= 0.5; return size; }
+  function wrap(s, size, bold, maxW) {
+    var words = String(s).split(' '), lines = [], cur = '';
+    words.forEach(function (w) {
+      var t = cur ? cur + ' ' + w : w;
+      if (tw(t, size, bold) > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  function wrapChars(s, size, maxW) {
+    var out = [], cur = '';
+    for (var i = 0; i < s.length; i++) { if (tw(cur + s[i], size, false) > maxW) { out.push(cur); cur = ''; } cur += s[i]; }
+    if (cur) out.push(cur);
+    return out;
+  }
+  function check(x, y, col) { line(x, y, x + 4, y + 4.5, col, 2); line(x + 4, y + 4.5, x + 11, y - 5, col, 2); }
+  function logo(cx, cy, r, ring, ringW) {
+    if (ctx.avatar) { doc.addImage(ctx.avatar, 'PNG', X(cx - r), X(cy - r), X(2 * r), X(2 * r)); }
+    else { doc.setFillColor('#0a3a9c'); doc.circle(X(cx), X(cy), X(r), 'F'); txt(ctx.initials, cx, cy + r * 0.3, r * 0.85, '#ffffff', true, 'center'); }
+    doc.setDrawColor(ring); doc.setLineWidth(X(ringW)); doc.circle(X(cx), X(cy), X(r), 'S');
+  }
+  function bars(y, h) { rect(0, y, 265, h, OR); rect(265, y, 264, h, GR); rect(529, y, 265, h, BL); }
+  function qrDraw(m, x, y, size) {
+    var c = size / m.n, ov = 0.12;
+    doc.setFillColor(NAVY);
+    for (var r = 0; r < m.n; r++) for (var q = 0; q < m.n; q++) if (m.rows[r][q]) doc.rect(X(x + q * c), X(y + r * c), X(c + ov), X(c + ov), 'F');
+  }
+  function shortUrl(u) { return String(u || '').replace(/^https?:\/\//, ''); }
+
+  // ---------- RECTO ----------
+  rect(0, 0, 794, 1123, '#f0f6ff');
+  rect(0, 0, 794, 106, NAVY);
+  txt(ctx.name.toUpperCase() + ' | OFFRE DE PRIX ORANGE', 48, 58, fit(ctx.name.toUpperCase() + ' | OFFRE DE PRIX ORANGE', 15, true, 440), '#ffffff', true);
+  txt('PROPOSITION | 1/2', 654, 58, 14, '#dbe6f7', false, 'right');
+  logo(711, 53, 35, '#ffffff', 3);
+  bars(106, 6);
+  txt('Proposition commerciale Orange', 48, 168, 36, NAVY, true);
+  var sub = ctx.clientName ? 'Offre préparée pour ' + ctx.clientName + ' · ' + ctx.dateTxt + ' · prix par mois, TVAC' : 'Les prix à présenter au client, avec ses prix promotionnels à compléter.';
+  txt(sub, 48, 192, fit(sub, 14, false, 698), GRAY, false);
+
+  var colTop = 212, xL = 48, wL = 406.8, xR = 474.8, wR = 271.2;
   var mobSel = sim ? D.mobile.filter(function (p) { return sel[p.id] > 0; }) : [];
-  var tvAll = D.tv;
-  var left = flyCat('INTERNET', '#00a8ff', D.internet, sel) + flyCat('FIXE', '#86bc00', D.fixe, sel) + flyCat('OPTION', '#ff6a1f', D.option, sel)
-    + flyCat('MOBILE', '#d6336c', mobSel, sel) + flyCat('TV', '#7b3fc4', tvAll, sel);
-  var inst = D.install.map(function (p) {
-    var on = sel && sel[p.id] > 0;
-    return '<div class="fly-ins"><span><i class="fly-ck">' + (on ? '✓' : '') + '</i>' + pcEsc(p.name) + '</span><b>' + flyEur(p.price) + '</b></div>';
-  }).join('');
-  var vals = sim ? [sim.catalogue, sim.today, sim.m6, sim.m12] : [null, null, null, null];
-  var pr = [['Prix sans promotion', '#062b68'], ['Prix promotion 6 mois', '#00a8ff'], ['Prix promotion 12 mois', '#86bc00'], ['Prix promotion à vie', '#ff6a1f']].map(function (x, i) {
-    return '<div><span class="fly-pl" style="color:' + x[1] + '">' + x[0] + '</span><span class="fly-pv" style="color:' + x[1] + '"><i></i><b>' + (vals[i] === null ? '€' : flyEur(vals[i], true)) + '</b></span></div>';
-  }).join('');
-  var right = '<div class="fly-card"><div class="fly-ch">INSTALLATION</div>' + inst + '</div><div class="fly-card"><div class="fly-pr">' + pr + '</div></div>';
-  var sub = ctx.clientName ? 'Offre préparée pour <b>' + pcEsc(ctx.clientName) + '</b> · ' + ctx.dateTxt + ' · prix par mois, TVAC' : 'Les prix à présenter au client, avec ses prix promotionnels à compléter.';
-  return '<div class="fly-pg" id="fly-p1"><div class="fly-hd"><b>' + pcEsc(ctx.name.toUpperCase()) + ' | OFFRE DE PRIX ORANGE</b><span class="fly-hr">PROPOSITION | 1/2</span>' + logo + '</div>'
-    + '<div class="fly-bar"><i style="background:#ff6a1f"></i><i style="background:#86bc00"></i><i style="background:#00a8ff"></i></div>'
-    + '<div class="fly-bd"><div class="fly-h1">Proposition commerciale Orange</div><div class="fly-sub">' + sub + '</div>'
-    + '<div class="fly-cols"><div>' + left + '</div><div>' + right + '</div></div>'
-    + '<div class="fly-love"><b>SI PAS LOVE</b>+ ' + FLY_SI_PAS_LOVE + ' € pour Internet.</div>'
-    + '<div class="fly-two">' + flyFilmCard('Netflix', '#e50914', 'tarif public / mois', D.netflix, sel) + flyFilmCard('Disney+', '#00a8ff', 'prix public / mois', D.disney, sel) + '</div>'
-    + '<div class="fly-ft"><div><div class="n">' + pcEsc(ctx.name) + '</div><div class="t">Votre conseiller en télécom &amp; énergie<br>Smart Services Network · Eneco · Orange</div></div>'
-    + '<div class="r">' + pcEsc(ctx.tel) + '<br>' + pcEsc(ctx.email) + '</div></div>'
-    + '</div><div class="fly-fo"><span>' + pcEsc(ctx.name) + ' | Votre conseiller en télécom &amp; énergie</span><span style="text-align:right">Tarifs TVAC en vigueur au ' + ctx.dateTxt + ', sous réserve de modification par Orange</span></div></div>';
-}
+  var cats = [['INTERNET', BL, D.internet], ['FIXE', GR, D.fixe], ['OPTION', OR, D.option], ['MOBILE', '#d6336c', mobSel], ['TV', '#7b3fc4', D.tv]].filter(function (c) { return c[2].length; });
+  var nRows = 0; cats.forEach(function (c) { nRows += c[2].length; });
+  var loveY = 712, availH = loveY - 14 - colTop, gaps = (cats.length - 1) * 11;
+  var rowH = Math.max(22, Math.min(34, Math.floor((availH - gaps) / Math.max(1, nRows))));
+  var fs = rowH >= 32 ? 15 : (rowH >= 28 ? 14 : 13), LW = 104;
+  var y = colTop;
+  cats.forEach(function (c) {
+    var list = c[2], h = rowH * list.length;
+    rr(xL, y, wL, h, 14, '#ffffff', BORD);
+    clipRR(xL, y, wL, h, 14, function () {
+      rect(xL, y, LW, h, c[1]);
+      list.forEach(function (p, i) {
+        var ry = y + i * rowH, on = sel && sel[p.id] > 0;
+        if (on) { rect(xL + LW, ry, wL - LW, rowH, HI); rect(xL + LW, ry, 5, rowH, OR); }
+        if (i > 0) line(xL + LW, ry, xL + wL, ry, SEP, 1);
+      });
+    });
+    txt(c[0], xL + LW / 2, y + h / 2 + 5.5, fit(c[0], 16, true, LW - 14), '#ffffff', true, 'center');
+    list.forEach(function (p, i) {
+      var ry = y + i * rowH, on = sel && sel[p.id] > 0, base = ry + rowH / 2 + fs * 0.35;
+      var nm = p.name + (on && sel[p.id] > 1 ? ' x' + sel[p.id] : ''), px = xL + LW + 16;
+      if (on) { check(px, ry + rowH / 2 - 0.5, OR); px += 18; }
+      txt(nm, px, base, fit(nm, fs, on, xL + wL - 16 - 62 - px), NAVY, on);
+      txt(flyEur(p.price), xL + wL - 16, base, fs, c[1], true, 'right');
+    });
+    y += h + 11;
+  });
 
-function flyShortUrl(u) { return String(u || '').replace(/^https?:\/\//, ''); }
-function flyPageVerso(ctx) {
-  var logo = '<div class="fly-logo">' + (ctx.avatar ? '<img src="' + ctx.avatar + '" alt="">' : pcEsc(ctx.initials)) + '</div>';
-  return '<div class="fly-pg" id="fly-p2" style="background:#eaf2fb">'
-    + '<div class="fly-bar" style="height:18px"><i style="background:#ff6a1f"></i><i style="background:#86bc00"></i><i style="background:#00a8ff"></i></div>'
-    + '<div class="fly-v-top">' + logo + '<h2>RÉDUISEZ VOS FACTURES</h2><p>Mobile · Internet · TV · Énergie</p><u></u></div>'
-    + '<div class="fly-v-bd">'
-    + '<div class="fly-vc o"><div class="tx"><h3>SIMULATION<br><span>GRATUITE</span></h3><p>Scannez le code : je compare vos factures mobile, internet et énergie et je vous dis combien vous pouvez économiser.</p><span class="fly-pill">Sans engagement</span></div>'
-    + '<div class="fly-qb"><div class="q"><img src="' + ctx.qrClient + '" alt=""></div><div class="l">' + pcEsc(flyShortUrl(ctx.urlClient)) + '</div></div></div>'
-    + '<div class="fly-par"><small>PARRAINAGE</small><h3>1 référence = 5 % de remise</h3><p>sur votre abonnement mobile, cumulable</p><span class="fly-pill">20 références = votre mobile à 0 €</span></div>'
-    + '<div class="fly-vc b"><div class="fly-qb"><div class="q"><img src="' + ctx.qrConsult + '" alt=""></div><div class="l">' + pcEsc(flyShortUrl(ctx.urlConsult)) + '</div></div>'
-    + '<div class="tx"><h3 style="font-size:30px">REJOIGNEZ L\'AVENTURE</h3><p>Devenez consultant indépendant Smart SN avec Phil-Mobile : une opportunité d\'affaire, un accompagnement et des outils.</p></div></div>'
-    + '<div class="fly-vf"><div><div class="n">' + pcEsc(ctx.name) + '</div><div class="s">' + pcEsc(ctx.email) + '</div></div><div class="r">' + pcEsc(ctx.tel) + '</div></div>'
-    + '</div></div>';
-}
+  // Installation
+  var ni = D.install.length, ih = 38 + 38 * ni;
+  rr(xR, colTop, wR, ih, 14, '#ffffff', BORD);
+  clipRR(xR, colTop, wR, ih, 14, function () { rect(xR, colTop, wR, 38, NAVY); });
+  txt('INSTALLATION', xR + wR / 2, colTop + 25, 16, '#ffffff', true, 'center');
+  D.install.forEach(function (p, i) {
+    var ry = colTop + 38 + i * 38, on = sel && sel[p.id] > 0, by = ry + 24;
+    doc.setDrawColor(NAVY); doc.setLineWidth(X(2)); doc.roundedRect(X(xR + 17), X(ry + 11), X(15), X(15), X(3), X(3), 'S');
+    if (on) check(xR + 19, ry + 19, OR);
+    txt(p.name, xR + 42, by, fit(p.name, 15, false, wR - 42 - 16 - 56), NAVY, false);
+    txt(flyEur(p.price), xR + wR - 16, by + 1, 19, OR, true, 'right');
+  });
+  // Prix promo
+  var py = colTop + ih + 11, vals = sim ? [sim.catalogue, sim.today, sim.m6, sim.m12] : [null, null, null, null];
+  rr(xR, py, wR, 14 + 4 * 50, 14, '#ffffff', BORD);
+  [['Prix sans promotion', NAVY], ['Prix promotion 6 mois', BL], ['Prix promotion 12 mois', GR], ['Prix promotion à vie', OR]].forEach(function (x, i) {
+    var by = py + 28 + i * 50;
+    txt(x[0], xR + 16, by, 14, x[1], true);
+    var val = vals[i] === null ? '€' : flyEur(vals[i], true), vs = vals[i] === null ? 18 : 19, vw = tw(val, vs, true);
+    txt(val, xR + wR - 16, by + 20, vs, x[1], true, 'right');
+    doc.setLineDashPattern([0.35, 0.7], 0); doc.setDrawColor(x[1]); doc.setLineWidth(X(2));
+    doc.line(X(xR + 16), X(by + 18), X(xR + wR - 16 - vw - 8), X(by + 18));
+    doc.setLineDashPattern([], 0);
+  });
 
-// Si le recto déborde (liste de produits longue dans l'admin), on resserre la mise en page par paliers
-function flyFit(pg) {
-  var bd = pg.querySelector('.fly-bd');
-  if (!bd) return;
-  var over = function () { return bd.scrollHeight > bd.clientHeight + 1; };
-  if (over()) pg.classList.add('cp');
-  if (over()) pg.classList.add('cp2');
+  // SI PAS LOVE
+  rr(48, loveY, 698, 56, 12, '#fff1e6');
+  txt('SI PAS LOVE', 66, loveY + 22, 13, OR, true);
+  txt('+ ' + FLY_SI_PAS_LOVE + ' € pour Internet.', 66, loveY + 43, 14, NAVY, false);
+
+  // Netflix / Disney+
+  function film(x, fy, w, title, col, subt, list) {
+    if (!list.length) return;
+    var rh = list.length > 3 ? 135 / list.length : 45, h = 42 + rh * list.length;
+    rr(x, fy, w, h, 14, '#ffffff', BORD);
+    clipRR(x, fy, w, h, 14, function () {
+      rect(x, fy, w, 42, col);
+      list.forEach(function (p, i) {
+        var ry = fy + 42 + i * rh;
+        if (sel && sel[p.id] > 0) { rect(x, ry, w, rh, HI); rect(x, ry, 5, rh, OR); }
+        if (i > 0) line(x, ry, x + w, ry, SEP, 1);
+      });
+    });
+    txt(title, x + 16, fy + 27, 17, '#ffffff', true);
+    txt(subt, x + w - 16, fy + 26, 12, '#ffffff', false, 'right');
+    list.forEach(function (p, i) {
+      var ry = fy + 42 + i * rh, on = sel && sel[p.id] > 0, info = FLY_FILMS[p.id] || ['', ''], vc = info[1] ? 1 : 0;
+      var nm = p.name.replace(/^Netflix\s+/i, '').replace(/^Disney\+\s+/i, '').replace(/\bPub\b/, 'pub'), px = x + 16;
+      if (on) { check(px, ry + rh * 0.4, OR); px += 18; }
+      txt(nm, px, ry + rh * 0.42, fit(nm, 15, true, w - 32 - 90 - (px - x - 16)), NAVY, true);
+      if (info[0]) txt(info[0], x + 16 + (on ? 18 : 0), ry + rh * 0.42 + 15, fit(info[0], 11.5, false, w - 32 - 100), GRAY, false);
+      txt(flyEur(p.price, true), x + w - 16, ry + rh * (vc ? 0.42 : 0.55), 17, col, true, 'right');
+      if (info[1]) txt(info[1], x + w - 16, ry + rh * 0.42 + 15, 11, GRAY, false, 'right');
+    });
+  }
+  film(48, 782, 341, 'Netflix', '#e50914', 'tarif public / mois', D.netflix);
+  film(405, 782, 341, 'Disney+', BL, 'prix public / mois', D.disney);
+
+  // Bloc coordonnées + pied de page
+  rr(48, 973, 698, 100, 16, NAVY);
+  txt(ctx.name, 72, 1008, fit(ctx.name, 23, true, 380), '#ffffff', true);
+  txt('Votre conseiller en télécom & énergie', 72, 1031, 13.5, '#c9d4e8', false);
+  txt('Smart Services Network · Eneco · Orange', 72, 1052, 13.5, '#c9d4e8', false);
+  txt(ctx.tel, 722, 1013, 16, '#ffffff', true, 'right');
+  txt(ctx.email, 722, 1040, fit(ctx.email, 16, true, 300), '#ffffff', true, 'right');
+  line(48, 1087, 746, 1087, '#dbe6f5', 1);
+  var f1 = ctx.name + ' | Votre conseiller en télécom & énergie', f2 = 'Tarifs TVAC en vigueur au ' + ctx.dateTxt + ', sous réserve de modification par Orange';
+  var fz = 10.5; while (fz > 8 && tw(f1, fz, false) + tw(f2, fz, false) + 20 > 698) fz -= 0.5;
+  txt(f1, 48, 1106, fz, '#7a8aa5', false); txt(f2, 746, 1106, fz, '#7a8aa5', false, 'right');
+
+  // ---------- VERSO ----------
+  doc.addPage();
+  rect(0, 0, 794, 1123, '#eaf2fb');
+  bars(0, 18);
+  rect(0, 18, 794, 258, NAVY);
+  logo(397, 94, 60, '#ff8a00', 5);
+  txt('RÉDUISEZ VOS FACTURES', 397, 196, 38, '#ffffff', true, 'center');
+  txt('Mobile · Internet · TV · Énergie', 397, 228, 20, '#9fd0ff', false, 'center');
+  rr(351, 247, 92, 6, 3, OR);
+
+  var cx = 44, cw = 706;
+  // Simulation gratuite
+  var sy = 294, sh = 240;
+  rr(cx, sy, cw, sh, 24, '#ffffff', BORD);
+  clipRR(cx, sy, cw, sh, 24, function () { rect(cx, sy, 11, sh, OR); });
+  txt('SIMULATION', cx + 31, sy + 56, 36, NAVY, true);
+  txt('GRATUITE', cx + 31, sy + 96, 36, OR, true);
+  wrap('Scannez le code : je compare vos factures mobile, internet et énergie et je vous dis combien vous pouvez économiser.', 17, false, 430).forEach(function (l, i) { txt(l, cx + 31, sy + 130 + i * 24, 17, '#1f2f4f', false); });
+  rr(cx + 31, sy + 192, 205, 36, 18, OR);
+  txt('Sans engagement', cx + 31 + 102.5, sy + 215, 16, '#ffffff', true, 'center');
+  var qx = cx + cw - 30 - 88, qs = 150;
+  rr(qx - 82, sy + 22, qs + 14, qs + 14, 14, '#ffffff', BORD);
+  qrDraw(ctx.qrClient, qx - 75, sy + 29, qs);
+  wrapChars(shortUrl(ctx.urlClient), 10.5, 176).forEach(function (l, i) { txt(l, qx - 75 + qs / 2, sy + 22 + qs + 14 + 16 + i * 13, 10.5, '#4a5b78', false, 'center'); });
+
+  // Parrainage
+  var pa = sy + sh + 12;
+  rr(cx, pa, cw, 180, 24, NAVY);
+  txt('PARRAINAGE', 397, pa + 36, 17, '#ff8a3d', true, 'center');
+  txt('1 référence = 5 % de remise', 397, pa + 82, 36, '#ffffff', true, 'center');
+  txt('sur votre abonnement mobile, cumulable', 397, pa + 112, 17, '#c9dcf7', false, 'center');
+  rr(397 - 186, pa + 128, 372, 40, 20, OR);
+  txt('20 références = votre mobile à 0 €', 397, pa + 154, 19, '#ffffff', true, 'center');
+
+  // Rejoignez l'aventure
+  var ja = pa + 180 + 12, jh = 250;
+  rr(cx, ja, cw, jh, 24, '#ffffff', BORD);
+  clipRR(cx, ja, cw, jh, 24, function () { rect(cx + cw - 11, ja, 11, jh, BL); });
+  var jq = 150;
+  rr(cx + 30, ja + 28, jq + 14, jq + 14, 14, '#ffffff', BORD);
+  qrDraw(ctx.qrConsult, cx + 37, ja + 35, jq);
+  wrapChars(shortUrl(ctx.urlConsult), 9.5, 176).forEach(function (l, i) { txt(l, cx + 37 + jq / 2, ja + 28 + jq + 14 + 15 + i * 12, 9.5, '#4a5b78', false, 'center'); });
+  var jx = cx + 30 + jq + 14 + 30;
+  txt("REJOIGNEZ L'AVENTURE", jx, ja + 100, 30, NAVY, true);
+  wrap("Devenez consultant indépendant Smart SN avec Phil-Mobile : une opportunité d'affaire, un accompagnement et des outils.", 17, false, cx + cw - 11 - 30 - jx).forEach(function (l, i) { txt(l, jx, ja + 134 + i * 24, 17, '#1f2f4f', false); });
+
+  // Bandeau orange
+  var fy = 1123 - 22 - 82;
+  rr(cx, fy, cw, 82, 22, OR);
+  txt(ctx.name, cx + 40, fy + 38, fit(ctx.name, 26, true, 380), '#ffffff', true);
+  txt(ctx.email, cx + 40, fy + 66, fit(ctx.email, 19, false, 380), '#ffffff', false);
+  txt(ctx.tel, cx + cw - 40, fy + 50, 26, '#ffffff', true, 'right');
+  return doc;
 }
 
 window.flyOpen = function () {
@@ -11952,8 +12057,8 @@ window.flyGenerate = async function (action) {
     var urlClient = pubUrl('simulation'), urlConsult = pubUrl('recrutement');
     var info = pubInfo();
     var avatar = await new Promise(function (r) { flyAvatar(r); });
-    var qrClient = await new Promise(function (r) { flyQr(urlClient, r); });
-    var qrConsult = await new Promise(function (r) { flyQr(urlConsult, r); });
+    var qrClient = await new Promise(function (r) { flyQrMatrix(urlClient, r); });
+    var qrConsult = await new Promise(function (r) { flyQrMatrix(urlConsult, r); });
     if (!qrClient || !qrConsult) throw new Error('QR indisponible');
     var nm = info.name || 'Consultant Phil-Mobile';
     var ctx = {
@@ -11962,32 +12067,12 @@ window.flyGenerate = async function (action) {
       avatar: avatar, qrClient: qrClient, qrConsult: qrConsult, urlClient: urlClient, urlConsult: urlConsult,
       dateTxt: new Date().toLocaleDateString('fr-BE'), sim: sim, clientName: clientName
     };
-    await new Promise(function (r) { flyLoadLib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', function () { return !!window.html2canvas; }, r); });
     await new Promise(function (r) { flyLoadLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', function () { return !!(window.jspdf && window.jspdf.jsPDF); }, r); });
-    // Rendu dans une page isolée (iframe) : html2canvas ne copie ainsi que le flyer, pas tout le hub (beaucoup plus rapide et fiable)
-    var fr = document.createElement('iframe');
-    fr.style.cssText = 'position:absolute;left:-9999px;top:0;width:794px;height:2400px;border:0;';
-    fr.setAttribute('aria-hidden', 'true');
-    fr.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#fff}' + FLY_CSS + '</style></head><body>' + flyPageRecto(D, ctx) + flyPageVerso(ctx) + '</body></html>';
-    var loaded = new Promise(function (r) { fr.onload = r; });
-    document.body.appendChild(fr);
-    try {
-      await Promise.race([loaded, new Promise(function (r) { setTimeout(r, 5000); })]);
-      var fd = fr.contentDocument;
-      flyFit(fd.querySelector('#fly-p1'));
-      var imgs = Array.prototype.slice.call(fd.querySelectorAll('img')), t0 = Date.now();
-      while (Date.now() - t0 < 3000 && imgs.some(function (im) { return !im.complete; })) await new Promise(function (r) { setTimeout(r, 60); });
-      var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-      var pages = ['#fly-p1', '#fly-p2'];
-      for (var i = 0; i < pages.length; i++) {
-        var cv = await window.html2canvas(fd.querySelector(pages[i]), { scale: 3.125, useCORS: true, backgroundColor: '#ffffff' });
-        if (i > 0) pdf.addPage();
-        pdf.addImage(cv.toDataURL('image/jpeg', 0.97), 'JPEG', 0, 0, 210, 297, undefined, 'SLOW');
-      }
-      var fn = 'Flyer-' + nm.replace(/[^a-zA-Z0-9]+/g, '_') + (clientName ? '-' + clientName.replace(/[^a-zA-Z0-9]+/g, '_') : '') + '.pdf';
-      pdfBlob = pdf.output('blob'); pdfName = fn;
-      if (action !== 'share') pdf.save(fn);
-    } finally { if (fr.parentNode) fr.parentNode.removeChild(fr); }
+    // PDF vectoriel : textes, cadres et QR dessinés directement (net à toute taille, léger)
+    var pdf = flyBuildPdf(D, ctx);
+    var fn = 'Flyer-' + nm.replace(/[^a-zA-Z0-9]+/g, '_') + (clientName ? '-' + clientName.replace(/[^a-zA-Z0-9]+/g, '_') : '') + '.pdf';
+    pdfBlob = pdf.output('blob'); pdfName = fn;
+    if (action !== 'share') pdf.save(fn);
     if (action === 'share') {
       var file = new File([pdfBlob], pdfName, { type: 'application/pdf' });
       var r = await flyShareFile(file);

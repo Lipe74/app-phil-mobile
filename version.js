@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "18.6 - Flyer plus net";
+  scope.APP_VERSION = "18.7 - Flyer PDF vectoriel";
 })();
