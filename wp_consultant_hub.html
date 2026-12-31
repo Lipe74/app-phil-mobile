@@ -11653,9 +11653,11 @@ async function flyLoadData() {
         if (d.price !== undefined) hit.price = Number(d.price) || 0;
         hit.hidden = !!d.hidden;
         if (d.order !== undefined) hit.order = Number(d.order);
+        if (d.newPrice != null && d.newPrice !== '' && d.newFrom) { hit.np = Number(d.newPrice); hit.nf = String(d.newFrom); }
         return;
       }
       var np = { id: id, name: d.name || id, price: Number(d.price) || 0, hidden: !!d.hidden, order: d.order !== undefined ? Number(d.order) : undefined };
+      if (d.newPrice != null && d.newPrice !== '' && d.newFrom) { np.np = Number(d.newPrice); np.nf = String(d.newFrom); }
       if (d.category === 'options') (d.oneshot ? D.install : D.option).push(np);
       else if (d.category === 'internet') D.option.push(np);
       else if (d.category === 'tv') D.tv.push(np);
@@ -11666,7 +11668,36 @@ async function flyLoadData() {
     D[k] = D[k].map(function (p, i) { p._i = i; return p; }).filter(function (p) { return !p.hidden && !/flybox/i.test(p.name); })
       .sort(function (a, b) { return (a.order !== undefined ? a.order : a._i) - (b.order !== undefined ? b.order : b._i); });
   });
+  // Nouveaux prix programmés depuis l'admin : avant la date → 2e colonne « Dès le… » ; à partir de la date → prix actuel
+  var today = flyIsoToday();
+  Object.keys(D).forEach(function (k) {
+    D[k].forEach(function (p) {
+      if (typeof p.np !== 'number' || isNaN(p.np) || !p.nf) return;
+      if (p.nf <= today) { p.price = p.np; p.hadNew = true; }
+      else { p.next = p.np; p.nextFrom = p.nf; }
+    });
+  });
   return D;
+}
+function flyIsoToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function flyDateFr(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+// Vitesses affichées sous les Livebox (clé = id produit)
+var FLY_SPEED = { inet_start: "jusqu'à 200 Mbps", inet_zen: "jusqu'à 500 Mbps", inet_giga: "jusqu'à 1000 Mbps" };
+// Polices intégrées au PDF (Liberation Sans, compatible Arial, licence SIL OFL) : même rendu partout. Repli sur Helvetica si introuvables.
+var FLY_FONTS = null;
+function flyB64(buf) { var b = new Uint8Array(buf), s = '', CH = 0x8000; for (var i = 0; i < b.length; i += CH) s += String.fromCharCode.apply(null, b.subarray(i, i + CH)); return btoa(s); }
+async function flyLoadFonts() {
+  if (FLY_FONTS) return FLY_FONTS;
+  try {
+    var r = await Promise.all(['fonts/LiberationSans-Regular.ttf', 'fonts/LiberationSans-Bold.ttf'].map(function (u) {
+      return fetch(u).then(function (x) { if (!x.ok) throw new Error(u + ' ' + x.status); return x.arrayBuffer(); }).then(function (buf) {
+        var h = new Uint8Array(buf); if (!(h[0] === 0 && h[1] === 1 && h[2] === 0 && h[3] === 0)) throw new Error(u + ' invalide');
+        return buf;
+      });
+    }));
+    FLY_FONTS = { reg: flyB64(r[0]), bold: flyB64(r[1]) };
+  } catch (e) { console.log('Flyer : polices intégrées indisponibles, police standard utilisée :', e.message); FLY_FONTS = null; }
+  return FLY_FONTS;
 }
 
 function flyLoadLib(url, test, cb) {
@@ -11716,6 +11747,14 @@ function flyQrMatrix(url, cb) {
 // ===== PDF vectoriel : tout est dessiné à la main (texte, cadres, QR) en coordonnées « px » d'une page de 794 x 1123 =====
 function flyBuildPdf(D, ctx) {
   var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+  var FONT = 'helvetica';
+  if (ctx.fonts) {
+    try {
+      doc.addFileToVFS('LiberationSans-Regular.ttf', ctx.fonts.reg); doc.addFont('LiberationSans-Regular.ttf', 'LiberationSans', 'normal');
+      doc.addFileToVFS('LiberationSans-Bold.ttf', ctx.fonts.bold); doc.addFont('LiberationSans-Bold.ttf', 'LiberationSans', 'bold');
+      doc.setFont('LiberationSans', 'normal'); FONT = 'LiberationSans';
+    } catch (e) { FONT = 'helvetica'; }
+  }
   var K = 210 / 794;
   var NAVY = '#062b68', OR = '#ff6a1f', GR = '#86bc00', BL = '#00a8ff', GRAY = '#5b6f8f', SEP = '#e6edf7', BORD = '#d6e2f2', HI = '#fff1e3';
   var sim = ctx.sim, sel = sim ? sim.qty || {} : null;
@@ -11734,10 +11773,10 @@ function flyBuildPdf(D, ctx) {
   }
   function line(x1, y1, x2, y2, col, w) { doc.setDrawColor(col); doc.setLineWidth(X(w || 1)); doc.line(X(x1), X(y1), X(x2), X(y2)); }
   function txt(s, x, y, size, col, bold, align) {
-    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size * 0.75); doc.setTextColor(col);
+    doc.setFont(FONT, bold ? 'bold' : 'normal'); doc.setFontSize(size * 0.75); doc.setTextColor(col);
     doc.text(String(s), X(x), X(y), { align: align || 'left' });
   }
-  function tw(s, size, bold) { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size * 0.75); return doc.getTextWidth(String(s)) / K; }
+  function tw(s, size, bold) { doc.setFont(FONT, bold ? 'bold' : 'normal'); doc.setFontSize(size * 0.75); return doc.getTextWidth(String(s)) / K; }
   function fit(s, size, bold, maxW) { while (size > 8 && tw(s, size, bold) > maxW) size -= 0.5; return size; }
   function wrap(s, size, bold, maxW) {
     var words = String(s).split(' '), lines = [], cur = '';
@@ -11776,38 +11815,61 @@ function flyBuildPdf(D, ctx) {
   logo(711, 53, 35, '#ffffff', 3);
   bars(106, 6);
   txt('Proposition commerciale Orange', 48, 168, 36, NAVY, true);
-  var sub = ctx.clientName ? 'Offre préparée pour ' + ctx.clientName + ' · ' + ctx.dateTxt + ' · prix par mois, TVAC' : 'Les prix à présenter au client, avec ses prix promotionnels à compléter.';
-  txt(sub, 48, 192, fit(sub, 14, false, 698), GRAY, false);
 
-  var colTop = 212, xL = 48, wL = 406.8, xR = 474.8, wR = 271.2;
+  var xL = 48, wL = 406.8, xR = 474.8, wR = 271.2;
   var mobSel = sim ? D.mobile.filter(function (p) { return sel[p.id] > 0; }) : [];
   var cats = [['INTERNET', BL, D.internet], ['FIXE', GR, D.fixe], ['OPTION', OR, D.option], ['MOBILE', '#d6336c', mobSel], ['TV', '#7b3fc4', D.tv]].filter(function (c) { return c[2].length; });
-  var nRows = 0; cats.forEach(function (c) { nRows += c[2].length; });
+  // Prix 2027 : 2 colonnes « Actuel » / « Dès le … » dès qu'un produit affiché a un nouveau prix programmé
+  var shownAll = []; cats.forEach(function (c) { shownAll = shownAll.concat(c[2]); });
+  var dual = false, dualFrom = '';
+  shownAll.forEach(function (p) { if (p.next !== undefined) { dual = true; if (!dualFrom || p.nextFrom < dualFrom) dualFrom = p.nextFrom; } });
+  ctx.dualHint = dual;
+  var sub = ctx.clientName ? 'Offre préparée pour ' + ctx.clientName + ' · ' + ctx.dateTxt + ' · ' + (ctx.dualHint ? 'tarifs actuels, ' : '') + 'prix par mois, TVAC' : 'Les prix à présenter au client, avec ses prix promotionnels à compléter.';
+  txt(sub, 48, 192, fit(sub, 14, false, 698), GRAY, false);
+  var boosterNote = shownAll.some(function (p) { return p.id === 'opt_booster' && (p.next !== undefined || p.hadNew); });
+  var colTop = dual ? 244 : 212, P2x = xL + wL - 16, P1x = P2x - 66;
+  var nRows = 0, speedN = 0;
+  cats.forEach(function (c) { nRows += c[2].length; c[2].forEach(function (p) { if (c[0] === 'INTERNET' && FLY_SPEED[p.id]) speedN++; }); });
   var loveY = 712, availH = loveY - 14 - colTop, gaps = (cats.length - 1) * 11;
-  var rowH = Math.max(22, Math.min(34, Math.floor((availH - gaps) / Math.max(1, nRows))));
+  var rowH = Math.max(22, Math.min(34, Math.floor((availH - gaps - speedN * 10 - (boosterNote ? 16 : 0)) / Math.max(1, nRows))));
   var fs = rowH >= 32 ? 15 : (rowH >= 28 ? 14 : 13), LW = 104;
   var y = colTop;
+  if (dual) {
+    txt('DÈS LE', P2x, colTop - 21, 10, OR, true, 'right');
+    txt(flyDateFr(dualFrom), P2x, colTop - 8, 11.5, OR, true, 'right');
+    txt('ACTUEL', P1x, colTop - 8, 11.5, GRAY, true, 'right');
+  }
   cats.forEach(function (c) {
-    var list = c[2], h = rowH * list.length;
+    var list = c[2], hs = list.map(function (p) { return rowH + (c[0] === 'INTERNET' && FLY_SPEED[p.id] ? 10 : 0); }), ys = [], h = 0;
+    hs.forEach(function (v) { ys.push(h); h += v; });
     rr(xL, y, wL, h, 14, '#ffffff', BORD);
     clipRR(xL, y, wL, h, 14, function () {
       rect(xL, y, LW, h, c[1]);
       list.forEach(function (p, i) {
-        var ry = y + i * rowH, on = sel && sel[p.id] > 0;
-        if (on) { rect(xL + LW, ry, wL - LW, rowH, HI); rect(xL + LW, ry, 5, rowH, OR); }
+        var ry = y + ys[i], on = sel && sel[p.id] > 0;
+        if (on) { rect(xL + LW, ry, wL - LW, hs[i], HI); rect(xL + LW, ry, 5, hs[i], OR); }
         if (i > 0) line(xL + LW, ry, xL + wL, ry, SEP, 1);
       });
     });
     txt(c[0], xL + LW / 2, y + h / 2 + 5.5, fit(c[0], 16, true, LW - 14), '#ffffff', true, 'center');
     list.forEach(function (p, i) {
-      var ry = y + i * rowH, on = sel && sel[p.id] > 0, base = ry + rowH / 2 + fs * 0.35;
-      var nm = p.name + (on && sel[p.id] > 1 ? ' x' + sel[p.id] : ''), px = xL + LW + 16;
-      if (on) { check(px, ry + rowH / 2 - 0.5, OR); px += 18; }
-      txt(nm, px, base, fit(nm, fs, on, xL + wL - 16 - 62 - px), NAVY, on);
-      txt(flyEur(p.price), xL + wL - 16, base, fs, c[1], true, 'right');
+      var ry = y + ys[i], on = sel && sel[p.id] > 0, spd = c[0] === 'INTERNET' ? FLY_SPEED[p.id] : '';
+      var base = spd ? ry + hs[i] / 2 - 1 : ry + hs[i] / 2 + fs * 0.35;
+      var nm = p.name + (p.id === 'opt_booster' && boosterNote ? ' *' : '') + (on && sel[p.id] > 1 ? ' x' + sel[p.id] : ''), px = xL + LW + 16;
+      if (on) { check(px, ry + hs[i] / 2 - 0.5, OR); px += 18; }
+      var maxR = dual ? P1x - 54 : xL + wL - 16 - 62;
+      txt(nm, px, base, fit(nm, fs, on, maxR - px), NAVY, on);
+      if (spd) txt(spd, px, base + 14, 10.5, GRAY, false);
+      if (dual) {
+        txt(flyEur(p.price), P1x, base, fs, c[1], true, 'right');
+        txt(flyEur(p.next !== undefined ? p.next : p.price), P2x, base, fs, c[1], true, 'right');
+      } else {
+        txt(flyEur(p.price), xL + wL - 16, base, fs, c[1], true, 'right');
+      }
     });
     y += h + 11;
   });
+  if (boosterNote) txt('* Prix du 1er WiFi Booster : les suivants restent à 3 €.', xL + 4, y + 3, 10.5, GRAY, false);
 
   // Installation
   var ni = D.install.length, ih = 38 + 38 * ni;
@@ -12069,6 +12131,7 @@ window.flyGenerate = async function (action) {
     };
     await new Promise(function (r) { flyLoadLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', function () { return !!(window.jspdf && window.jspdf.jsPDF); }, r); });
     // PDF vectoriel : textes, cadres et QR dessinés directement (net à toute taille, léger)
+    ctx.fonts = await flyLoadFonts();
     var pdf = flyBuildPdf(D, ctx);
     var fn = 'Flyer-' + nm.replace(/[^a-zA-Z0-9]+/g, '_') + (clientName ? '-' + clientName.replace(/[^a-zA-Z0-9]+/g, '_') : '') + '.pdf';
     pdfBlob = pdf.output('blob'); pdfName = fn;

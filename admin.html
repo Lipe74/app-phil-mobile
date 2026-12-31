@@ -884,6 +884,7 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn btn-secondary" onclick="importDefaultProduitsOrange()">📥 Importer les produits actuels</button>
               <button class="btn btn-primary" onclick="exportProduitsEtPromosSecours()">📋 Exporter (Produits + Promotions)</button>
+              <button class="btn btn-secondary" style="border-color:#f97316;color:#c2410c;" onclick="prefillPrix2027()">🟧 Pré-remplir les prix 2027</button>
             </div>
           </div>
           <div style="font-size:11px;color:#888;margin-bottom:14px;">
@@ -2775,6 +2776,7 @@ const BN_PENDING = [
   { build: '17.3.2', title: "Commissions : comparer particulier et société", description: "- Simulateur de commissions : passer de « Particulier » à « Société / indépendant » garde tes quantités. Seule la colonne Soho-Indép. apparaît ou disparaît, et le total s'adapte : tu peux comparer le même dossier dans les deux cas d'un simple clic." },
   { build: '17.4', title: "Prospects, transférés et leads plus clairs", description: "- Prospects Clients et Prospects Consultants : la bande orange du haut est remplacée par des pastilles de statut, avec un bouton « Tous ». Le statut « Test » n'existe plus (les anciennes fiches Test restent dans les archives).\n- Sur chaque fiche prospect, la barre d'actions (statut, Contact, Rdv, Résultat, Relance, Offres, Éditer et menu « Plus ») est maintenant en haut : plus besoin de descendre tout en bas.\n- Les boutons de liste (Import, Doublons, Normaliser, Exporter vers mon GSM, Tout supprimer…) sont regroupés dans un menu « Outils ».\n- Nouvel onglet « Transférés » dans Prospects Clients : tu retrouves en lecture seule les fiches que tu as données à un autre consultant, avec leur statut actuel. Une copie de sécurité est gardée : si le destinataire supprime la fiche, tu peux toujours la consulter.\n- Un message s'affiche dès qu'un lead t'est transféré (au lancement de l'app ou en direct).\n- Agenda : les fiches converties, perdues ou archivées n'apparaissent plus dans « À venir » ni « En retard ».\n- Relation : sous chaque apporteur, tu vois ses prospects avec les boutons « Éditer » et « Archiver » sur place, et tu peux créer une nouvelle relation.\n- Gestion Clients et Gestion Consultants : fiches plus compactes (coordonnées sur une ligne, boutons regroupés), menu « Outils » et recherche dans Gestion Consultants." },
   { build: '17.5', title: "Contrats, leads et pub : nouveau style", description: "- Mes Contrats : la page s'ouvre maintenant sur la liste de tes contrats, avec des pastilles par état (Tous, Encodé, Activé…) et la recherche. Le bouton « Nouveau » ouvre le formulaire, et tu reviens à la liste après l'enregistrement. Plus de bandeau orange ni de bouton noir : l'import PDF, les statistiques et le recalcul des ASP sont dans le menu « Outils ».\n- Contrats, formulaire : les produits sont rangés dans des cadres (Mobile, Internet et TV), puis Énergie (Eneco) et Services (eBilling, Domiciliation) en dessous. Les champs rarement utilisés (société, TVA, adresse, n° de contrat) sont sous « Plus de champs », qui s'ouvre tout seul quand ils sont remplis.\n- Gestion des leads : même style que les autres écrans, avec pastilles de statut. Tu peux maintenant modifier un lead déjà transféré (infos, produits, origine, acompte max, PQS, cadeau, contact principal). Le consultant voit les changements avec la mention « modifié le … ». Le bouton est aussi dans l'onglet « Transférés ».\n- Rdvs, Agenda, Contacts et Référents Orange : même style sobre, avec un menu « Outils » pour l'import de la liste Smart.\n- En-tête de l'application : cadre orange et titre plus grand, comme dans les simulateurs.\n- Ma publicité : champ facultatif pour un lien vidéo YouTube ou Vimeo (ajouté à la fin du texte du post) et possibilité d'ajouter ta propre image à la place de l'illustration. L'image n'est pas enregistrée." },
+  { build: '18.8', title: "Prix 2027 sur le flyer et le simulateur", description: "- Le flyer PDF affiche maintenant deux colonnes de prix : « Actuel » et « Dès le 10/01/2027 ». Après cette date, il passe tout seul aux nouveaux prix.\n- Les vitesses sont indiquées sous Livebox, Livebox Up et Livebox Giga.\n- Les polices sont intégrées au PDF : même rendu dans Adobe Reader, Aperçu et à l'impression.\n- Le simulateur Orange annonce la hausse des prix dès le 10/01/2027 et bascule automatiquement à cette date.\n- Admin : nouveaux champs « Nouveau prix » et « À partir du » sur chaque produit Orange, avec un bouton pour pré-remplir les prix 2027." },
   { build: '18.7', title: "Flyer en vrai PDF vectoriel", description: "- Flyer A4 : le PDF est maintenant dessiné en vectoriel (textes, cadres, couleurs et QR codes) : parfaitement net à l'impression, quelle que soit la taille.\n- Le fichier est beaucoup plus léger (environ 20 Ko au lieu de 2 Mo) : plus rapide à générer et à envoyer par WhatsApp.\n- Même mise en page qu'avant, le texte est sélectionnable et copiable." },
   { build: '18.6', title: "Flyer plus net à l'impression", description: "- Flyer A4 : le PDF est maintenant généré en haute définition (environ 300 dpi) : textes et QR codes nets à l'impression.\n- La FlyBox n'apparaît pas sur le flyer, même si elle existe dans l'admin." },
   { build: '18.5', title: "Partager le flyer par WhatsApp", description: "- Flyer A4 : nouveau bouton « Partager (WhatsApp, mail…) » à côté de « Télécharger le PDF ».\n- Sur ton GSM, il ouvre le menu de partage avec le PDF déjà joint : tu choisis WhatsApp, mail, SMS ou une autre appli, puis ton contact.\n- Sur un ordinateur, seul le téléchargement est proposé.\n- Si le téléphone demande un second appui, le PDF reste prêt : touche « Envoyer le PDF prêt »." },
@@ -8699,6 +8701,8 @@ function loadProduitsOrangeAdmin() {
       max: (stored[def.id] && Number(stored[def.id].max) >= 1) ? Number(stored[def.id].max) : (PRODUITS_ORANGE_DEFAULT_MAX[def.id] || 1),
       order: (stored[def.id] && stored[def.id].order !== undefined) ? stored[def.id].order : idx,
       hidden: !!(stored[def.id] && stored[def.id].hidden),
+      newPrice: (stored[def.id] && stored[def.id].newPrice != null && stored[def.id].newPrice !== '') ? stored[def.id].newPrice : '',
+      newFrom: (stored[def.id] && stored[def.id].newFrom) || '',
       condition: (stored[def.id] && stored[def.id].condition) || '',
       oneshot: (stored[def.id] && stored[def.id].oneshot !== undefined) ? !!stored[def.id].oneshot : !!def.oneshot
     }));
@@ -8709,6 +8713,8 @@ function loadProduitsOrangeAdmin() {
       price: stored[id].price || 0, max: stored[id].max || 9,
       order: stored[id].order !== undefined ? stored[id].order : 1000 + idx,
       hidden: !!stored[id].hidden,
+      newPrice: (stored[id].newPrice != null && stored[id].newPrice !== '') ? stored[id].newPrice : '',
+      newFrom: stored[id].newFrom || '',
       condition: stored[id].condition || '',
       countsAsInternet: stored[id].countsAsInternet !== false,
       oneshot: !!stored[id].oneshot
@@ -8738,6 +8744,14 @@ function loadProduitsOrangeAdmin() {
           <div style="flex:1;min-width:90px;">
             <label style="font-size:11px;">Prix (€)</label>
             <input type="number" step="0.01" id="po-${p.id}-price" value="${p.price}">
+          </div>
+          <div style="flex:1;min-width:90px;">
+            <label style="font-size:11px;color:#c2410c;" title="Prix qui s'appliquera à la date indiquée (flyer et simulateur le prennent automatiquement)">Nouveau prix (€)</label>
+            <input type="number" step="0.01" id="po-${p.id}-newprice" value="${p.newPrice}" placeholder="aucun">
+          </div>
+          <div style="flex:1;min-width:130px;">
+            <label style="font-size:11px;color:#c2410c;">À partir du</label>
+            <input type="date" id="po-${p.id}-newfrom" value="${escapeHtml(p.newFrom || '')}">
           </div>
           <div style="flex:1;min-width:70px;">
             <label style="font-size:11px;" title="Nombre maximum que le consultant peut ajouter (1 à 99)">Qté max</label>
@@ -8832,6 +8846,24 @@ function loadProduitsOrangeAdmin() {
     console.log('Chargement produits Orange impossible:', err.message);
   });
 }
+
+// Prix Orange applicables dès le 10/01/2027 (grille officielle) : écrit newPrice + newFrom sur chaque produit.
+// Le flyer et le simulateur passent tout seuls aux nouveaux prix à cette date ; modifiable ensuite produit par produit.
+window.prefillPrix2027 = async function () {
+  const DATE = '2027-01-10';
+  const PRIX = { inet_start: 51, inet_zen: 61, inet_giga: 71, opt_booster: 3.5, mob_child: 6, mob_small: 15.5, mob_medium: 24, mob_large: 30, mob_unlim: 41.5 };
+  if (!confirm('Enregistrer les nouveaux prix Orange applicables dès le 10/01/2027 (Livebox 51, Up 61, Giga 71, WiFi Booster 3,50, Child 6, Small 15,50, Medium 24, Large 30, Unlimited 41,50) ?\n\nLes prix actuels ne changent pas avant cette date.')) return;
+  try {
+    await Promise.all(Object.keys(PRIX).map(id => {
+      const def = PRODUITS_ORANGE_DEFAULTS.find(d => d.id === id) || {};
+      const cur = (window._produitsOrangeMerged || []).find(p => p.id === id);
+      return setDoc(doc(db, 'produitsOrange', id), { category: (cur && cur.category) || def.category, newPrice: PRIX[id], newFrom: DATE }, { merge: true });
+    }));
+    showToast('✅ Prix 2027 enregistrés (dès le 10/01/2027).');
+  } catch (err) {
+    alert('Erreur lors du pré-remplissage : ' + err.message);
+  }
+};
 
 window.addNewProduitOrange = async function (categoryKey) {
   const name = document.getElementById(`po-new-${categoryKey}-name`).value.trim();
@@ -8929,6 +8961,10 @@ window.saveProduitsOrangeCategorie = async function (categoryKey) {
       const data = {
         category: p.category, name: name || p.name, sub, price: isNaN(price) ? p.price : price, condition
       };
+      // Nouveau prix programmé (prix 2027...) : les deux champs ensemble, sinon effacés
+      const npEl = document.getElementById(`po-${p.id}-newprice`), nfEl = document.getElementById(`po-${p.id}-newfrom`);
+      const np = npEl ? parseFloat(npEl.value) : NaN, nf = nfEl ? nfEl.value : '';
+      if (!isNaN(np) && nf) { data.newPrice = np; data.newFrom = nf; } else { data.newPrice = null; data.newFrom = ''; }
       const maxVal = parseInt(document.getElementById(`po-${p.id}-max`).value, 10);
       const maxOk = !isNaN(maxVal) && maxVal >= 1 && maxVal <= 99;
       if (maxOk) data.max = maxVal;
@@ -10826,7 +10862,9 @@ const ORANGE_BANNERS_DEFS = [
   { key: 'remisesLove', label: 'Bandeau — Remises Love (calcul automatique)', icon: '🧡', color: '#fb8c00',
     text: 'Les remises Love sont calculées <strong>automatiquement</strong> selon les produits de votre panier (Internet + Mobile).' },
   { key: 'promosPermanentes', label: 'Bandeau — Promotions permanentes', icon: '✅', color: '#43a047',
-    text: 'Promotions permanentes et réductions uniques.' }
+    text: 'Promotions permanentes et réductions uniques.' },
+  { key: 'hausse', label: 'Bandeau — Hausse des prix (visible seulement si un nouveau prix est programmé ; {date} = date du changement)', icon: '📢', color: '#fb8c00',
+    text: "Hausse des prix Orange dès le <strong>{date}</strong> : les nouveaux prix sont indiqués sous chaque produit. Les calculs utilisent les prix actuels jusqu'à cette date." }
 ];
 
 function renderOrangeBannersAdmin(stored) {

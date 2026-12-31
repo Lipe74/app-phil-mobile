@@ -186,6 +186,10 @@
     </div>
   </div>
 
+  <div id="banner-hausse-prix" style="display:none;margin-bottom:16px;background:#fff3e0;border:1px solid #fb8c00;border-radius:10px;padding:10px 14px;font-size:13px;color:#9a3412;font-weight:600;align-items:flex-start;gap:7px;">
+<span id="banner-hausse-prix-icon" style="flex-shrink:0;line-height:1.4;">📢</span> <span id="banner-hausse-prix-text" style="line-height:1.4;"></span>
+</div>
+
   <div class="section" id="section-internet">
     <div class="section-title"><i class="ti ti-wifi" aria-hidden="true"></i> <span id="section-title-text-internet">Internet</span></div>
     <div id="banner-internet-info" style="margin-bottom:12px;background:#e3f2fd;border:1px solid #1e88e5;border-radius:10px;padding:10px 14px;font-size:13px;color:#1e88e5;font-weight:600;display:flex;align-items:flex-start;gap:7px;">
@@ -729,6 +733,11 @@ async function loadProductsFromFirestore() {
         if (d.category === 'internet') target.countsAsInternet = d.countsAsInternet !== false;
         arr.push(target);
       }
+      // Nouveau prix programmé (admin) : avant la date → affiché « Dès le… » sous le produit ; à partir de la date → devient le prix
+      if (d.newPrice != null && d.newPrice !== '' && d.newFrom && !isNaN(Number(d.newPrice))) {
+        if (String(d.newFrom) <= window.pmIsoToday()) { target.price = Number(d.newPrice); target.hadNew = true; delete target.nextPrice; delete target.nextFrom; }
+        else { target.nextPrice = Number(d.newPrice); target.nextFrom = String(d.newFrom); }
+      } else { delete target.nextPrice; delete target.nextFrom; delete target.hadNew; }
       // Initialise la quantité seulement à la toute première apparition du produit — ne jamais
       // écraser une quantité déjà choisie par le consultant lors d'une mise à jour live suivante.
       if (window.qtyMap[id] === undefined) window.qtyMap[id] = Math.max(0, parseInt((window.pmBootQty && window.pmBootQty[id]) || 0, 10) || 0);
@@ -756,6 +765,7 @@ async function loadProductsFromFirestore() {
 
     window.renderProductSections();
     window.renderOrangeApp();
+    if (window.pmRenderHausse) window.pmRenderHausse();
    } catch (err) {
     console.log('Traitement des produits Firestore impossible:', err.message);
    }
@@ -767,7 +777,7 @@ async function loadProductsFromFirestore() {
 // --- Bandeaux d'info éditables depuis l'admin (settings/promoBanners) ---
 // Repli sur le texte/icône/couleur codés en dur dans le HTML si rien n'est encore personnalisé.
 // Un seul doc Firestore, un champ par bandeau : {key}, {key}Icon, {key}Color.
-const ORANGE_BANNER_KEYS = ['important', 'attention', 'fraisUniques', 'optionsMensuelles', 'remisesLove', 'promosPermanentes', 'internetInfo', 'tvInfo', 'mobileInfo'];
+const ORANGE_BANNER_KEYS = ['important', 'attention', 'fraisUniques', 'optionsMensuelles', 'remisesLove', 'promosPermanentes', 'internetInfo', 'tvInfo', 'mobileInfo', 'hausse'];
 const ORANGE_BANNER_ELEMENT_IDS = {
   important: 'promo-banner-important',
   attention: 'promo-banner-attention',
@@ -777,7 +787,8 @@ const ORANGE_BANNER_ELEMENT_IDS = {
   promosPermanentes: 'banner-promos-permanentes',
   internetInfo: 'banner-internet-info',
   tvInfo: 'banner-tv-info',
-  mobileInfo: 'banner-mobile-info'
+  mobileInfo: 'banner-mobile-info',
+  hausse: 'banner-hausse-prix'
 };
 
 function hexToRgbOrange(hex) {
@@ -814,7 +825,8 @@ async function loadPromoBanners() {
     const d = snap.data();
     ORANGE_BANNER_KEYS.forEach(key => {
       const elId = ORANGE_BANNER_ELEMENT_IDS[key];
-      if (d[key]) {
+      if (key === 'hausse') { if (d[key]) window._pmHausseTpl = d[key]; }
+      else if (d[key]) {
         const textEl = document.getElementById(elId + '-text');
         if (textEl) textEl.innerHTML = d[key];
       }
@@ -824,6 +836,7 @@ async function loadPromoBanners() {
       }
       if (d[key + 'Color'] && !ORANGE_FAMILY_BANNER_COLORS[key]) applyOrangeBannerColor(elId, d[key + 'Color']);
     });
+    if (window.pmRenderHausse) window.pmRenderHausse();
   } catch (err) {
     console.log('Chargement bandeaux impossible, valeurs par défaut conservées:', err.message);
   }
@@ -2226,6 +2239,29 @@ function priceFmt(p) {
   return fmt(Math.abs(val));
 }
 
+// ===== Build 18.8 : prix 2027 (nouveaux prix programmés depuis l'admin) =====
+window.pmIsoToday = function () { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+function pmDateFr(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+// Ligne « Dès le … » sous le prix d'un produit (suit le mode TVAC/HTVA) + note du 1er WiFi Booster
+function pmNextPriceHtml(p) {
+  if (p.nextPrice === undefined) return '';
+  return '<div style="font-size:12px;font-weight:700;color:#c2410c;white-space:nowrap;margin-top:2px;">Dès le ' + pmDateFr(p.nextFrom) + ' : ' + priceFmt(p.nextPrice) + '</div>';
+}
+function pmBoosterNoteHtml(p) {
+  return (p.id === 'opt_booster' && (p.nextPrice !== undefined || p.hadNew)) ? '<br><span style="font-size:13px;color:#c2410c;font-weight:700;">ℹ️ Nouveau prix pour le 1er booster : les suivants restent à 3 €</span>' : '';
+}
+// Bandeau d'information : visible seulement si au moins un nouveau prix est programmé dans le futur
+window.pmRenderHausse = function () {
+  var el = document.getElementById('banner-hausse-prix'); if (!el) return;
+  var from = '';
+  Object.keys(productList).forEach(function (k) { (productList[k] || []).forEach(function (p) { if (p.nextPrice !== undefined && (!from || p.nextFrom < from)) from = p.nextFrom; }); });
+  options.forEach(function (p) { if (p.nextPrice !== undefined && (!from || p.nextFrom < from)) from = p.nextFrom; });
+  if (!from) { el.style.display = 'none'; return; }
+  var tpl = window._pmHausseTpl || "Hausse des prix Orange dès le <strong>{date}</strong> : les nouveaux prix sont indiqués sous chaque produit. Les calculs utilisent les prix actuels jusqu'à cette date.";
+  var t = document.getElementById('banner-hausse-prix-text'); if (t) t.innerHTML = tpl.replace(/\{date\}/g, pmDateFr(from));
+  el.style.display = 'flex';
+};
+
 const productList = {
   internet: [
   { id:"inet_start", name:"Livebox", sub:"<div style=\"text-align: justify;\">Connexion stable avec une vitesse de téléchargement allant jusqu'à <b>200 Mbps</b>. Idéal pour le streaming standard, le télétravail et la navigation quotidienne</div>", price:49, max:2 },
@@ -2609,8 +2645,8 @@ function buildProductRow(p) {
   row.className = 'product-row';
   row.dataset.id = p.id;
   row.innerHTML = `
-    <div class="product-name">${p.name}${pmChip(pmCatOfProduct(p))}${p.sub ? '<br><span class="product-sub">'+p.sub+'</span>' : ''}${p.oneshot ? ' <span style="font-size:10px;color:#cc4400">(unique)</span>' : ''}${p.condition ? '<br><span style="font-size:13px;color:#cc4400;font-weight:700;">📌 '+p.condition+'</span>' : ''}</div>
-    <div class="product-price" style="${p.price<0?'color:#cc4400':''}">${p.price<0?'- ':''} ${priceFmt(p.price)}</div>
+    <div class="product-name">${p.name}${pmChip(pmCatOfProduct(p))}${p.sub ? '<br><span class="product-sub">'+p.sub+'</span>' : ''}${p.oneshot ? ' <span style="font-size:10px;color:#cc4400">(unique)</span>' : ''}${p.condition ? '<br><span style="font-size:13px;color:#cc4400;font-weight:700;">📌 '+p.condition+'</span>' : ''}${pmBoosterNoteHtml(p)}</div>
+    <div class="product-price" style="${p.price<0?'color:#cc4400':''}">${p.price<0?'- ':''} ${priceFmt(p.price)}${pmNextPriceHtml(p)}</div>
     <div class="qty-ctrl">
       <button class="qty-btn" onclick="change('${p.id}',-1,${max})" aria-label="Moins">−</button>
       <span class="qty-val" id="qty-${p.id}">0</span>
