@@ -11663,7 +11663,7 @@ async function flyLoadData() {
     });
   } catch (e) { console.log('Flyer : prix admin indisponibles, valeurs par défaut utilisées :', e.message); }
   Object.keys(D).forEach(function (k) {
-    D[k] = D[k].map(function (p, i) { p._i = i; return p; }).filter(function (p) { return !p.hidden; })
+    D[k] = D[k].map(function (p, i) { p._i = i; return p; }).filter(function (p) { return !p.hidden && !/flybox/i.test(p.name); })
       .sort(function (a, b) { return (a.order !== undefined ? a.order : a._i) - (b.order !== undefined ? b.order : b._i); });
   });
   return D;
@@ -11980,9 +11980,9 @@ window.flyGenerate = async function (action) {
       var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
       var pages = ['#fly-p1', '#fly-p2'];
       for (var i = 0; i < pages.length; i++) {
-        var cv = await window.html2canvas(fd.querySelector(pages[i]), { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+        var cv = await window.html2canvas(fd.querySelector(pages[i]), { scale: 3.125, useCORS: true, backgroundColor: '#ffffff' });
         if (i > 0) pdf.addPage();
-        pdf.addImage(cv.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
+        pdf.addImage(cv.toDataURL('image/jpeg', 0.97), 'JPEG', 0, 0, 210, 297, undefined, 'SLOW');
       }
       var fn = 'Flyer-' + nm.replace(/[^a-zA-Z0-9]+/g, '_') + (clientName ? '-' + clientName.replace(/[^a-zA-Z0-9]+/g, '_') : '') + '.pdf';
       pdfBlob = pdf.output('blob'); pdfName = fn;

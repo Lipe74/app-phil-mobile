@@ -4,5 +4,5 @@
 
 (function () {
   var scope = (typeof window !== 'undefined') ? window : self;
-  scope.APP_VERSION = "18.5 - Partager le flyer";
+  scope.APP_VERSION = "18.6 - Flyer plus net";
 })();
