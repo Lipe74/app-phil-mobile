@@ -11814,17 +11814,17 @@ function flyBuildPdf(D, ctx) {
   var hBig = (ctx.pseudo || ctx.name).toUpperCase(), hSmall = ctx.pseudo ? ' (' + ctx.name + ')' : '', hEnd = ' | OFFRE DE PRIX ORANGE';
   var hz = 15, hk = 0.72;
   while (hz > 9 && tw(hBig, hz, true) + (hSmall ? tw(hSmall, hz * hk, false) : 0) + tw(hEnd, hz, true) > 440) hz -= 0.5;
-  var hx = 48;
+  var hx = 24;
   txt(hBig, hx, 54, hz, '#ffffff', true); hx += tw(hBig, hz, true);
   if (hSmall) { txt(hSmall, hx, 54, hz * hk, '#dbe6f7', false); hx += tw(hSmall, hz * hk, false); }
   txt(hEnd, hx, 54, hz, '#ffffff', true);
-  txt('Tarifs TVAC en vigueur au ' + ctx.dateTxt + ', sous réserve de modification par Orange', 48, 78, fit('Tarifs TVAC en vigueur au ' + ctx.dateTxt + ', sous réserve de modification par Orange', 10, false, 470), '#b9cbe8', false);
+  txt('Tarifs TVAC en vigueur au ' + ctx.dateTxt + ', sous réserve de modification par Orange', 24, 78, fit('Tarifs TVAC en vigueur au ' + ctx.dateTxt + ', sous réserve de modification par Orange', 10, false, 470), '#b9cbe8', false);
   txt('PROPOSITION | 1/2', 654, 58, 14, '#dbe6f7', false, 'right');
   logo(711, 53, 35, '#ffffff', 3);
   bars(106, 6);
-  txt('Proposition commerciale Orange', 48, 168, 36, NAVY, true);
+  txt('Proposition commerciale Orange', 24, 168, 36, NAVY, true);
 
-  var xL = 48, wL = 406.8, xR = 474.8, wR = 271.2;
+  var xL = 24, wL = 434.8, xR = 478.8, wR = 291.2;
   var mobSel = sim ? D.mobile.filter(function (p) { return sel[p.id] > 0; }) : [];
   var cats = [['INTERNET', BL, D.internet], ['FIXE', GR, D.fixe], ['OPTION', OR, D.option], ['MOBILE', '#d6336c', mobSel], ['TV', '#7b3fc4', D.tv]].filter(function (c) { return c[2].length; });
   // Prix 2027 : 2 colonnes « Actuel » / « Dès le … » dès qu'un produit affiché a un nouveau prix programmé
@@ -11833,7 +11833,7 @@ function flyBuildPdf(D, ctx) {
   shownAll.forEach(function (p) { if (p.next !== undefined) { dual = true; if (!dualFrom || p.nextFrom < dualFrom) dualFrom = p.nextFrom; } });
   ctx.dualHint = dual;
   var sub = ctx.clientName ? 'Offre préparée pour ' + ctx.clientName + ' · ' + ctx.dateTxt + ' · ' + (ctx.dualHint ? 'tarifs actuels, ' : '') + 'prix par mois, TVAC' : 'Les prix à présenter au client, avec ses prix promotionnels à compléter.';
-  txt(sub, 48, 192, fit(sub, 14, false, 698), GRAY, false);
+  txt(sub, 24, 192, fit(sub, 14, false, 746), GRAY, false);
   var boosterNote = shownAll.some(function (p) { return p.id === 'opt_booster' && (p.next !== undefined || p.hadNew); });
   var colTop = dual ? 244 : 212, P2x = xL + wL - 16, P1x = P2x - 66;
   var nRows = 0, speedN = 0;
@@ -11905,9 +11905,9 @@ function flyBuildPdf(D, ctx) {
   });
 
   // SI PAS LOVE
-  rr(48, loveY, 698, 56, 12, '#fff1e6');
-  txt('SI PAS LOVE', 66, loveY + 22, 13, OR, true);
-  txt('+ ' + FLY_SI_PAS_LOVE + ' € pour Internet.', 66, loveY + 43, 14, NAVY, false);
+  rr(24, loveY, 746, 56, 12, '#fff1e6');
+  txt('SI PAS LOVE', 42, loveY + 22, 13, OR, true);
+  txt('+ ' + FLY_SI_PAS_LOVE + ' € pour Internet.', 42, loveY + 43, 14, NAVY, false);
 
   // Netflix / Disney+
   function film(x, fy, w, title, col, subt, list) {
@@ -11934,16 +11934,16 @@ function flyBuildPdf(D, ctx) {
       if (info[1]) txt(info[1], x + w - 16, ry + rh * 0.42 + 15, 11, GRAY, false, 'right');
     });
   }
-  film(48, 782, 341, 'Netflix', '#e50914', 'tarif public / mois', D.netflix);
-  film(405, 782, 341, 'Disney+', BL, 'prix public / mois', D.disney);
+  film(24, 782, 365, 'Netflix', '#e50914', 'tarif public / mois', D.netflix);
+  film(405, 782, 365, 'Disney+', BL, 'prix public / mois', D.disney);
 
   // Bloc coordonnées + pied de page
-  rr(48, 973, 698, 100, 16, NAVY);
-  txt(ctx.name, 72, 1008, fit(ctx.name, 23, true, 380), '#ffffff', true);
-  txt('Votre conseiller en télécom & énergie', 72, 1031, 13.5, '#c9d4e8', false);
-  txt('Smart Services Network · Eneco · Orange', 72, 1052, 13.5, '#c9d4e8', false);
-  txt(ctx.tel, 722, 1013, 16, '#ffffff', true, 'right');
-  txt(ctx.email, 722, 1040, fit(ctx.email, 16, true, 300), '#ffffff', true, 'right');
+  rr(24, 1000, 746, 100, 16, NAVY);
+  txt(ctx.name, 48, 1035, fit(ctx.name, 23, true, 380), '#ffffff', true);
+  txt('Votre conseiller en télécom & énergie', 48, 1058, 13.5, '#c9d4e8', false);
+  txt('Smart Services Network · Eneco · Orange', 48, 1079, 13.5, '#c9d4e8', false);
+  txt(ctx.tel, 746, 1040, 16, '#ffffff', true, 'right');
+  txt(ctx.email, 746, 1067, fit(ctx.email, 16, true, 300), '#ffffff', true, 'right');
 
   // ---------- VERSO ----------
   doc.addPage();
@@ -11955,7 +11955,7 @@ function flyBuildPdf(D, ctx) {
   txt('Mobile · Internet · TV · Énergie', 397, 228, 20, '#9fd0ff', false, 'center');
   rr(351, 247, 92, 6, 3, OR);
 
-  var cx = 44, cw = 706;
+  var cx = 22, cw = 750;
   // Simulation gratuite
   var sy = 294, sh = 240;
   rr(cx, sy, cw, sh, 24, '#ffffff', BORD);
