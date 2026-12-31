@@ -1387,6 +1387,11 @@ STATUT: independant
                 <button onclick="monQrDownload()" style="flex:1;min-width:110px;background:#f97316;color:#fff;border:none;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700;cursor:pointer;">⬇️ Image PNG</button>
               </div>
               <div style="font-size:11px;color:#888;margin-top:12px;">Les fiches reçues apparaissent dans <b>🎯 Prospects Clients</b> ou <b>🚀 Prospects Consultants</b> avec le badge 📱 QR.</div>
+              <div style="margin-top:16px;border:1.5px dashed #f97316;border-radius:12px;padding:12px;background:#fffaf5;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:14px;font-weight:700;color:#1f2937;">📄 Mon flyer A4</span><span style="font-size:10px;background:#f97316;color:#fff;border-radius:99px;padding:2px 7px;">NOUVEAU</span></div>
+                <div style="font-size:12px;color:#666;margin-bottom:10px;">Recto : l'offre de prix Orange avec tes coordonnées. Verso : tes deux QR codes. Prêt à imprimer ou à envoyer en PDF.</div>
+                <button onclick="flyOpen()" style="width:100%;background:#f97316;color:#fff;border:none;border-radius:8px;padding:10px 12px;font-size:13px;font-weight:700;cursor:pointer;">📄 Générer mon flyer (PDF)</button>
+              </div>
             </div>
           </div>
 
@@ -11603,6 +11608,364 @@ window.monQrDownload = function () {
   a.href = out.toDataURL('image/png');
   a.download = 'QR-' + window.pmCurrentUser.id + '-' + _monQrType + '.png';
   document.body.appendChild(a); a.click(); a.remove();
+};
+
+// ===== Build 18.4 : Mon flyer A4 recto-verso (offre de prix Orange + QR codes du consultant) =====
+// Les prix viennent de l'admin (collection produitsOrange) ; les valeurs ci-dessous ne servent que de repli si la lecture échoue.
+var FLY_SI_PAS_LOVE = 4;   // supplément « Internet seul » (sans forfait mobile), comme dans le simulateur Orange
+var FLY_DEF = {
+  internet: [{ id: 'inet_start', name: 'Livebox', price: 49 }, { id: 'inet_zen', name: 'Livebox Up', price: 58 }, { id: 'inet_giga', name: 'Livebox Giga', price: 68 }],
+  fixe: [{ id: 'inet_fixe', name: 'Ligne fixe', price: 12 }],
+  option: [{ id: 'opt_booster', name: 'WiFi Booster', price: 3 }, { id: 'opt_confort', name: 'Option WiFi Confort', price: 10 }, { id: 'opt_surf', name: 'Cartes Extra Surf Mobile', price: 3 }],
+  tv: [{ id: 'tv_deco', name: 'Extra décodeur TV', price: 9 }, { id: 'tv_light', name: 'Orange TV Lite', price: 10 }, { id: 'tv_orange', name: 'Orange TV classique', price: 20 },
+    { id: 'custom_tv_orange-sport-orange-football_mslqu04d', name: 'Orange Sport / Orange Football', price: 25 }, { id: 'custom_tv_orange-tv-family_mslqtcfn', name: 'Orange TV Family', price: 15 },
+    { id: 'custom_tv_orange-tv-plus_mtllkmu2', name: 'Orange TV Plus', price: 12 }],
+  netflix: [{ id: 'net_ess', name: 'Netflix Essentiel', price: 10.99 }, { id: 'net_std', name: 'Netflix Standard', price: 16.99 }, { id: 'net_prem', name: 'Netflix Premium', price: 21.99 }],
+  disney: [{ id: 'disney_std_ads', name: 'Disney+ Standard avec Pub', price: 6.99 }, { id: 'disney_std', name: 'Disney+ Standard', price: 10.99 }, { id: 'disney_prem', name: 'Disney+ Premium', price: 15.99 }],
+  install: [{ id: 'opt_raccord', name: 'Frais de raccordement', price: 99 }, { id: 'custom_options_frais-d-activation_mu56ue0v', name: "Frais d'activation", price: 39 }],
+  mobile: [{ id: 'mob_small', name: 'Mobile Small', price: 15 }, { id: 'mob_medium', name: 'Mobile Medium', price: 23 }, { id: 'mob_large', name: 'Mobile Large', price: 29 }, { id: 'mob_unlim', name: 'Mobile Unlimited', price: 40 },
+    { id: 'mob_child', name: 'Mobile Child', price: 5 }, { id: 'custom_mobile_carte-extra-surf-mobile_mtllux5f', name: 'Carte Extra Surf Mobile', price: 3 }]
+};
+// Détails des cartes Netflix / Disney+ (« via Orange » n'est pas dans l'admin : texte fixe)
+var FLY_FILMS = {
+  net_ess: ['1 écran · HD 720p', ''], net_std: ['2 écrans · Full HD 1080p', ''], net_prem: ['4 écrans · Ultra HD 4K + HDR', ''],
+  disney_std_ads: ['2 écrans · Full HD 1080p', 'via Orange : 0 €'], disney_std: ['2 écrans · 1080p · téléchargements', 'via Orange : 4 €'], disney_prem: ['4 écrans · 4K HDR · Dolby Atmos', 'via Orange : 9 €']
+};
+var FLY = { mode: 'blank', items: null, client: -1, offer: -1, sim: 0, busy: false };
+
+function flyEur(v, force2) {
+  var n = Number(v) || 0;
+  var s = (force2 || Math.abs(n - Math.round(n)) > 0.004) ? n.toFixed(2) : String(Math.round(n));
+  return s.replace('.', ',') + ' €';
+}
+
+async function flyLoadData() {
+  var D = JSON.parse(JSON.stringify(FLY_DEF));
+  try {
+    var all = [];
+    Object.keys(D).forEach(function (k) { D[k].forEach(function (p) { all.push(p); }); });
+    var snap = await window.getDocs(window.collection(window.db, 'produitsOrange'));
+    snap.forEach(function (ds) {
+      var d = ds.data(), id = ds.id, hit = null;
+      all.forEach(function (p) { if (p.id === id) hit = p; });
+      if (hit) {
+        if (d.name) hit.name = d.name;
+        if (d.price !== undefined) hit.price = Number(d.price) || 0;
+        hit.hidden = !!d.hidden;
+        if (d.order !== undefined) hit.order = Number(d.order);
+        return;
+      }
+      var np = { id: id, name: d.name || id, price: Number(d.price) || 0, hidden: !!d.hidden, order: d.order !== undefined ? Number(d.order) : undefined };
+      if (d.category === 'options') (d.oneshot ? D.install : D.option).push(np);
+      else if (d.category === 'internet') D.option.push(np);
+      else if (d.category === 'tv') D.tv.push(np);
+      else if (d.category === 'mobile') D.mobile.push(np);
+    });
+  } catch (e) { console.log('Flyer : prix admin indisponibles, valeurs par défaut utilisées :', e.message); }
+  Object.keys(D).forEach(function (k) {
+    D[k] = D[k].map(function (p, i) { p._i = i; return p; }).filter(function (p) { return !p.hidden; })
+      .sort(function (a, b) { return (a.order !== undefined ? a.order : a._i) - (b.order !== undefined ? b.order : b._i); });
+  });
+  return D;
+}
+
+function flyLoadLib(url, test, cb) {
+  if (test()) { cb(); return; }
+  var sc = document.createElement('script');
+  sc.src = url;
+  sc.onload = cb;
+  sc.onerror = function () { FLY.busy = false; pcToast('Impossible de charger un outil PDF : vérifie ta connexion.'); };
+  document.head.appendChild(sc);
+}
+
+// Logo du consultant (même source que « Ma publicité »), recadré en carré ; null si indisponible (initiales à la place)
+function flyAvatar(cb) {
+  var img = new Image(); img.crossOrigin = 'anonymous';
+  img.onload = function () {
+    try {
+      var c = document.createElement('canvas'); c.width = 240; c.height = 240;
+      var x = c.getContext('2d'), s = Math.max(240 / img.width, 240 / img.height), w = img.width * s, h = img.height * s;
+      x.fillStyle = '#fff'; x.fillRect(0, 0, 240, 240);
+      x.drawImage(img, (240 - w) / 2, (240 - h) / 2, w, h);
+      cb(c.toDataURL('image/png'));
+    } catch (e) { cb(null); }
+  };
+  img.onerror = function () { cb(null); };
+  img.src = pmAvatarSrc(window.pmCurrentUser.id);
+}
+
+function flyQr(url, cb) {
+  monQrLoadLib(function () {
+    var tmp = document.createElement('div');
+    tmp.style.cssText = 'position:absolute;left:-9999px;top:0;';
+    document.body.appendChild(tmp);
+    var out = '';
+    try {
+      new window.QRCode(tmp, { text: url, width: 400, height: 400, colorDark: '#062B68', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
+      var c = tmp.querySelector('canvas'), im = tmp.querySelector('img');
+      out = c ? c.toDataURL('image/png') : (im ? im.src : '');
+    } catch (e) {}
+    if (tmp.parentNode) tmp.parentNode.removeChild(tmp);
+    cb(out);
+  });
+}
+
+var FLY_CSS = '.fly-pg{width:794px;height:1123px;background:#f0f6ff;font-family:Arial,Helvetica,sans-serif;color:#062b68;position:relative;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box}'
+  + '.fly-pg *{box-sizing:border-box;margin:0;padding:0}'
+  + '.fly-hd{background:#062b68;color:#fff;height:106px;padding:0 48px;display:flex;align-items:center;justify-content:space-between;font-size:15px;flex:none}'
+  + '.fly-hd b{font-weight:700;letter-spacing:.2px}.fly-hr{margin-left:auto;margin-right:22px;font-size:14px;opacity:.9}'
+  + '.fly-logo{width:70px;height:70px;border-radius:50%;background:#0a3a9c;border:3px solid #fff;color:#fff;font-weight:700;font-size:24px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}'
+  + '.fly-logo img{width:100%;height:100%;object-fit:cover;display:block}'
+  + '.fly-bar{display:flex;height:6px;flex:none}.fly-bar i{flex:1}'
+  + '.fly-bd{padding:22px 48px 0;flex:1;display:flex;flex-direction:column;min-height:0}'
+  + '.fly-h1{font-size:36px;font-weight:700;line-height:1.1}.fly-sub{font-size:14px;color:#5b6f8f;margin:8px 0 18px}'
+  + '.fly-cols{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start}'
+  + '.fly-cat{display:flex;background:#fff;border:1px solid #d6e2f2;border-radius:14px;overflow:hidden;margin-bottom:11px}'
+  + '.fly-lab{width:104px;flex:none;color:#fff;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px}'
+  + '.fly-rows{flex:1;min-width:0}'
+  + '.fly-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 16px;font-size:15px;border-bottom:1px solid #e6edf7;min-height:34px}.fly-row:last-child{border-bottom:none}'
+  + '.fly-row b{white-space:nowrap;font-size:15px}.fly-row.on{background:#fff1e3;box-shadow:inset 5px 0 0 #ff6a1f;font-weight:700}'
+  + '.fly-card{background:#fff;border:1px solid #d6e2f2;border-radius:14px;overflow:hidden;margin-bottom:11px}'
+  + '.fly-ch{background:#062b68;color:#fff;font-weight:700;text-align:center;padding:10px;font-size:16px}'
+  + '.fly-ins{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;font-size:15px}.fly-ins b{color:#ff6a1f;font-size:19px;white-space:nowrap}'
+  + '.fly-ck{width:16px;height:16px;border:2px solid #062b68;border-radius:3px;display:inline-block;vertical-align:-3px;margin-right:9px;font-size:13px;line-height:12px;text-align:center;color:#ff6a1f;font-weight:700}'
+  + '.fly-pr{padding:10px 16px}.fly-pr div{margin-bottom:11px}.fly-pr div:last-child{margin-bottom:2px}'
+  + '.fly-pl{font-weight:700;font-size:14px;display:block}.fly-pv{display:flex;align-items:flex-end;gap:6px;margin-top:2px}.fly-pv i{flex:1;border-bottom:2px dotted;height:16px}.fly-pv b{font-size:18px;min-width:20px;text-align:right}'
+  + '.fly-love{background:#fff1e6;border-radius:12px;padding:12px 18px;margin:2px 0 14px;font-size:14px;color:#062b68}.fly-love b{color:#ff6a1f;font-size:13px;display:block;margin-bottom:3px}'
+  + '.fly-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}'
+  + '.fly-fh{display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:700;padding:11px 16px;font-size:17px}.fly-fh span{font-weight:400;font-size:12px}'
+  + '.fly-fl{display:flex;justify-content:space-between;align-items:center;padding:9px 16px;border-bottom:1px solid #e6edf7;gap:8px}.fly-fl:last-child{border-bottom:none}'
+  + '.fly-fl strong{font-size:15px;display:block}.fly-fl small{font-size:11.5px;color:#5b6f8f;display:block}.fly-fl b{font-size:17px;text-align:right;white-space:nowrap}.fly-fl em{display:block;font-style:normal;font-size:11px;color:#5b6f8f;font-weight:400}'
+  + '.fly-fl.on{background:#fff1e3;box-shadow:inset 5px 0 0 #ff6a1f}'
+  + '.fly-ft{margin-top:auto;background:#062b68;color:#fff;border-radius:16px;padding:20px 26px;display:flex;justify-content:space-between;align-items:center;gap:16px}'
+  + '.fly-ft .n{font-size:23px;font-weight:700;margin-bottom:4px}.fly-ft .t{font-size:13.5px;opacity:.88;line-height:1.5}.fly-ft .r{text-align:right;font-weight:700;font-size:16px;line-height:1.6}'
+  + '.fly-fo{display:flex;justify-content:space-between;gap:24px;font-size:11px;color:#7a8aa5;padding:10px 48px 14px;border-top:1px solid #dbe6f5;margin:12px 48px 0;padding-left:0;padding-right:0;flex:none}'
+  + '.fly-pg.cp .fly-row{padding:5px 16px;min-height:28px;font-size:14px}.fly-pg.cp .fly-h1{font-size:30px}.fly-pg.cp .fly-sub{margin:4px 0 12px}.fly-pg.cp .fly-bd{padding-top:14px}.fly-pg.cp .fly-cat,.fly-pg.cp .fly-card{margin-bottom:8px}.fly-pg.cp .fly-fl{padding:6px 16px}.fly-pg.cp .fly-ft{padding:14px 24px}.fly-pg.cp .fly-love{padding:8px 16px;margin-bottom:10px}.fly-pg.cp .fly-ins{padding:8px 16px}'
+  + '.fly-pg.cp2 .fly-row{padding:3px 14px;min-height:24px;font-size:13px}.fly-pg.cp2 .fly-fl{padding:4px 14px}.fly-pg.cp2 .fly-h1{font-size:27px}.fly-pg.cp2 .fly-sub{margin:2px 0 8px;font-size:12.5px}.fly-pg.cp2 .fly-pr div{margin-bottom:7px}.fly-pg.cp2 .fly-cat,.fly-pg.cp2 .fly-card{margin-bottom:6px}.fly-pg.cp2 .fly-ft .n{font-size:20px}'
+  + '.fly-v-top{background:#062b68;color:#fff;text-align:center;padding:16px 0 16px;flex:none}.fly-v-top .fly-logo{width:120px;height:120px;font-size:42px;border:5px solid #ff8a00;margin:0 auto 10px;background:#0a3a9c}'
+  + '.fly-v-top h2{font-size:38px;letter-spacing:.5px}.fly-v-top p{font-size:20px;color:#9fd0ff;margin-top:8px}.fly-v-top u{display:block;width:92px;height:6px;border-radius:3px;background:#ff6a1f;margin:16px auto 0}'
+  + '.fly-v-bd{padding:18px 44px 0;flex:1;display:flex;flex-direction:column;gap:12px;min-height:0}.fly-v-bd>*{flex:none}'
+  + '.fly-vc{background:#fff;border:1px solid #d6e2f2;border-radius:24px;padding:16px 30px;display:flex;align-items:center;gap:26px;position:relative;overflow:hidden}'
+  + '.fly-vc.o:before,.fly-vc.b:before{content:"";position:absolute;top:0;bottom:0;width:11px}.fly-vc.o:before{left:0;background:#ff6a1f}.fly-vc.b:before{right:0;background:#00a8ff}'
+  + '.fly-vc .tx{flex:1}.fly-vc h3{font-size:36px;line-height:1.1}.fly-vc h3 span{color:#ff6a1f}.fly-vc p{font-size:17px;color:#1f2f4f;line-height:1.45;margin-top:12px}'
+  + '.fly-pill{display:inline-block;background:#ff6a1f;color:#fff;font-weight:700;font-size:16px;border-radius:20px;padding:9px 34px;margin-top:16px}'
+  + '.fly-qb{text-align:center;flex:none;width:176px}.fly-qb .q{background:#fff;border:2px solid #d6e2f2;border-radius:14px;padding:7px;width:150px;height:150px;margin:0 auto}.fly-qb img{width:100%;height:100%;display:block}'
+  + '.fly-qb .l{font-size:10.5px;color:#4a5b78;margin-top:8px;word-break:break-all;line-height:1.35}'
+  + '.fly-vc.b .fly-qb{width:150px}.fly-vc.b .fly-qb .q{width:130px;height:130px;padding:6px}'
+  + '.fly-par{background:#062b68;color:#fff;border-radius:24px;text-align:center;padding:16px 30px}.fly-par small{display:block;color:#ff8a3d;font-weight:700;font-size:17px;margin-bottom:6px}.fly-par h3{font-size:36px}.fly-par p{font-size:17px;color:#c9dcf7;margin:6px 0 14px}.fly-par .fly-pill{margin-top:0;font-size:19px}'
+  + '.fly-vf{background:#ff6a1f;color:#fff;border-radius:22px;padding:20px 40px;display:flex;justify-content:space-between;align-items:center;margin-top:auto;margin-bottom:22px}.fly-vf .n{font-size:26px;font-weight:700}.fly-vf .s{font-size:19px;margin-top:5px}.fly-vf .r{text-align:right;font-size:26px;font-weight:700}';
+
+function flyRows(list, sel, color) {
+  return list.map(function (p) {
+    var on = sel && sel[p.id] > 0;
+    return '<div class="fly-row' + (on ? ' on' : '') + '"><span>' + (on ? '✓ ' : '') + pcEsc(p.name) + (on && sel[p.id] > 1 ? ' ×' + sel[p.id] : '') + '</span><b style="color:' + color + '">' + flyEur(p.price) + '</b></div>';
+  }).join('');
+}
+function flyCat(label, color, list, sel) {
+  if (!list.length) return '';
+  return '<div class="fly-cat"><div class="fly-lab" style="background:' + color + '">' + label + '</div><div class="fly-rows">' + flyRows(list, sel, color) + '</div></div>';
+}
+function flyFilmCard(title, color, sub, list, sel) {
+  var rows = list.map(function (p) {
+    var info = FLY_FILMS[p.id] || ['', ''], on = sel && sel[p.id] > 0;
+    var nm = p.name.replace(/^Netflix\s+/i, '').replace(/^Disney\+\s+/i, '').replace(/\bPub\b/, 'pub');
+    return '<div class="fly-fl' + (on ? ' on' : '') + '"><div><strong>' + (on ? '✓ ' : '') + pcEsc(nm) + '</strong>' + (info[0] ? '<small>' + info[0] + '</small>' : '') + '</div><b style="color:' + color + '">' + flyEur(p.price, true) + (info[1] ? '<em>' + info[1] + '</em>' : '') + '</b></div>';
+  }).join('');
+  if (!list.length) return '';
+  return '<div class="fly-card" style="margin-bottom:0"><div class="fly-fh" style="background:' + color + '">' + title + '<span>' + sub + '</span></div>' + rows + '</div>';
+}
+
+// ctx : { name, tel, email, initials, avatar, qrClient, qrConsult, urlClient, urlConsult, dateTxt, sim, clientName }
+function flyPageRecto(D, ctx) {
+  var sim = ctx.sim, sel = sim ? sim.qty || {} : null;
+  var logo = '<div class="fly-logo">' + (ctx.avatar ? '<img src="' + ctx.avatar + '" alt="">' : pcEsc(ctx.initials)) + '</div>';
+  var mobSel = sim ? D.mobile.filter(function (p) { return sel[p.id] > 0; }) : [];
+  var tvAll = D.tv;
+  var left = flyCat('INTERNET', '#00a8ff', D.internet, sel) + flyCat('FIXE', '#86bc00', D.fixe, sel) + flyCat('OPTION', '#ff6a1f', D.option, sel)
+    + flyCat('MOBILE', '#d6336c', mobSel, sel) + flyCat('TV', '#7b3fc4', tvAll, sel);
+  var inst = D.install.map(function (p) {
+    var on = sel && sel[p.id] > 0;
+    return '<div class="fly-ins"><span><i class="fly-ck">' + (on ? '✓' : '') + '</i>' + pcEsc(p.name) + '</span><b>' + flyEur(p.price) + '</b></div>';
+  }).join('');
+  var vals = sim ? [sim.catalogue, sim.today, sim.m6, sim.m12] : [null, null, null, null];
+  var pr = [['Prix sans promotion', '#062b68'], ['Prix promotion 6 mois', '#00a8ff'], ['Prix promotion 12 mois', '#86bc00'], ['Prix promotion à vie', '#ff6a1f']].map(function (x, i) {
+    return '<div><span class="fly-pl" style="color:' + x[1] + '">' + x[0] + '</span><span class="fly-pv" style="color:' + x[1] + '"><i></i><b>' + (vals[i] === null ? '€' : flyEur(vals[i], true)) + '</b></span></div>';
+  }).join('');
+  var right = '<div class="fly-card"><div class="fly-ch">INSTALLATION</div>' + inst + '</div><div class="fly-card"><div class="fly-pr">' + pr + '</div></div>';
+  var sub = ctx.clientName ? 'Offre préparée pour <b>' + pcEsc(ctx.clientName) + '</b> · ' + ctx.dateTxt + ' · prix par mois, TVAC' : 'Les prix à présenter au client, avec ses prix promotionnels à compléter.';
+  return '<div class="fly-pg" id="fly-p1"><div class="fly-hd"><b>' + pcEsc(ctx.name.toUpperCase()) + ' | OFFRE DE PRIX ORANGE</b><span class="fly-hr">PROPOSITION | 1/2</span>' + logo + '</div>'
+    + '<div class="fly-bar"><i style="background:#ff6a1f"></i><i style="background:#86bc00"></i><i style="background:#00a8ff"></i></div>'
+    + '<div class="fly-bd"><div class="fly-h1">Proposition commerciale Orange</div><div class="fly-sub">' + sub + '</div>'
+    + '<div class="fly-cols"><div>' + left + '</div><div>' + right + '</div></div>'
+    + '<div class="fly-love"><b>SI PAS LOVE</b>+ ' + FLY_SI_PAS_LOVE + ' € pour Internet.</div>'
+    + '<div class="fly-two">' + flyFilmCard('Netflix', '#e50914', 'tarif public / mois', D.netflix, sel) + flyFilmCard('Disney+', '#00a8ff', 'prix public / mois', D.disney, sel) + '</div>'
+    + '<div class="fly-ft"><div><div class="n">' + pcEsc(ctx.name) + '</div><div class="t">Votre conseiller en télécom &amp; énergie<br>Smart Services Network · Eneco · Orange</div></div>'
+    + '<div class="r">' + pcEsc(ctx.tel) + '<br>' + pcEsc(ctx.email) + '</div></div>'
+    + '</div><div class="fly-fo"><span>' + pcEsc(ctx.name) + ' | Votre conseiller en télécom &amp; énergie</span><span style="text-align:right">Tarifs TVAC en vigueur au ' + ctx.dateTxt + ', sous réserve de modification par Orange</span></div></div>';
+}
+
+function flyShortUrl(u) { return String(u || '').replace(/^https?:\/\//, ''); }
+function flyPageVerso(ctx) {
+  var logo = '<div class="fly-logo">' + (ctx.avatar ? '<img src="' + ctx.avatar + '" alt="">' : pcEsc(ctx.initials)) + '</div>';
+  return '<div class="fly-pg" id="fly-p2" style="background:#eaf2fb">'
+    + '<div class="fly-bar" style="height:18px"><i style="background:#ff6a1f"></i><i style="background:#86bc00"></i><i style="background:#00a8ff"></i></div>'
+    + '<div class="fly-v-top">' + logo + '<h2>RÉDUISEZ VOS FACTURES</h2><p>Mobile · Internet · TV · Énergie</p><u></u></div>'
+    + '<div class="fly-v-bd">'
+    + '<div class="fly-vc o"><div class="tx"><h3>SIMULATION<br><span>GRATUITE</span></h3><p>Scannez le code : je compare vos factures mobile, internet et énergie et je vous dis combien vous pouvez économiser.</p><span class="fly-pill">Sans engagement</span></div>'
+    + '<div class="fly-qb"><div class="q"><img src="' + ctx.qrClient + '" alt=""></div><div class="l">' + pcEsc(flyShortUrl(ctx.urlClient)) + '</div></div></div>'
+    + '<div class="fly-par"><small>PARRAINAGE</small><h3>1 référence = 5 % de remise</h3><p>sur votre abonnement mobile, cumulable</p><span class="fly-pill">20 références = votre mobile à 0 €</span></div>'
+    + '<div class="fly-vc b"><div class="fly-qb"><div class="q"><img src="' + ctx.qrConsult + '" alt=""></div><div class="l">' + pcEsc(flyShortUrl(ctx.urlConsult)) + '</div></div>'
+    + '<div class="tx"><h3 style="font-size:30px">REJOIGNEZ L\'AVENTURE</h3><p>Devenez consultant indépendant Smart SN avec Phil-Mobile : une opportunité d\'affaire, un accompagnement et des outils.</p></div></div>'
+    + '<div class="fly-vf"><div><div class="n">' + pcEsc(ctx.name) + '</div><div class="s">' + pcEsc(ctx.email) + '</div></div><div class="r">' + pcEsc(ctx.tel) + '</div></div>'
+    + '</div></div>';
+}
+
+// Si le recto déborde (liste de produits longue dans l'admin), on resserre la mise en page par paliers
+function flyFit(pg) {
+  var bd = pg.querySelector('.fly-bd');
+  if (!bd) return;
+  var over = function () { return bd.scrollHeight > bd.clientHeight + 1; };
+  if (over()) pg.classList.add('cp');
+  if (over()) pg.classList.add('cp2');
+}
+
+window.flyOpen = function () {
+  FLY.mode = 'blank'; FLY.client = -1; FLY.offer = -1; FLY.sim = 0; FLY.busy = false;
+  var btn = 'width:100%;margin-top:8px;padding:12px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;border:none;';
+  pcModal('<div style="font-size:17px;font-weight:800;margin-bottom:4px;">📄 Mon flyer A4</div>'
+    + '<div style="font-size:12px;color:#6b7280;margin-bottom:12px;">Recto : l\'offre de prix Orange avec tes coordonnées. Verso : tes deux QR codes. PDF recto-verso à imprimer ou à envoyer.</div>'
+    + '<div id="fly-op-blank" onclick="flySetMode(\'blank\')" style="border:1.5px solid #f97316;background:#fff7ed;border-radius:10px;padding:10px 12px;cursor:pointer;margin-bottom:8px;"><div style="font-weight:700;font-size:14px;">Flyer vierge</div><div style="font-size:11px;color:#6b7280;">Prix de l\'admin, cases promo à compléter à la main. Pour avoir du stock papier.</div></div>'
+    + '<div id="fly-op-offer" onclick="flySetMode(\'offer\')" style="border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px;cursor:pointer;"><div style="font-weight:700;font-size:14px;">Flyer avec une offre client</div><div style="font-size:11px;color:#6b7280;">Les produits et les prix de l\'offre sont remplis sur le recto.</div>'
+    + '<div id="fly-offer-box" style="display:none;margin-top:10px;" onclick="event.stopPropagation()"></div></div>'
+    + '<button type="button" id="fly-go" onclick="flyGenerate()" style="' + btn + 'background:#f97316;color:#fff;">⬇️ Générer le PDF</button>'
+    + '<button type="button" onclick="pcModalClose()" style="' + btn + 'background:#f3f4f6;color:#4b5563;margin-top:6px;">Annuler</button>');
+};
+
+window.flySetMode = function (m) {
+  FLY.mode = m;
+  var b = document.getElementById('fly-op-blank'), o = document.getElementById('fly-op-offer'), bx = document.getElementById('fly-offer-box');
+  if (!b || !o) return;
+  b.style.cssText = 'border:' + (m === 'blank' ? '1.5px solid #f97316;background:#fff7ed;' : '1px solid #e5e7eb;') + 'border-radius:10px;padding:10px 12px;cursor:pointer;margin-bottom:8px;';
+  o.style.cssText = 'border:' + (m === 'offer' ? '1.5px solid #f97316;background:#fff7ed;' : '1px solid #e5e7eb;') + 'border-radius:10px;padding:10px 12px;cursor:pointer;';
+  bx.style.display = m === 'offer' ? 'block' : 'none';
+  if (m === 'offer') flyLoadClients();
+};
+
+// Prospects et clients du consultant ayant au moins une offre Orange enregistrée
+async function flyLoadClients() {
+  var bx = document.getElementById('fly-offer-box');
+  if (!bx) return;
+  if (FLY.items) { flyRenderPick(); return; }
+  bx.innerHTML = '<div style="font-size:12px;color:#6b7280;">Chargement…</div>';
+  var cid = window.pmCurrentUser && window.pmCurrentUser.id, items = [];
+  try {
+    var colls = ['prospectsClients', 'clients'];
+    for (var k = 0; k < colls.length; k++) {
+      var snap = await window.getDocs(window.query(window.collection(window.db, colls[k]), window.where('consultantId', '==', cid)));
+      snap.forEach(function (d) {
+        var v = d.data(), offs = (Array.isArray(v.offres) ? v.offres : []).filter(function (o) { return o && o.type !== 'eneco' && Array.isArray(o.sims) && o.sims.length; });
+        if (!offs.length) return;
+        var nom = colls[k] === 'clients' ? ((v.prenom || '') + ' ' + (v.nom || '')).trim() : (v.nom || ((v.prenom || '') + ' ' + (v.nomFamille || '')).trim());
+        items.push({ coll: colls[k], id: d.id, nom: nom || 'Sans nom', tel: v.tel || '', offres: offs });
+      });
+    }
+  } catch (e) { bx.innerHTML = '<div style="font-size:12px;color:#b91c1c;">Lecture impossible : ' + pcEsc(e.message || e) + '</div>'; return; }
+  items.sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); });
+  FLY.items = items;
+  flyRenderPick();
+}
+
+window.flyRenderPick = function () {
+  var bx = document.getElementById('fly-offer-box');
+  if (!bx) return;
+  var items = FLY.items || [];
+  if (!items.length) { bx.innerHTML = '<div style="font-size:12px;color:#6b7280;">Aucune offre Orange enregistrée dans tes fiches pour le moment. Crée-en une depuis le simulateur, ou génère un flyer vierge.</div>'; return; }
+  var sel = 'width:100%;padding:9px;border:1px solid #ddd;border-radius:8px;font-size:13px;margin-top:4px;box-sizing:border-box;';
+  var h = '<div style="font-size:11px;font-weight:700;">1. Prospect ou client</div><select id="fly-sel-cl" onchange="flyPickClient(this.value)" style="' + sel + '"><option value="-1">Choisir…</option>'
+    + items.map(function (x, i) { return '<option value="' + i + '"' + (FLY.client === i ? ' selected' : '') + '>' + pcEsc(x.nom) + (x.tel ? ' · ' + pcEsc(x.tel) : '') + '</option>'; }).join('') + '</select>';
+  var c = FLY.client >= 0 ? items[FLY.client] : null;
+  if (c) {
+    h += '<div style="font-size:11px;font-weight:700;margin-top:8px;">2. Offre</div><select id="fly-sel-of" onchange="flyPickOffer(this.value)" style="' + sel + '"><option value="-1">Choisir…</option>'
+      + c.offres.map(function (o, j) {
+        var dt = o.date ? new Date(o.date).toLocaleDateString('fr-BE') : '';
+        return '<option value="' + j + '"' + (FLY.offer === j ? ' selected' : '') + '>' + pcEsc(dt) + ' · ' + o.sims.length + ' formule' + (o.sims.length > 1 ? 's' : '') + (o.statut ? ' · ' + pcEsc(o.statut) : '') + '</option>';
+      }).join('') + '</select>';
+    var o = FLY.offer >= 0 ? c.offres[FLY.offer] : null;
+    if (o && o.sims.length > 1) {
+      h += '<div style="font-size:11px;font-weight:700;margin-top:8px;">3. Formule à mettre sur le flyer</div><select id="fly-sel-sm" onchange="FLY.sim=parseInt(this.value,10)||0" style="' + sel + '">'
+        + o.sims.map(function (s, k) {
+          return '<option value="' + k + '"' + (FLY.sim === k ? ' selected' : '') + '>Formule ' + (k + 1) + ' · ' + flyEur(s.today, true) + ' / mois' + (o.sites && o.sites.length > 1 ? ' · adresse ' + ((s.site || 0) + 1) : '') + '</option>';
+        }).join('') + '</select>';
+    }
+  }
+  bx.innerHTML = h;
+};
+window.flyPickClient = function (v) { FLY.client = parseInt(v, 10); FLY.offer = -1; FLY.sim = 0; var c = FLY.items[FLY.client]; if (c && c.offres.length === 1) FLY.offer = 0; flyRenderPick(); };
+window.flyPickOffer = function (v) { FLY.offer = parseInt(v, 10); FLY.sim = 0; flyRenderPick(); };
+
+window.flyGenerate = async function () {
+  if (FLY.busy) return;
+  var u = window.pmCurrentUser;
+  if (!u) return;
+  var sim = null, clientName = '';
+  if (FLY.mode === 'offer') {
+    var c = FLY.client >= 0 && FLY.items ? FLY.items[FLY.client] : null, o = c && FLY.offer >= 0 ? c.offres[FLY.offer] : null;
+    if (!c) { pcToast('Choisis d\'abord un prospect ou un client.'); return; }
+    if (!o) { pcToast('Choisis l\'offre à mettre sur le flyer.'); return; }
+    sim = o.sims[FLY.sim] || o.sims[0];
+    clientName = (o.client && o.client.nom) || c.nom;
+  }
+  FLY.busy = true;
+  var go = document.getElementById('fly-go');
+  if (go) { go.disabled = true; go.textContent = '⏳ Préparation du flyer…'; }
+  var done = function () { FLY.busy = false; var g = document.getElementById('fly-go'); if (g) { g.disabled = false; g.textContent = '⬇️ Générer le PDF'; } };
+  try {
+    var D = await flyLoadData();
+    var urlClient = pubUrl('simulation'), urlConsult = pubUrl('recrutement');
+    var info = pubInfo();
+    var avatar = await new Promise(function (r) { flyAvatar(r); });
+    var qrClient = await new Promise(function (r) { flyQr(urlClient, r); });
+    var qrConsult = await new Promise(function (r) { flyQr(urlConsult, r); });
+    if (!qrClient || !qrConsult) throw new Error('QR indisponible');
+    var nm = info.name || 'Consultant Phil-Mobile';
+    var ctx = {
+      name: nm, tel: info.tel || '', email: info.email || '',
+      initials: nm.split(/\s+/).filter(Boolean).slice(0, 2).map(function (x) { return x.charAt(0).toUpperCase(); }).join('') || 'PM',
+      avatar: avatar, qrClient: qrClient, qrConsult: qrConsult, urlClient: urlClient, urlConsult: urlConsult,
+      dateTxt: new Date().toLocaleDateString('fr-BE'), sim: sim, clientName: clientName
+    };
+    await new Promise(function (r) { flyLoadLib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', function () { return !!window.html2canvas; }, r); });
+    await new Promise(function (r) { flyLoadLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', function () { return !!(window.jspdf && window.jspdf.jsPDF); }, r); });
+    // Rendu dans une page isolée (iframe) : html2canvas ne copie ainsi que le flyer, pas tout le hub (beaucoup plus rapide et fiable)
+    var fr = document.createElement('iframe');
+    fr.style.cssText = 'position:absolute;left:-9999px;top:0;width:794px;height:2400px;border:0;';
+    fr.setAttribute('aria-hidden', 'true');
+    fr.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#fff}' + FLY_CSS + '</style></head><body>' + flyPageRecto(D, ctx) + flyPageVerso(ctx) + '</body></html>';
+    var loaded = new Promise(function (r) { fr.onload = r; });
+    document.body.appendChild(fr);
+    try {
+      await Promise.race([loaded, new Promise(function (r) { setTimeout(r, 5000); })]);
+      var fd = fr.contentDocument;
+      flyFit(fd.querySelector('#fly-p1'));
+      var imgs = Array.prototype.slice.call(fd.querySelectorAll('img')), t0 = Date.now();
+      while (Date.now() - t0 < 3000 && imgs.some(function (im) { return !im.complete; })) await new Promise(function (r) { setTimeout(r, 60); });
+      var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      var pages = ['#fly-p1', '#fly-p2'];
+      for (var i = 0; i < pages.length; i++) {
+        var cv = await window.html2canvas(fd.querySelector(pages[i]), { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+        if (i > 0) pdf.addPage();
+        pdf.addImage(cv.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
+      }
+      var fn = 'Flyer-' + nm.replace(/[^a-zA-Z0-9]+/g, '_') + (clientName ? '-' + clientName.replace(/[^a-zA-Z0-9]+/g, '_') : '') + '.pdf';
+      pdf.save(fn);
+    } finally { if (fr.parentNode) fr.parentNode.removeChild(fr); }
+    pcToast('✅ Flyer généré.');
+    pcModalClose();
+  } catch (e) {
+    console.log('Flyer non généré:', e);
+    pcToast('Flyer impossible : ' + (e.message || e));
+  }
+  done();
 };
 
 // --- Prospects Clients ---
